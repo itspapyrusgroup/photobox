@@ -1,0 +1,54 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/constants/http.dart';
+import 'package:papyrusphotobox/core/failure/failure.dart';
+import 'package:papyrusphotobox/core/model/branch_model.dart';
+import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
+import 'package:papyrusphotobox/core/utils/utils.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'unused_branch_repository.g.dart';
+
+@riverpod
+UnusedBranchRepository unusedBranchRepository(Ref ref) =>
+    UnusedBranchRepository(ref);
+
+class UnusedBranchRepository {
+  const UnusedBranchRepository(this._ref);
+
+  final Ref _ref;
+
+  Future<Either<Failure, List<BranchModel>>> unusedGetBranches() async {
+    final env = _ref.read(configurationsNotifierProvider).environment;
+    final headers = await _ref.read(requiredHttpHeadersProvider.future);
+
+    return handleHttp(
+      request: () async => await http.post(
+        Uri.parse('${env.bffApiUrl}/dynamic/list'),
+        headers: {'Content-Type': 'application/json', ...headers},
+        body: jsonEncode({
+          "table_name": "branches",
+          "skip": 0,
+          "limit": 100,
+          "filter": {"status": "ACTIVE"},
+        }),
+      ),
+      validate: (res) {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          final resBodyMap = jsonDecode(res.body) as Map<String, dynamic>;
+          return Left(ServerFailure(resBodyMap['message']));
+        }
+        return null;
+      },
+      parse: (res) {
+        final resBodyMap = jsonDecode(res.body) as Map<String, dynamic>;
+        final data = (resBodyMap['data']['data'] as List<dynamic>);
+        final result = data.map((e) => BranchModelMapper.fromMap(e)).toList();
+        return result;
+      },
+    );
+  }
+}

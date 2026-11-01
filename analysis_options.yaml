@@ -1,0 +1,25 @@
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    - always_use_package_imports
+    - prefer_const_constructors
+    - sort_pub_dependencies
+
+analyzer:
+  plugins:
+    - custom_lint
+  exclude:
+    - lib/**/*.g.dart
+    - lib/**/*.mapper.dart
+    - build/**
+    - android/**
+    - windows/**
+    - linux/**
+    - web/**
+
+custom_lint:
+  rules:
+    - avoid_hardcoded_routes
+    - missing_go_route_name_property: false
+    - use_context_directly_for_go_router

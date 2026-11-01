@@ -1,0 +1,86 @@
+name: Windows Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      APP_ENV:
+        description: "App Environment"
+        required: true
+        default: "production"
+        type: choice
+        options:
+          - development
+          - staging
+          - production
+  push:
+    branches: [main]
+    paths:
+      - "**.dart"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "windows/**"
+
+jobs:
+  build:
+    name: Windows Build
+    runs-on: windows-latest
+    env:
+      APP_ENV: ${{ github.event.inputs.APP_ENV || 'production' }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create .env file
+        run: |
+          echo "APP_ENV=${{ env.APP_ENV }}" > .env
+          echo "Created .env file with content:"
+          cat .env
+
+      - name: Verify FVM Config (.fvmrc)
+        id: check_fvmrc
+        shell: pwsh
+        run: |
+          if (-not (Test-Path .fvmrc)) {
+            Write-Error "::error::Missing .fvmrc - Create a .fvmrc file with the required flutter version"
+            exit 1
+          }
+
+      - name: Read FVM Config from .fvmrc
+        id: fvm_config
+        shell: bash
+        run: |
+          VERSION=$(jq -r '.flutter' .fvmrc)
+          echo "sdk_version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Setup FVM
+        run: choco install fvm
+
+      - name: Cache FVM
+        uses: actions/cache@v4
+        with:
+          path: |
+            .fvm/flutter_sdk
+            .pub-cache
+          key: ${{ runner.os }}-fvm-${{ steps.fvm_config.outputs.sdk_version }}-${{ hashFiles('pubspec.lock') }}
+
+      - name: Install Flutter SDK
+        run: |
+          fvm install ${{ steps.fvm_config.outputs.sdk_version }}
+          fvm use ${{ steps.fvm_config.outputs.sdk_version }} --force
+          echo "${{ github.workspace }}/.fvm/flutter_sdk/bin" >> $GITHUB_PATH
+
+      - name: Get dependencies
+        run: fvm flutter pub get
+
+      - name: Build Windows
+        run: fvm flutter build windows --release
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-build
+          path: build/windows/x64/runner/Release/
+          retention-days: 1

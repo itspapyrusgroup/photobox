@@ -1,0 +1,67 @@
+display_name: Papyrus Photobox
+package_name: papyrus.photobox
+
+maintainer:
+  name: Example
+  email: example@gmail.com
+
+priority: optional
+
+section: x11
+
+installed_size: 20480
+
+dependencies:
+  - libopencv-dev
+
+  - curl
+
+  - git (>= 2.0.0) # any Git-2.x
+
+  - unzip
+
+  - xz-utils (>= 5.0.0) # any XZ-5.x
+  - xz-utils (<< 6.0.0) # stay below 6.0.0 :contentReference[oaicite:8]{index=8}
+
+  - zip
+
+  - libglu1-mesa (>= 9.0.0) # any Mesa-GLU-9.x :contentReference[oaicite:10]{index=10}
+  - libglu1-mesa (<< 10.0.0) # stay below 10.0.0 :contentReference[oaicite:11]{index=11}
+
+  - clang (>= 14.0.0) # any Clang-14.x
+
+  - cmake (>= 3.0.0) # any CMake-3.x :contentReference[oaicite:13]{index=13}
+  - cmake (<< 4.0.0) # stay below 4.0.0 :contentReference[oaicite:14]{index=14}
+
+  - ninja-build (>= 1.0.0) # any Ninja-1.x :contentReference[oaicite:15]{index=15}
+  - ninja-build (<< 2.0.0) # stay below 2.0.0 :contentReference[oaicite:16]{index=16}
+
+  - pkg-config
+
+  - libgtk-3-dev (>= 3.0.0) # any GTK-3-3.x :contentReference[oaicite:19]{index=19}
+  - libgtk-3-dev (<< 4.0.0) # stay below 4.0.0 :contentReference[oaicite:20]{index=20}
+
+  - liblzma-dev (>= 5.0.0) # any LZMA-5.x :contentReference[oaicite:21]{index=21}
+  - liblzma-dev (<< 6.0.0) # stay below 6.0.0 :contentReference[oaicite:22]{index=22}
+
+  - libstdc++-12-dev (>= 12.0.0) # any libstdc++-12-12.x :contentReference[oaicite:23]{index=23}
+  - libstdc++-12-dev (<< 13.0.0) # stay below 13.0.0 :contentReference[oaicite:24]{index=24}
+
+  - libasound2-dev
+
+essential: false
+
+icon: assets/images/papyrus_logo.jpg
+
+keywords:
+  - Photo
+  - Photbox
+
+generic_name: Photobox
+
+categories:
+  - Photo
+  - Photography
+  - Multimedia
+
+startup_notify: true

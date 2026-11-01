@@ -1,0 +1,393 @@
+import 'dart:async';
+import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:papyrusphotobox/core/constants/env.dart';
+import 'package:papyrusphotobox/core/constants/image.dart';
+import 'package:papyrusphotobox/core/model/photo_file_model.dart';
+import 'package:papyrusphotobox/core/model/photo_path_model.dart';
+import 'package:papyrusphotobox/core/model/transaction_model.dart';
+import 'package:papyrusphotobox/core/providers/photos_folder.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
+import 'package:papyrusphotobox/core/utils/temp_file.dart';
+import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
+import 'package:papyrusphotobox/features/camera/repositories/dedicated_camera_repository.dart';
+import 'package:papyrusphotobox/features/camera/viewmodel/camera_viewmodel.dart';
+import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
+import 'package:papyrusphotobox/features/photos_capture/model/photos_capture_viewmodel_state_model.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'photos_capture_viewmodel.g.dart';
+
+@riverpod
+Future<List<String>> getImageList(Ref ref, String folderPath) async {
+  final res =
+      await ref.watch(dedicatedCameraRepositoryProvider).imageList(folderPath);
+  return res.fold((l) => throw l, (r) => r);
+}
+
+@riverpod
+Future<PhotoFileModel?> getPhotoBytes(Ref ref, String? filePath) async {
+  if (filePath == null) return null;
+
+  final res = await ref
+      .read(dedicatedCameraRepositoryProvider)
+      .preview(pathImage: filePath);
+  return res.fold((l) => throw l, (r) => r);
+}
+
+@riverpod
+Stream<bool> getDedicatedCameraStatus(Ref ref) async* {
+  while (true) {
+    try {
+      final res = await ref.watch(dedicatedCameraRepositoryProvider).status();
+      yield res.fold((l) => throw l, (r) => r.connected);
+    } catch (e) {
+      yield false;
+    }
+    await Future.delayed(const Duration(seconds: 5));
+  }
+}
+
+@riverpod
+class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
+  bool _useDedicatedCamera = false;
+  CameraRotation _cameraRotation = CameraRotation.deg0;
+
+  Timer? _captureTimer;
+  Timer? _previewTimer;
+  Timer? _sessionTimer;
+
+  final _oneSecond = Env.APP_ENV == 'development'
+      ? const Duration(milliseconds: 500)
+      : const Duration(seconds: 1);
+  int _currentCaptureTimerSeconds = 0;
+  int _currentPreviewTimerSeconds = 0;
+  int _currentSessionTimerSeconds = 0;
+
+  @override
+  PhotosCaptureViewmodelStateModel build() {
+    ref.onDispose(() {
+      disposeCamera();
+      _sessionTimer?.cancel();
+      _captureTimer?.cancel();
+      _previewTimer?.cancel();
+    });
+
+    _useDedicatedCamera = !isWebPlatform &&
+        ref.read(
+            getDedicatedCameraStatusProvider.select((v) => v.valueOrNull ?? true));
+    _cameraRotation = ref
+        .watch(configurationsViewmodelProvider.select((s) => s.cameraRotation));
+
+    final transaction = ref.watch(
+        photoboothWorkflowViewmodelProvider.select((v) => v.transaction));
+
+    return _initialState.copyWith(
+      transaction: transaction,
+      photosQuota: transaction.serviceSettings.maxPhotos,
+      sessionTimerSeconds: transaction.serviceSettings.sessionTimeout,
+      captureTimerSeconds: transaction.serviceSettings.captureDelay,
+      previewTimerSeconds: transaction.serviceSettings.previewTimeout,
+      remainingRetake: transaction.serviceSettings.retryLimit,
+      continuousCapturing: transaction.serviceSettings.continuousCapturing,
+    );
+  }
+
+  void startCameraListener() {
+    ref.listen(getCameraStatusProvider, (_, next) {
+      if (next.isLoading) return;
+      if (next.hasError) {
+        pauseSession();
+      }
+    });
+  }
+
+  Future<void> initCamera() async {
+    final cameras = await availableCameras();
+    if (cameras.isEmpty) {
+      throw Exception('No cameras available');
+    }
+
+    state = state.copyWith(
+      camController: CameraController(
+        cameras.first,
+        ResolutionPreset.max,
+        enableAudio: false,
+      ),
+    );
+
+    final isInitialized = state.camController?.value.isInitialized == true;
+    if (isInitialized) {
+      print('Camera is already initialized');
+      return;
+    }
+    try {
+      await state.camController!.initialize();
+    } on CameraException catch (e) {
+      print('Failed to initialize camera: ${e.description}');
+    }
+  }
+
+  Future<void> disposeCamera() async {
+    await state.camController?.dispose();
+  }
+
+  void startSessionTimer({bool resumeSession = false}) {
+    if (!resumeSession && state.isSessionActive) return;
+
+    final retryLimit = state.transaction.serviceSettings.retryLimit;
+
+    _currentSessionTimerSeconds = resumeSession
+        ? state.remainingSessionSeconds
+        : state.sessionTimerSeconds;
+    state = state.copyWith(
+      remainingSessionSeconds: _currentSessionTimerSeconds,
+      remainingRetake: retryLimit,
+    );
+
+    _sessionTimer = Timer.periodic(_oneSecond, (timer) {
+      _currentSessionTimerSeconds--;
+      state = state.copyWith(
+        remainingSessionSeconds: _currentSessionTimerSeconds,
+      );
+
+      if (_currentSessionTimerSeconds <= 0) {
+        endSession();
+      }
+    });
+  }
+
+  void pauseSession() {
+    _sessionTimer?.cancel();
+    cancelCaptureTimer();
+    cancelPreviewTimer();
+    state = state.copyWith(isCapturing: false);
+  }
+
+  void endSession() {
+    _sessionTimer?.cancel();
+    cancelCaptureTimer();
+    cancelPreviewTimer();
+    state = state.copyWith(
+      remainingSessionSeconds: 0,
+    );
+  }
+
+  Future<Uint8List?> _takePhotoWithIntegratedCamera() async {
+    if (state.camController!.value.isTakingPicture) {
+      debugPrint(
+          '[_takePhotoWithIntegratedCamera()] Stopped because it is already taking photo');
+      return null;
+    }
+
+    try {
+      final xFile = await state.camController!.takePicture();
+      final bytes = await xFile.readAsBytes();
+
+      // Delete the file because it will no longer be used
+      await deleteTemporaryFile(xFile.path);
+
+      return bytes;
+    } on CameraException catch (e) {
+      debugPrint(
+          '[_takePhotoWithIntegratedCamera()] CameraException: ${e.description ?? e.code}');
+    }
+
+    return null;
+  }
+
+  Future<PhotoPathModel?> _takePhotoWithDedicatedCamera() async {
+    final photosPath =
+        ref.read(photosFolderProvider(state.transaction.transactionCode));
+    final res = await ref.read(dedicatedCameraRepositoryProvider).capture(
+          pathImage: photosPath,
+          sequence: state.capturedPhotoPaths.length,
+          rotation: _cameraRotation,
+          resize: true,
+        );
+
+    // Proposal to handle camera disconnected in the middle of photos capture session.
+    // return res.fold(
+    //   (l) {
+    //     // Trigers a ref.listen to show alert dialog which shows message about
+    //     // the issue and action button to rerun startCaptureWithTimer().
+    //     ref.invalidate(dedicatedCameraRepositoryProvider);
+    //     return Left(l);
+    //   },
+    //   (image) async {
+    //     final resized = await scaleDownImage(image, newHeight: 480);
+    //     return resized;
+    //   },
+    // );
+
+    return res.fold((l) => throw l, (image) => image);
+  }
+
+  Future<void> capture() async {
+    if (!state.isSessionActive) return;
+    if (state.isPhotosQuotaReached) return;
+
+    // final newPhotoPaths = _useDedicatedCamera
+    //     ? await _takePhotoWithDedicatedCamera()
+    //     : await _takePhotoWithIntegratedCamera();
+    final newPhotoPaths = _useDedicatedCamera
+        ? await _takePhotoWithDedicatedCamera()
+        : const PhotoPathModel(filePath: '');
+
+    if (newPhotoPaths == null) return;
+
+    final oldPhotoPaths = state.capturedPhotoPaths;
+    state = state.copyWith(
+      capturedPhotoPaths: [...oldPhotoPaths, newPhotoPaths],
+      isCapturing: false,
+    );
+  }
+
+  void startCaptureWithTimer() async {
+    if (!state.isSessionActive) return;
+    if (state.isCaptureCountdownRunning) return;
+    if (state.isPhotosQuotaReached) return;
+
+    _currentCaptureTimerSeconds = state.captureTimerSeconds;
+    state =
+        state.copyWith(remainingCaptureSeconds: _currentCaptureTimerSeconds);
+
+    _captureTimer = Timer.periodic(_oneSecond, (timer) async {
+      _currentCaptureTimerSeconds--;
+      state = state.copyWith(
+        remainingCaptureSeconds: _currentCaptureTimerSeconds,
+      );
+
+      if (_currentCaptureTimerSeconds <= 0) {
+        _captureTimer?.cancel();
+        state = state.copyWith(
+          remainingCaptureSeconds: 0,
+          isCapturing: true,
+        );
+
+        await capture();
+        startPreviewing();
+      }
+    });
+  }
+
+  void recaptureLastPhoto() {
+    if (!state.isSessionActive) return;
+    if (state.capturedPhotoPaths.isEmpty) return;
+    if (state.isRetakeQuotaReached) return;
+
+    final newPhotoPaths = [...state.capturedPhotoPaths]..removeLast();
+    final newRemainingRetake = state.remainingRetake - 1;
+
+    state = state.copyWith(
+      capturedPhotoPaths: newPhotoPaths,
+      remainingRetake: newRemainingRetake,
+    );
+
+    cancelCaptureTimer();
+    cancelPreviewTimer();
+
+    startCaptureWithTimer();
+  }
+
+  void cancelCaptureTimer() {
+    _captureTimer?.cancel();
+    state = state.copyWith(
+      remainingCaptureSeconds: 0,
+    );
+  }
+
+  void startPreviewing() {
+    if (state.isPreviewing || state.capturedPhotoPaths.isEmpty) return;
+
+    _currentPreviewTimerSeconds = state.previewTimerSeconds;
+    state = state.copyWith(
+      remainingPreviewSeconds: _currentPreviewTimerSeconds,
+    );
+
+    _previewTimer = Timer.periodic(_oneSecond, (timer) {
+      _currentPreviewTimerSeconds--;
+      state = state.copyWith(
+        remainingPreviewSeconds: _currentPreviewTimerSeconds,
+      );
+
+      if (_currentPreviewTimerSeconds <= 0) {
+        _previewTimer?.cancel();
+        state = state.copyWith(
+          remainingPreviewSeconds: 0,
+        );
+
+        if (state.continuousCapturing) {
+          startCaptureWithTimer();
+        }
+      }
+    });
+  }
+
+  void stopPreviewing() {
+    cancelPreviewTimer();
+    if (state.continuousCapturing) {
+      startCaptureWithTimer();
+    }
+  }
+
+  void cancelPreviewTimer() {
+    _previewTimer?.cancel();
+    state = state.copyWith(
+      remainingPreviewSeconds: 0,
+    );
+  }
+
+  void reset() {
+    _sessionTimer?.cancel();
+    cancelCaptureTimer();
+    cancelPreviewTimer();
+    state = _initialState;
+  }
+
+  final _initialState = const PhotosCaptureViewmodelStateModel(
+    transaction: TransactionModel(
+      transactionId: '',
+      transactionCode: '',
+      transactionStatus: TransactionStatus.takePicture,
+      customerName: '',
+      customerEmail: '',
+      customerInstagram: '',
+      customerPhone: '',
+      customerId: '',
+      packageId: 0,
+      addonPrints: [],
+      defaultPrints: PhotoPrintModel(
+        printType: PrintType.photoPaper,
+        quantity: 0,
+      ),
+      branchId: 0,
+      serviceSettings: ServiceSettingsModel(
+        maxPhotos: null,
+        sessionTimeout: 0,
+        captureDelay: 0,
+        continuousCapturing: false,
+        previewTimeout: 0,
+        retryLimit: 0,
+        editablePhotos: 0,
+        canvasSize: '',
+        editDuration: 0,
+        selectLimit: 0,
+      ),
+      photos: [],
+    ),
+    camController: null,
+    sessionTimerSeconds: 10 * 60,
+    captureTimerSeconds: 10,
+    previewTimerSeconds: 5,
+    photosQuota: null,
+    capturedPhotoPaths: [],
+    remainingSessionSeconds: 0,
+    remainingCaptureSeconds: 0,
+    remainingPreviewSeconds: 0,
+    remainingRetake: 0,
+    continuousCapturing: false,
+    isCapturing: false,
+  );
+}

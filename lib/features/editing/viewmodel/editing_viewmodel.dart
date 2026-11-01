@@ -1,0 +1,843 @@
+import 'dart:async';
+import 'dart:math' show max;
+import 'dart:ui' as ui;
+
+import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show BuildContext, GlobalKey;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/constants/env.dart';
+import 'package:papyrusphotobox/core/constants/http.dart';
+import 'package:papyrusphotobox/core/failure/failure.dart';
+import 'package:papyrusphotobox/core/model/photo_file_model.dart';
+import 'package:papyrusphotobox/core/model/transaction_model.dart';
+import 'package:papyrusphotobox/core/providers/branch_notifier.dart';
+import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
+import 'package:papyrusphotobox/core/providers/device_configurations_notifier.dart';
+import 'package:papyrusphotobox/core/providers/photos_folder.dart';
+import 'package:papyrusphotobox/core/routes/app_paths.dart';
+import 'package:papyrusphotobox/core/utils/utils.dart';
+import 'package:papyrusphotobox/core/utils/lut_processing.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
+import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
+import 'package:papyrusphotobox/core/widgets/drag-n-drop-sticker/models/canvas_sticker_model.dart';
+import 'package:papyrusphotobox/features/camera/repositories/dedicated_camera_repository.dart';
+import 'package:papyrusphotobox/features/editing/model/background_category_model.dart';
+import 'package:papyrusphotobox/features/editing/model/canvas_upload_and_submission_response_model.dart';
+import 'package:papyrusphotobox/features/editing/model/editing_page_model.dart';
+import 'package:papyrusphotobox/features/editing/model/editing_viewmodel_state_model.dart';
+import 'package:papyrusphotobox/features/editing/model/filter_category_model.dart';
+import 'package:papyrusphotobox/features/editing/model/filter_model.dart';
+import 'package:papyrusphotobox/features/editing/model/layout_background_model.dart';
+import 'package:papyrusphotobox/features/editing/model/layout_model.dart';
+import 'package:papyrusphotobox/features/editing/model/photos_submit_request_model.dart';
+import 'package:papyrusphotobox/features/editing/model/sticker_category_model.dart';
+import 'package:papyrusphotobox/features/editing/model/sticker_model.dart';
+import 'package:papyrusphotobox/features/editing/model/submitted_photo_model.dart';
+import 'package:papyrusphotobox/features/editing/repositories/editing_repository.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'editing_viewmodel.g.dart';
+
+/// Mobile platform will always have access to all pages.
+/// Desktop platform will have access to pages based on service type.
+@riverpod
+List<EditingPageModel> getEditingPageSequence(Ref ref) {
+  final servicePage = ref
+      .watch(deviceConfigurationsNotifierProvider.select((v) => v.serviceType));
+
+  final pageSequence = [
+    EditingPageModel(
+      pageName: 'Choose Photos',
+      path: AppPaths.choosePhotos.path,
+      enabled: true,
+    ),
+    EditingPageModel(
+      pageName: 'Choose Filter',
+      path: AppPaths.chooseFilter.path,
+      enabled: isCustomerPlatform || (servicePage?.filterPageActive ?? false),
+    ),
+    EditingPageModel(
+      pageName: 'Choose Layout',
+      path: AppPaths.chooseLayout.path,
+      enabled: isCustomerPlatform || (servicePage?.layoutPageActive ?? false),
+    ),
+    EditingPageModel(
+      pageName: 'Choose Background',
+      path: AppPaths.chooseBackground.path,
+      enabled:
+          isCustomerPlatform || (servicePage?.backgroundPageActive ?? false),
+    ),
+    EditingPageModel(
+      pageName: 'Choose Stickers',
+      path: AppPaths.chooseStickers.path,
+      enabled: isCustomerPlatform || (servicePage?.stickerPageActive ?? false),
+    ),
+    EditingPageModel(
+      pageName: 'Review',
+      path: AppPaths.review.path,
+      enabled: true,
+    ),
+  ];
+
+  return pageSequence;
+}
+
+@riverpod
+Future<List<FilterCategoryModel>> getFilterCategories(Ref ref) async {
+  final res = await ref.watch(editingRepositoryProvider).getFilterCategories();
+
+  return switch (res) {
+    Left(value: final l) => throw l.message,
+    Right(value: final r) => r,
+  };
+}
+
+@Riverpod(keepAlive: true)
+Future<List<FilterModel>> getFilters(Ref ref, int categoryId) async {
+  final res = await ref.watch(editingRepositoryProvider).getFilters(categoryId);
+
+  return switch (res) {
+    Left(value: final l) => throw l.message,
+    Right(value: final r) => r,
+  };
+}
+
+// TODO: Move fetching to repository
+@Riverpod(keepAlive: true)
+Future<Uint8List?> getDocument(Ref ref, String? objectPath) async {
+  final env = ref.read(configurationsNotifierProvider).environment;
+  final headers = await ref.read(requiredHttpHeadersProvider.future);
+
+  final branchId = ref.watch(branchNotifierProvider.select((v) => v?.branchId));
+
+  if (objectPath == null || branchId == null) return null;
+
+  final cachedDocument = await getDocumentFromCache(objectPath);
+  if (cachedDocument != null) return cachedDocument;
+
+  final res = await http.get(
+    Uri.parse(
+      '${env.bffApiUrl}/document?branch_id=$branchId&objectPath=$objectPath',
+    ),
+    headers: {'accept': '*/*', ...headers},
+  );
+
+  final result = res.bodyBytes;
+  await saveDocumentToCache(objectPath, result);
+
+  return result;
+}
+
+@Riverpod(keepAlive: true)
+Future<List<Uint8List>> getPhotosWithFilterApplied(
+  Ref ref, {
+  required Uint8List lutBytes,
+  required List<Uint8List> imageBytesList,
+}) async {
+  final filteredPhotos = await compute(_applyLutToImagesIsolate, {
+    'lutBytes': lutBytes,
+    'imageBytesList': imageBytesList,
+  });
+
+  return filteredPhotos;
+}
+
+@riverpod
+Future<List<LayoutModel>> getLayouts(Ref ref) async {
+  final res = await ref.watch(editingRepositoryProvider).getLayouts();
+
+  return switch (res) {
+    Left(value: final l) => throw l.message,
+    Right(value: final r) => r,
+  };
+}
+
+@riverpod
+Future<List<BackgroundCategoryModel>> getBackgroundCategories(
+  Ref ref,
+  int? layoutId,
+) async {
+  if (layoutId == null) return [];
+
+  final res = await ref
+      .watch(editingRepositoryProvider)
+      .getBackgroundCategories(layoutId);
+
+  return switch (res) {
+    Left(value: final l) => throw l.message,
+    Right(value: final r) => r,
+  };
+}
+
+@riverpod
+Future<List<LayoutBackgroundModel>> getLayoutBackgrounds(
+  Ref ref,
+  int layoutId,
+  int? backgroundCategoryId,
+) async {
+  final res = await ref
+      .watch(editingRepositoryProvider)
+      .getLayoutBackgrounds(layoutId, backgroundCategoryId);
+  return res.fold((l) => throw l, (r) => r);
+}
+
+@riverpod
+Future<List<StickerCategoryModel>> getStickerCategories(Ref ref) async {
+  final res = await ref.watch(editingRepositoryProvider).getStickerCategories();
+  return res.fold((l) => throw l, (r) => r);
+}
+
+@riverpod
+Future<List<StickerModel>> getStickers(Ref ref, int? categoryId) async {
+  final res =
+      await ref.watch(editingRepositoryProvider).getStickers(categoryId);
+  return res.fold((l) => throw l, (r) => r);
+}
+
+@Riverpod(keepAlive: true)
+GlobalKey getGlobalKey(Ref ref, String value) => GlobalKey();
+
+@Riverpod(keepAlive: true)
+class EditingViewmodel extends _$EditingViewmodel {
+  final _oneSecond = Env.APP_ENV == 'development'
+      ? const Duration(milliseconds: 500)
+      : const Duration(seconds: 1);
+
+  Timer? _sessionTimer;
+  int _currentSessionTimerSeconds = 0;
+
+  final _initialState = const EditingViewmodelStateModel(
+    sessionTimerSeconds: 0,
+    additionalSessionTimerSeconds: 0,
+    freeAdditionalSessionTimerSeconds: 60,
+    remainingSessionSeconds: 0,
+    capturedPhotos: [],
+    selectedPhotoIndexes: [],
+    selectedFilter: null,
+    filteredSelectedPhotos: null,
+    cachedFilteredSelectedPhotos: {},
+    canvases: [],
+    ui: UiModel(),
+  );
+
+  @override
+  EditingViewmodelStateModel build() {
+    ref.onDispose(() => _sessionTimer?.cancel());
+
+    return _initialState.copyWith(
+      ui: _initialState.ui.copyWith(
+        // Means no filter selected (stock)
+        selectedFilterId: -1,
+      ),
+    );
+  }
+
+  void startFilterCategoriesListener() {
+    ref.listen(
+      getFilterCategoriesProvider,
+      (_, filterCategories) {
+        final firstFilterCategoryId =
+            filterCategories.valueOrNull?.firstOrNull?.filterCategoryId;
+
+        // Sets the first filter category as default
+        ref
+            .read(editingViewmodelProvider.notifier)
+            .setUiSelectedFilterCategoryId(firstFilterCategoryId);
+      },
+    );
+  }
+
+  void startLayoutsListener() {
+    ref.listen(
+      getLayoutsProvider,
+      (_, layouts) async {
+        // if (layouts.valueOrNull == null || layouts.valueOrNull!.isEmpty) return;
+
+        final firstLayout = layouts.valueOrNull?.firstOrNull;
+        if (firstLayout == null) return;
+
+        final canvasCount = ref.read(photoboothWorkflowViewmodelProvider
+            .select((v) => v.transaction.serviceSettings.editablePhotos));
+
+        // Sets the first layout as default for all canvases
+        setCanvases(List.generate(
+          canvasCount,
+          (index) => CanvasModel(
+            id: 'canvas-$index',
+            photos: {},
+            layout: firstLayout,
+            background: null,
+            stickers: [],
+          ),
+        ));
+      },
+    );
+  }
+
+  void startBackgroundCategoriesListener() {
+    final selectedCanvasIndex = state.ui.selectedCanvasIndex;
+    final selectedCanvas = state.canvases[selectedCanvasIndex];
+
+    // TODO: test with multi-canvas scenario
+    print(
+        '[startBackgroundCategoriesListener] selectedCanvas.layout: ${selectedCanvas.layout.layoutId}');
+
+    ref.listen(
+      getBackgroundCategoriesProvider(selectedCanvas.layout.layoutId),
+      (_, backgroundCategories) {
+        final firstBackgroundCategoryId =
+            backgroundCategories.valueOrNull?.firstOrNull?.backgroundCategoryId;
+
+        // Sets the first background category as default
+        ref
+            .read(editingViewmodelProvider.notifier)
+            .setUiSelectedBackgroundCategoryId(firstBackgroundCategoryId);
+      },
+    );
+  }
+
+  void startStickerCategoriesListener() {
+    ref.listen(
+      getStickerCategoriesProvider,
+      (_, stickerCategories) {
+        final firstStickerCategoryId =
+            stickerCategories.valueOrNull?.firstOrNull?.stickerCategoryId;
+
+        // Sets the first background category as default
+        ref
+            .read(editingViewmodelProvider.notifier)
+            .setUiSelectedStickerCategoryId(firstStickerCategoryId);
+      },
+    );
+  }
+
+  void setupSession(TransactionModel transaction) {
+    final serviceSettings = transaction.serviceSettings;
+    state = state.copyWith(
+      sessionTimerSeconds: serviceSettings.editDuration,
+      remainingSessionSeconds: serviceSettings.editDuration,
+    );
+  }
+
+  void startSessionTimer([int? overrideSessionTimerSeconds]) {
+    if (_sessionTimer?.isActive ?? false) {
+      _sessionTimer?.cancel();
+    }
+
+    _currentSessionTimerSeconds =
+        overrideSessionTimerSeconds ?? state.sessionTimerSeconds;
+    state = state.copyWith(
+      remainingSessionSeconds: _currentSessionTimerSeconds,
+      additionalSessionTimerSeconds: overrideSessionTimerSeconds,
+    );
+
+    _sessionTimer = Timer.periodic(_oneSecond, (timer) {
+      _currentSessionTimerSeconds--;
+      state = state.copyWith(
+        remainingSessionSeconds: _currentSessionTimerSeconds,
+      );
+
+      if (_currentSessionTimerSeconds <= 0) {
+        endSession();
+      }
+    });
+  }
+
+  void startSessionTimerWithFreeTimerExtension() {
+    startSessionTimer(state.freeAdditionalSessionTimerSeconds);
+    state = state.copyWith(freeAdditionalSessionTimerSeconds: 0);
+  }
+
+  void endSession() {
+    _sessionTimer?.cancel();
+    state = state.copyWith(remainingSessionSeconds: 0);
+  }
+
+  void addCapturedPhotos(List<PhotoFileModel> photos) {
+    state = state.copyWith(capturedPhotos: [...photos]);
+  }
+
+  void addSelectedPhotoIndex(int index) {
+    state = state.copyWith(
+      selectedPhotoIndexes: [...state.selectedPhotoIndexes, index],
+    );
+  }
+
+  void removeSelectedPhotoIndex(int index) {
+    state = state.copyWith(
+      selectedPhotoIndexes: state.selectedPhotoIndexes
+          .where((element) => element != index)
+          .toList(),
+    );
+  }
+
+  Future<void> applyFilter(Uint8List? filter) async {
+    if (filter == null) {
+      state = state.copyWith(
+        selectedFilter: _initialState.selectedFilter,
+        filteredSelectedPhotos: _initialState.filteredSelectedPhotos,
+      );
+      return;
+    }
+
+    final stopwatch = Stopwatch()..start();
+
+    if (state.cachedFilteredSelectedPhotos.containsKey(filter)) {
+      state = state.copyWith(
+        selectedFilter: filter,
+        filteredSelectedPhotos: state.cachedFilteredSelectedPhotos[filter],
+      );
+      stopwatch.stop();
+      debugPrint(
+          'applyFilter took ${stopwatch.elapsedMilliseconds}ms (cached)');
+      return;
+    }
+
+    if (state.filteredSelectedPhotos == null) {
+      state = state.copyWith(filteredSelectedPhotos: [...state.selectedPhotos]);
+    }
+
+    final photoBytes = state.selectedPhotos.map((e) => e.fileBytes).toList();
+    final filteredPhotoBytes = await ref.read(
+      getPhotosWithFilterAppliedProvider(
+        lutBytes: filter,
+        imageBytesList: photoBytes,
+      ).future,
+    );
+
+    state = state.copyWith(
+      filteredSelectedPhotos: filteredPhotoBytes
+          .mapIndexed((i, e) => PhotoFileModel(
+                filePath: state.selectedPhotos[i].filePath,
+                fileBytes: e,
+              ))
+          .toList(),
+    );
+
+    state = state.copyWith(
+      cachedFilteredSelectedPhotos: {
+        ...state.cachedFilteredSelectedPhotos,
+        filter: state.filteredSelectedPhotos!,
+      },
+    );
+
+    stopwatch.stop();
+    debugPrint('applyFilter took ${stopwatch.elapsedMilliseconds}ms');
+  }
+
+  void setCanvases(List<CanvasModel> canvases) {
+    state = state.copyWith(
+      canvases: canvases,
+    );
+  }
+
+  void setCanvasLayout(int canvasIndex, LayoutModel layout) {
+    state = state.copyWith(
+      canvases: state.canvases.mapIndexed((i, c) {
+        if (i == canvasIndex) {
+          return c.copyWith(
+            // Resets background on layout change
+            background:
+                c.layout.layoutId == layout.layoutId ? c.background : null,
+            layout: layout,
+          );
+        }
+        return c;
+      }).toList(),
+    );
+  }
+
+  void setCanvasPhoto(int canvasIndex, CanvasPhotoModel photo) {
+    state = state.copyWith(
+      canvases: state.canvases.mapIndexed((i, c) {
+        if (i == canvasIndex) {
+          return c.copyWith(
+            photos: {
+              ...c.photos,
+              photo.id: photo,
+            },
+          );
+        }
+        return c;
+      }).toList(),
+    );
+  }
+
+  Future<void> setCanvasBackground(
+    int canvasIndex,
+    LayoutBackgroundModel background,
+  ) async {
+    final backgroundByte = await ref.read(
+      getDocumentProvider(background.imageUrl).future,
+    );
+
+    if (backgroundByte == null) return;
+
+    state = state.copyWith(
+      canvases: state.canvases.mapIndexed((i, c) {
+        if (i == canvasIndex) {
+          return c.copyWith(
+            background: CanvasBackgroundModel(
+              layoutBackground: background,
+              imageByte: backgroundByte,
+            ),
+          );
+        }
+        return c;
+      }).toList(),
+    );
+  }
+
+  void setCanvasStickers(int canvasIndex, List<CanvasStickerModel> stickers) {
+    state = state.copyWith(
+      canvases: state.canvases.mapIndexed((i, c) {
+        if (i == canvasIndex) {
+          return c.copyWith(stickers: stickers);
+        }
+        return c;
+      }).toList(),
+    );
+  }
+
+  void setUiSelectedCanvasIndex(int index) {
+    state = state.copyWith(
+      ui: state.ui.copyWith(
+        selectedCanvasIndex: index,
+        selectedCanvasPhoto: null,
+      ),
+    );
+  }
+
+  void setUiSelectedFilterCategoryId(int? id) {
+    state = state.copyWith(
+      ui: state.ui.copyWith(
+        selectedFilterCategoryId: id,
+      ),
+    );
+  }
+
+  void setUiSelectedFilterId(int? id) {
+    state = state.copyWith(
+      ui: state.ui.copyWith(
+        selectedFilterId: id,
+      ),
+    );
+  }
+
+  void setUiSelectedBackgroundCategoryId(int? id) {
+    state = state.copyWith(
+      ui: state.ui.copyWith(
+        selectedBackgroundCategoryId: id,
+      ),
+    );
+  }
+
+  void setUiSelectedStickerCategoryId(int? id) {
+    state = state.copyWith(
+      ui: state.ui.copyWith(
+        selectedStickerCategoryId: id,
+      ),
+    );
+  }
+
+  void setUiSelectedCanvasPhoto(
+      UiSelectedCanvasPhotoModel? selectedCanvasPhoto) {
+    state = state.copyWith(
+      ui: state.ui.copyWith(
+        selectedCanvasPhoto: selectedCanvasPhoto,
+      ),
+    );
+  }
+
+  void setCanvasPhotoSettings(
+    int canvasIndex,
+    int photoIndex,
+    CanvasPhotoSettingsModel Function(CanvasPhotoSettingsModel oldSettings)
+        settings,
+  ) {
+    state = state.copyWith(
+      canvases: state.canvases.mapIndexed((cI, canvas) {
+        if (cI == canvasIndex) {
+          return canvas.copyWith(
+            photos: {
+              ...canvas.photos,
+              photoIndex: canvas.photos[photoIndex]!.copyWith(
+                settings: settings(canvas.photos[photoIndex]!.settings),
+              ),
+            },
+          );
+        }
+        return canvas;
+      }).toList(),
+    );
+  }
+
+  void setUiSelectedStickerDragPosition(Offset? position) {
+    state = state.copyWith(
+      ui: state.ui.copyWith(
+        selectedStickerDragPosition: position,
+      ),
+    );
+  }
+
+  void setDummyCapturedPhotos(List<PhotoFileModel> photos) {
+    state = state.copyWith(
+      capturedPhotos: photos,
+    );
+  }
+
+  void reset() {
+    _sessionTimer?.cancel();
+    state = _initialState;
+  }
+}
+
+/// This top-level asynchronous function runs in a separate isolate.
+Future<List<Uint8List>> _applyLutToImagesIsolate(
+  Map<String, dynamic> params,
+) async {
+  final stopwatch = Stopwatch()..start();
+  final filteredImages = applyLutToImages(params.cast<String, Object>());
+
+  stopwatch.stop();
+  debugPrint(
+      '_applyLutToImagesIsolate took ${stopwatch.elapsedMilliseconds}ms');
+
+  return filteredImages;
+}
+
+@riverpod
+class PhotoSubmissionViewmodel extends _$PhotoSubmissionViewmodel {
+  @override
+  Future<void> build() async {}
+
+  Future<Either<Failure, List<SubmittedPhotoModel>>> submitPhotos() async {
+    state = const AsyncLoading();
+
+    final transactionId = ref.read(photoboothWorkflowViewmodelProvider
+        .select((v) => v.transaction.transactionId));
+    final photos =
+        ref.read(editingViewmodelProvider.select((v) => v.capturedPhotos));
+    final selectedPhotos =
+        ref.read(editingViewmodelProvider.select((v) => v.selectedPhotos));
+    final res = await ref
+        .read(editingRepositoryProvider)
+        .submitPhotos(PhotosSubmitRequestModel(
+          transactionId: transactionId,
+          photos: photos
+              .map(
+                (photo) => PhotoModel(
+                  photoUrl: photo.filePath,
+                  isSelected: selectedPhotos.any(
+                    (selectedPhoto) => selectedPhoto.filePath == photo.filePath,
+                  ),
+                  isEdited: false,
+                ),
+              )
+              .toList(),
+        ));
+
+    res.fold(
+      (l) => state = AsyncValue.error(l, StackTrace.current),
+      (r) => state = const AsyncValue.data(null),
+    );
+
+    return res;
+  }
+}
+
+@riverpod
+class PhotoDownloadViewmodel extends _$PhotoDownloadViewmodel {
+  @override
+  Future<void> build() async {}
+
+  Future<Either<Failure, List<PhotoFileModel>>> downloadPhotos() async {
+    state = const AsyncLoading();
+
+    final env = ref.read(configurationsNotifierProvider).environment;
+    final canGetPhotosFromCameraServer = env.bffApiUrl != env.cameraApiUrl;
+
+    Either<Failure, List<PhotoFileModel>>? downloadBatchRes;
+    Failure? failure;
+
+    if (canGetPhotosFromCameraServer) {
+      // Development environment only where BFF server and Camera server are in different local network.
+      // Temporary
+      final transactionCode = ref.read(photoboothWorkflowViewmodelProvider
+          .select((v) => v.transaction.transactionCode));
+      final photosFolder = ref.read(photosFolderProvider(transactionCode));
+      final imageListRes = await ref
+          .read(dedicatedCameraRepositoryProvider)
+          .imageList(photosFolder);
+
+      await imageListRes.fold(
+        (l) async {
+          failure = l;
+          return state = AsyncValue.error(l, StackTrace.current);
+        },
+        (r) async => downloadBatchRes = await _downloadPhotosBatch(r),
+      );
+      // Temporary closing
+    } else {
+      // TODO: Test with real-live environment
+      final photos = ref.read(photoboothWorkflowViewmodelProvider
+          .select((v) => v.transaction.photos));
+      downloadBatchRes = await _downloadPhotosBatch(
+          (photos ?? []).map((e) => e.filePath).toList());
+    }
+
+    downloadBatchRes?.fold(
+      (l) => state = AsyncValue.error(l, StackTrace.current),
+      (r) => state = const AsyncValue.data(null),
+    );
+
+    return downloadBatchRes ?? Left(failure!);
+  }
+
+  Future<Either<Failure, List<PhotoFileModel>>> _downloadPhotosBatch(
+    List<String> filePaths,
+  ) async {
+    try {
+      final photos = await Future.wait(filePaths.map((e) => ref
+          .read(dedicatedCameraRepositoryProvider)
+          .preview(pathImage: e, resizeTo: 480)));
+      final res =
+          photos.map((res) => res.fold((l) => throw l, (r) => r)).toList();
+      return Right(res);
+    } catch (e) {
+      if (e is Failure) return Left(e);
+      return Left(AppFailure(e.toString()));
+    }
+  }
+}
+
+@riverpod
+class IsCanvasListVisible extends _$IsCanvasListVisible {
+  @override
+  bool build() => false;
+  void setVisibility(bool visible) => state = visible;
+}
+
+@riverpod
+class CanvasUploadAndSubmissionViewmodel
+    extends _$CanvasUploadAndSubmissionViewmodel {
+  @override
+  Future<void> build() async {}
+
+  Future<CanvasUploadAndSubmissionResponseModel> uploadAndSubmitCanvas(
+      WidgetRef ref) async {
+    state = const AsyncLoading();
+
+    var res = CanvasUploadAndSubmissionResponseModel(
+      upload: [],
+      submission: Left(AppFailure('There is no canvas to submit')),
+    );
+
+    final transaction = ref
+        .read(photoboothWorkflowViewmodelProvider.select((v) => v.transaction));
+    final canvases =
+        ref.read(editingViewmodelProvider.select((v) => v.canvases));
+
+    ref.read(isCanvasListVisibleProvider.notifier).setVisibility(true);
+    await Future.delayed(const Duration(seconds: 1));
+
+    final canvasBytes = await Future.wait(canvases.map((canvas) {
+      return _saveImageToGallery(ref, canvas.id);
+    }));
+
+    ref.read(isCanvasListVisibleProvider.notifier).setVisibility(false);
+
+    final photosFolder =
+        ref.read(photosFolderProvider(transaction.transactionCode));
+    final uploadRes = await Future.wait(canvasBytes.mapIndexed(
+      (i, bytes) => ref.read(dedicatedCameraRepositoryProvider).uploadImage(
+          bytes: bytes!, filename: 'CANVAS_$i', path: photosFolder),
+    ));
+
+    res = res.copyWith(upload: uploadRes);
+
+    final error = uploadRes.firstWhereOrNull((e) => e.isLeft());
+    if (error != null) {
+      state = AsyncValue.error(error, StackTrace.current);
+      return res;
+    }
+
+    final uploadedCanvases =
+        uploadRes.map((e) => e.getOrElse((l) => throw l)).toList();
+
+    final submitRes = await ref
+        .read(editingRepositoryProvider)
+        .submitPhotos(PhotosSubmitRequestModel(
+          transactionId: transaction.transactionId,
+          photos: uploadedCanvases
+              .map(
+                (canvas) => PhotoModel(
+                  photoUrl: canvas.filePath,
+                  isSelected: false,
+                  isEdited: true,
+                ),
+              )
+              .toList(),
+        ));
+
+    res = res.copyWith(submission: submitRes);
+
+    submitRes.fold(
+      (l) => state = AsyncValue.error(l, StackTrace.current),
+      (r) => state = const AsyncValue.data(null),
+    );
+
+    return res;
+  }
+
+  Future<Uint8List?> _saveImageToGallery(WidgetRef ref, String id) async {
+    final repaintBoundaryKey = ref.read(getGlobalKeyProvider(id));
+    final imageBytes = await _captureWidget(ref.context, repaintBoundaryKey);
+
+    return imageBytes;
+  }
+
+  Future<Uint8List?> _captureWidget(
+    BuildContext context,
+    GlobalKey repaintBoundaryKey,
+  ) async {
+    try {
+      // Find the RenderObject associated with the GlobalKey
+      final RenderRepaintBoundary? boundary = repaintBoundaryKey.currentContext
+          ?.findRenderObject() as RenderRepaintBoundary?;
+
+      if (boundary == null) {
+        debugPrint("Error: RepaintBoundary not found.");
+        return null;
+      }
+
+      // Capture the image
+      final maxDim = 2000;
+      final calculatedPixelRatio =
+          maxDim / max(boundary.size.width, boundary.size.height);
+      final ui.Image image =
+          await boundary.toImage(pixelRatio: calculatedPixelRatio);
+
+      // Convert the image to byte data in PNG format
+      final ByteData? byteData =
+          await image.toByteData(format: ui.ImageByteFormat.png);
+
+      if (byteData == null) {
+        debugPrint("Error: Could not convert image to byte data.");
+        return null;
+      }
+
+      // Convert the byte data to Uint8List
+      final Uint8List pngBytes = byteData.buffer.asUint8List();
+      return pngBytes;
+    } catch (e) {
+      debugPrint("Error capturing widget: $e");
+      return null;
+    }
+  }
+}

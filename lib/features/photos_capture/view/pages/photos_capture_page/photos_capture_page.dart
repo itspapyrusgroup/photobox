@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:papyrusphotobox/core/failure/failure.dart';
+import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
+import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
+import 'package:papyrusphotobox/core/widgets/confirmation_dialog.dart';
+import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
+import 'package:papyrusphotobox/features/camera/viewmodel/camera_viewmodel.dart';
+import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/camera_disconnected.dart';
+import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/regular_capture_page.dart';
+import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/selfie_studio_capture_page.dart';
+import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture_viewmodel.dart';
+
+class PhotosCapturePage extends ConsumerStatefulWidget {
+  const PhotosCapturePage({super.key});
+
+  @override
+  ConsumerState<PhotosCapturePage> createState() => _PhotosCapturePageState();
+}
+
+class _PhotosCapturePageState extends ConsumerState<PhotosCapturePage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(photosCaptureViewmodelProvider.notifier)
+        ..startSessionTimer()
+        ..startCameraListener();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _startListener(context);
+
+    final isSelfieStudio = ref.watch(photoboothWorkflowViewmodelProvider
+        .select((v) => v.transaction.serviceSettings.maxPhotos == null));
+
+    final provider = getCameraStatusProvider;
+
+    return PageWrapper(
+      child: AsyncValueWidget(
+        value: ref.watch(provider),
+        refreshAction: () => ref.invalidate(provider),
+        skipLoadingOnRefresh: true,
+        error: (error, _, defaultWidget) => error is ServerFailure
+            ? const Center(child: CameraDisconnected())
+            : defaultWidget,
+        data: (data) => isSelfieStudio
+            ? const SelfieStudioCapturePage()
+            : const RegularCapturePage(),
+      ),
+    );
+  }
+
+  void _startListener(BuildContext context) {
+    ref.listen(
+      photosCaptureViewmodelProvider.select((v) => v.isSessionActive),
+      (_, isSessionActive) {
+        if (!isSessionActive) {
+          showConfirmationDialog(
+            context: context,
+            title: 'Uhh ohh!',
+            subtitle: 'Your take photo session has ended.',
+            proceedText: 'OK',
+            onProceed: (dialogContext) => dialogContext.pop(),
+          );
+        }
+      },
+    );
+  }
+}

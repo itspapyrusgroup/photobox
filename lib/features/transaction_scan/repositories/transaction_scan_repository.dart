@@ -1,0 +1,75 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/constants/http.dart';
+import 'package:papyrusphotobox/core/failure/failure.dart';
+import 'package:papyrusphotobox/core/model/transaction_model.dart';
+import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
+import 'package:papyrusphotobox/core/utils/utils.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'transaction_scan_repository.g.dart';
+
+@riverpod
+TransactionScanRepository transactionScanRepository(Ref ref) =>
+    TransactionScanRepository(ref);
+
+class TransactionScanRepository {
+  final Ref _ref;
+
+  const TransactionScanRepository(this._ref);
+
+  /// For [TransactionStatus.takePicture], [boothName] and [serviceType] are required.
+  Future<Either<Failure, TransactionModel>> getTransaction({
+    required int branchId,
+    required String transactionCode,
+    String? boothName,
+    String? serviceType,
+    required TransactionStatus currentProcess,
+  }) async {
+    assert(
+      currentProcess != TransactionStatus.takePicture ||
+          (boothName != null && serviceType != null),
+      'boothName and serviceType are required when currentProcess is TransactionStatus.takePicture',
+    );
+
+    final env = _ref.read(configurationsNotifierProvider).environment;
+    final headers = await _ref.read(requiredHttpHeadersProvider.future);
+
+    return handleHttp(
+      request: () async => await http.get(
+        currentProcess == TransactionStatus.takePicture
+            ? Uri.parse(
+                '${env.bffApiUrl}/transaction/scan?branch_id=$branchId&transaction_code=$transactionCode&booth_name=$boothName&service_type=$serviceType&current_process=${currentProcess.toValue()}')
+            : Uri.parse(
+                '${env.bffApiUrl}/transaction/scan?branch_id=$branchId&transaction_code=$transactionCode&current_process=${currentProcess.toValue()}'),
+        headers: {'Content-Type': 'application/json', ...headers},
+      ),
+      validate: (res) {
+        if (res.statusCode == 404) {
+          return Left(
+            AppFailure(switch (currentProcess) {
+              TransactionStatus.takePicture =>
+                'It looks like something went wrong! Please double-check that you have ordered a service package, then try again.',
+              TransactionStatus.editPhoto =>
+                'Looks like your photo gallery is empty! Capture some moments before you start editing.'
+            }),
+          );
+        }
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          final resBodyMap = jsonDecode(res.body) as Map<String, dynamic>;
+          return Left(ServerFailure(resBodyMap['message']));
+        }
+        return null;
+      },
+      parse: (res) {
+        final resBodyMap = jsonDecode(res.body) as Map<String, dynamic>;
+        final data = (resBodyMap['data'] as Map<String, dynamic>);
+        final result = TransactionModelMapper.fromMap(data);
+        return result;
+      },
+    );
+  }
+}

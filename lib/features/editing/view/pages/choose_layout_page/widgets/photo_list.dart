@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/widgets/my_card.dart';
+import 'package:papyrusphotobox/features/editing/view/pages/choose_layout_page/widgets/photo_card.dart';
+import 'package:papyrusphotobox/features/editing/viewmodel/editing_viewmodel.dart';
+
+class PhotoList extends ConsumerWidget {
+  const PhotoList({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final photos = ref.watch(editingViewmodelProvider
+        .select((v) => v.filteredSelectedPhotos ?? v.selectedPhotos));
+
+    return MyCard(
+      padding: const EdgeInsets.symmetric(vertical: 30).h,
+      child: Column(
+        spacing: 24.h,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 30).h,
+            child: Row(
+              children: [
+                Text(
+                  'Gallery',
+                  style: TextStyle(
+                    color: Colors.black,
+                    fontSize: 24.h,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                SizedBox(width: 15.h),
+                Icon(
+                  Icons.touch_app,
+                  color: MyColors.jumbo,
+                  size: 24.h,
+                ),
+                SizedBox(width: 5.h),
+                Expanded(
+                  child: Text(
+                    'pick it up with a long press, then place it on the canvas',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: MyColors.jumbo,
+                      fontSize: 24.h,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 30).h,
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: 15.h,
+                children: photos
+                    .map((photo) => PhotoCard(imageBytes: photo.fileBytes))
+                    .toList(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
