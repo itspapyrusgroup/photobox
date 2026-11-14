@@ -1,3 +1,7 @@
+plugins {
+    id("com.github.ben-manes.versions")
+}
+
 allprojects {
     repositories {
         google()
@@ -14,6 +18,19 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(":app")
+}
+
+subprojects {
+    project.configurations.configureEach {
+        resolutionStrategy {
+            force("androidx.concurrent:concurrent-futures:1.2.0")
+        }
+    }
+    pluginManager.withPlugin("com.android.library") {
+        dependencies {
+            add("implementation", "androidx.concurrent:concurrent-futures:1.2.0")
+        }
+    }
 }
 
 tasks.register<Delete>("clean") {
