@@ -8,7 +8,7 @@ import 'package:image/image.dart' as img;
 List<Uint8List> applyLutToImages(Map<String, Object> parameters) {
   final lutBytes = parameters['lutBytes']! as Uint8List;
   final imageBytes = parameters['imageBytesList']! as List<Uint8List>;
-  final lut = _parseCubeLut(lutBytes);
+  final lut = _parseLut(lutBytes);
 
   return imageBytes.map((bytes) => _applyLut(lut, bytes)).toList();
 }
@@ -20,13 +20,49 @@ class _CubeLut {
   final List<int> values;
 }
 
+_CubeLut _parseLut(Uint8List bytes) {
+  const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+  final isPng = bytes.length >= pngSignature.length &&
+      Iterable<int>.generate(pngSignature.length)
+          .every((i) => bytes[i] == pngSignature[i]);
+
+  if (!isPng) return _parseCubeLut(bytes);
+
+  final image = img.decodePng(bytes);
+  if (image == null) throw const FormatException('Invalid PNG LUT atlas.');
+
+  final size = image.height;
+  if (size < 2 || image.width != size * size) {
+    throw FormatException(
+      'Invalid PNG LUT atlas dimensions: ${image.width}x${image.height}.',
+    );
+  }
+
+  final values = <int>[];
+  for (var blue = 0; blue < size; blue++) {
+    for (var green = 0; green < size; green++) {
+      for (var red = 0; red < size; red++) {
+        final pixel = image.getPixel(red + blue * size, green);
+        values
+          ..add(pixel.r.round().clamp(0, 255))
+          ..add(pixel.g.round().clamp(0, 255))
+          ..add(pixel.b.round().clamp(0, 255));
+      }
+    }
+  }
+
+  return _CubeLut(size: size, values: values);
+}
+
 _CubeLut _parseCubeLut(Uint8List bytes) {
   var size = 0;
   final values = <int>[];
 
   for (final rawLine in utf8.decode(bytes).split(RegExp(r'\r?\n'))) {
     final line = rawLine.split('#').first.trim();
-    if (line.isEmpty || line.startsWith('TITLE') || line.startsWith('DOMAIN_')) {
+    if (line.isEmpty ||
+        line.startsWith('TITLE') ||
+        line.startsWith('DOMAIN_')) {
       continue;
     }
 

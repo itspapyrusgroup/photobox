@@ -34,24 +34,41 @@ class _FilterListState extends ConsumerState<FilterList> {
     setState(() => _applyingFilterId = id);
 
     try {
+      if (id == -1) {
+        await ref.read(editingViewmodelProvider.notifier).applyFilter(null);
+        ref.read(editingViewmodelProvider.notifier).setUiSelectedFilterId(id);
+        return;
+      }
+
       final categoryId = ref.read(editingViewmodelProvider
           .select((v) => v.ui.selectedFilterCategoryId));
-      final selectedFilterFileUrl =
+      final selectedFilter =
           (await ref.read(getFiltersProvider(categoryId).future))
-              .firstWhereOrNull((e) => e.filterId == id)
-              ?.fileUrl;
+              .firstWhereOrNull((filter) => filter.filterId == id);
+      if (selectedFilter == null || selectedFilter.fileUrl.isEmpty) {
+        throw StateError('The selected filter has no LUT file.');
+      }
+
       final selectedFilterBytes =
-          await ref.read(getDocumentProvider(selectedFilterFileUrl).future);
+          await ref.read(getDocumentProvider(selectedFilter.fileUrl).future);
+      if (selectedFilterBytes == null || selectedFilterBytes.isEmpty) {
+        throw StateError('The selected filter file is empty.');
+      }
 
       await ref
           .read(editingViewmodelProvider.notifier)
           .applyFilter(selectedFilterBytes);
       ref.read(editingViewmodelProvider.notifier).setUiSelectedFilterId(id);
-    } catch (e) {
-      debugPrint('Error in _onFilterSelected: $e');
+    } catch (error) {
+      debugPrint('Error in _onFilterSelected: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to apply filter: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _applyingFilterId = null);
     }
-
-    setState(() => _applyingFilterId = null);
   }
 
   @override

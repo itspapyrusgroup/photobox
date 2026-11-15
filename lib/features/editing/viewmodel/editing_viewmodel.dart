@@ -472,6 +472,7 @@ class EditingViewmodel extends _$EditingViewmodel {
     );
 
     state = state.copyWith(
+      selectedFilter: filter,
       filteredSelectedPhotos: filteredPhotoBytes
           .mapIndexed((i, e) => PhotoFileModel(
                 filePath: state.selectedPhotos[i].filePath,
