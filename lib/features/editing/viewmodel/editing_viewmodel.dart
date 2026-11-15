@@ -121,11 +121,20 @@ Future<Uint8List?> getDocument(Ref ref, String? objectPath) async {
   if (cachedDocument != null) return cachedDocument;
 
   final res = await http.get(
-    Uri.parse(
-      '${env.bffApiUrl}/document?branch_id=$branchId&objectPath=$objectPath',
+    Uri.parse('${env.bffApiUrl}/document').replace(
+      queryParameters: {
+        'branch_id': '$branchId',
+        'objectPath': objectPath,
+      },
     ),
     headers: {'accept': '*/*', ...headers},
   );
+
+  if (res.statusCode < 200 || res.statusCode >= 300) {
+    throw StateError(
+      'Failed to load document (HTTP ${res.statusCode}): ${res.body}',
+    );
+  }
 
   final result = res.bodyBytes;
   await saveDocumentToCache(objectPath, result);
@@ -149,12 +158,34 @@ Future<List<Uint8List>> getPhotosWithFilterApplied(
 
 @riverpod
 Future<List<LayoutModel>> getLayouts(Ref ref) async {
+  final branchId =
+      ref.watch(branchNotifierProvider.select((branch) => branch?.branchId));
   final res = await ref.watch(editingRepositoryProvider).getLayouts();
 
-  return switch (res) {
+  final layouts = switch (res) {
     Left(value: final l) => throw l.message,
     Right(value: final r) => r,
   };
+
+  if (branchId == null) return layouts;
+
+  final repository = ref.watch(editingRepositoryProvider);
+  final layoutsWithBackgrounds = await Future.wait(
+    layouts.map((layout) async {
+      final result = await repository.getLayoutBackgrounds(
+        layout.layoutId,
+        null,
+        limit: 1,
+      );
+      return switch (result) {
+        Left(value: final failure) => throw failure,
+        Right(value: final backgrounds) =>
+          backgrounds.isNotEmpty ? layout : null,
+      };
+    }),
+  );
+
+  return layoutsWithBackgrounds.whereType<LayoutModel>().toList();
 }
 
 @riverpod
@@ -162,16 +193,36 @@ Future<List<BackgroundCategoryModel>> getBackgroundCategories(
   Ref ref,
   int? layoutId,
 ) async {
-  if (layoutId == null) return [];
+  final branchId =
+      ref.watch(branchNotifierProvider.select((branch) => branch?.branchId));
+  if (layoutId == null || branchId == null) return [];
 
-  final res = await ref
-      .watch(editingRepositoryProvider)
-      .getBackgroundCategories(layoutId);
+  final repository = ref.watch(editingRepositoryProvider);
+  final res = await repository.getBackgroundCategories(layoutId);
 
-  return switch (res) {
+  final categories = switch (res) {
     Left(value: final l) => throw l.message,
     Right(value: final r) => r,
   };
+
+  final categoriesWithBranchBackgrounds = await Future.wait(
+    categories.map((category) async {
+      final result = await repository.getLayoutBackgrounds(
+        layoutId,
+        category.backgroundCategoryId,
+        limit: 1,
+      );
+      return switch (result) {
+        Left(value: final failure) => throw failure,
+        Right(value: final backgrounds) =>
+          backgrounds.isNotEmpty ? category : null,
+      };
+    }),
+  );
+
+  return categoriesWithBranchBackgrounds
+      .whereType<BackgroundCategoryModel>()
+      .toList();
 }
 
 @riverpod
@@ -290,14 +341,20 @@ class EditingViewmodel extends _$EditingViewmodel {
     ref.listen(
       getBackgroundCategoriesProvider(selectedCanvas.layout.layoutId),
       (_, backgroundCategories) {
-        final firstBackgroundCategoryId =
-            backgroundCategories.valueOrNull?.firstOrNull?.backgroundCategoryId;
+        final categories = backgroundCategories.valueOrNull;
+        if (categories == null || categories.isEmpty) return;
+        if (categories.any((category) =>
+            category.backgroundCategoryId ==
+            state.ui.selectedBackgroundCategoryId)) {
+          return;
+        }
 
-        // Sets the first background category as default
         ref
             .read(editingViewmodelProvider.notifier)
-            .setUiSelectedBackgroundCategoryId(firstBackgroundCategoryId);
+            .setUiSelectedBackgroundCategoryId(
+                categories.first.backgroundCategoryId);
       },
+      fireImmediately: true,
     );
   }
 
@@ -305,14 +362,18 @@ class EditingViewmodel extends _$EditingViewmodel {
     ref.listen(
       getStickerCategoriesProvider,
       (_, stickerCategories) {
-        final firstStickerCategoryId =
-            stickerCategories.valueOrNull?.firstOrNull?.stickerCategoryId;
+        final categories = stickerCategories.valueOrNull;
+        if (categories == null || categories.isEmpty) return;
+        if (categories.any((category) =>
+            category.stickerCategoryId == state.ui.selectedStickerCategoryId)) {
+          return;
+        }
 
-        // Sets the first background category as default
         ref
             .read(editingViewmodelProvider.notifier)
-            .setUiSelectedStickerCategoryId(firstStickerCategoryId);
+            .setUiSelectedStickerCategoryId(categories.first.stickerCategoryId);
       },
+      fireImmediately: true,
     );
   }
 

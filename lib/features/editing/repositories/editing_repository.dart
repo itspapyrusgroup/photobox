@@ -5,6 +5,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:http/http.dart' as http;
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
+import 'package:papyrusphotobox/core/providers/branch_notifier.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
 import 'package:papyrusphotobox/core/utils/utils.dart';
 import 'package:papyrusphotobox/features/editing/model/background_category_model.dart';
@@ -19,6 +20,8 @@ import 'package:papyrusphotobox/features/editing/model/submitted_photo_model.dar
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'editing_repository.g.dart';
+
+const editingAssetPageSize = 20;
 
 @riverpod
 EditingRepository editingRepository(Ref ref) => EditingRepository(ref);
@@ -216,15 +219,38 @@ class EditingRepository {
 
   Future<Either<Failure, List<LayoutBackgroundModel>>> getLayoutBackgrounds(
     int layoutId,
-    int? backgroundCategoryId,
-  ) async {
+    int? backgroundCategoryId, {
+    int skip = 0,
+    int limit = editingAssetPageSize,
+  }) async {
+    final branchId = _ref.read(branchNotifierProvider)?.branchId;
+    if (branchId == null ||
+        branchId <= 0 ||
+        layoutId <= 0 ||
+        (backgroundCategoryId != null && backgroundCategoryId <= 0)) {
+      return Left(
+        AppFailure(
+          'A valid branch and layout are required, with a positive background category when provided.',
+        ),
+      );
+    }
+
     final env = _ref.read(configurationsNotifierProvider).environment;
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
+    final queryParameters = <String, String>{
+      'branch_id': '$branchId',
+      'layout_id': '$layoutId',
+      'skip': '$skip',
+      'limit': '$limit',
+    };
+    if (backgroundCategoryId != null) {
+      queryParameters['background_category_id'] = '$backgroundCategoryId';
+    }
 
     return handleHttp(
       request: () async => await http.get(
-        Uri.parse(
-          '${env.bffApiUrl}/configuration/layout/background?layout_id=$layoutId&background_category_id=$backgroundCategoryId&skip=0&limit=100',
+        Uri.parse('${env.bffApiUrl}/configuration/layout/background').replace(
+          queryParameters: queryParameters,
         ),
         headers: {'Content-Type': 'application/json', ...headers},
       ),
@@ -291,8 +317,10 @@ class EditingRepository {
   }
 
   Future<Either<Failure, List<StickerModel>>> getStickers(
-    int? categoryId,
-  ) async {
+    int? categoryId, {
+    int skip = 0,
+    int limit = editingAssetPageSize,
+  }) async {
     final env = _ref.read(configurationsNotifierProvider).environment;
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
@@ -306,8 +334,8 @@ class EditingRepository {
         },
         body: jsonEncode({
           "table_name": "stickers",
-          "skip": 0,
-          "limit": 100,
+          "skip": skip,
+          "limit": limit,
           "filter": {"category_id": categoryId}
         }),
       ),

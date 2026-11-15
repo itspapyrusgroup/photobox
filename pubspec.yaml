@@ -75,6 +75,7 @@ flutter:
     - assets/icons/plus-square.svg
     - assets/icons/search.svg
     - assets/images/
+    - assets/images/stock/
     - assets/google_fonts/OFL.txt
 
   fonts:

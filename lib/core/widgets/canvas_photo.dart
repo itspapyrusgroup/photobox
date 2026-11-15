@@ -43,7 +43,7 @@ class _CanvasPhotoState extends State<CanvasPhoto> {
         widget.bytes,
         height: widget.height,
         width: widget.width,
-        fit: BoxFit.contain,
+        fit: BoxFit.cover,
       );
     }
 
@@ -96,7 +96,7 @@ class _CanvasPhotoState extends State<CanvasPhoto> {
             widget.bytes,
             height: widget.height,
             width: widget.width,
-            fit: BoxFit.contain,
+            fit: BoxFit.cover,
           ),
         ),
       ),

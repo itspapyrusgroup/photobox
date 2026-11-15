@@ -63,55 +63,67 @@ class _FilterListState extends ConsumerState<FilterList> {
     final selectedFilterId = ref
         .watch(editingViewmodelProvider.select((v) => v.ui.selectedFilterId));
 
-    return SizedBox(
-      height: 140.h,
-      child: AsyncValueWidget(
-        value: ref.watch(filtersProvider),
-        refreshAction: () => ref.invalidate(filtersProvider),
-        skipLoadingOnRefresh: true,
-        data: (data) => RefreshIndicator(
-          onRefresh: () => ref.refresh(filtersProvider.future),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 30).h,
-            clipBehavior: Clip.none,
-            child: Row(
-              spacing: 15.h,
-              children: [
-                const FilterModel(
-                  filterId: -1,
-                  categoryId: -1,
-                  name: 'None',
-                  fileUrl: '',
-                ),
-                ...data
-              ]
-                  .map(
-                    (e) => Pressable(
-                      onTap: e.filterId == selectedFilterId ||
-                              _applyingFilterId != null
-                          ? null
-                          : () => _onFilterSelected(ref, e.filterId),
-                      child: Stack(
-                        children: [
-                          FilterCard(
-                            name: e.name,
-                            filterPreview: _previewBytes(e.filterPreview),
-                            isSelected: e.filterId == selectedFilterId,
-                          ),
-                          if (e.filterId == _applyingFilterId)
-                            const Positioned.fill(
-                              child: _ApplyingFilterOverlay(),
+    return AsyncValueWidget(
+      value: ref.watch(filtersProvider),
+      refreshAction: () => ref.invalidate(filtersProvider),
+      skipLoadingOnRefresh: true,
+      loading: (defaultWidget) => SizedBox(
+        height: 140.h,
+        child: defaultWidget,
+      ),
+      error: (_, __, defaultWidget) => SizedBox(
+        height: 140.h,
+        child: defaultWidget,
+      ),
+      data: (data) {
+        if (data.isEmpty) return const SizedBox.shrink();
+
+        return SizedBox(
+          height: 140.h,
+          child: RefreshIndicator(
+            onRefresh: () => ref.refresh(filtersProvider.future),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 30).h,
+              clipBehavior: Clip.none,
+              child: Row(
+                spacing: 15.h,
+                children: [
+                  const FilterModel(
+                    filterId: -1,
+                    categoryId: -1,
+                    name: 'None',
+                    fileUrl: '',
+                  ),
+                  ...data
+                ]
+                    .map(
+                      (e) => Pressable(
+                        onTap: e.filterId == selectedFilterId ||
+                                _applyingFilterId != null
+                            ? null
+                            : () => _onFilterSelected(ref, e.filterId),
+                        child: Stack(
+                          children: [
+                            FilterCard(
+                              name: e.name,
+                              filterPreview: _previewBytes(e.filterPreview),
+                              isSelected: e.filterId == selectedFilterId,
                             ),
-                        ],
+                            if (e.filterId == _applyingFilterId)
+                              const Positioned.fill(
+                                child: _ApplyingFilterOverlay(),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                  )
-                  .toList(),
+                    )
+                    .toList(),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -35,28 +35,32 @@ class FilterCategoryList extends ConsumerWidget {
           isActive: false,
         ),
       ),
-      data: (data) => RefreshIndicator(
-        onRefresh: () => ref.refresh(provider.future),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: rightPadding,
-          child: Row(
-            spacing: 14.h,
-            children: data
-                .map(
-                  (e) => ToggleButton(
-                    onTap: () => _onFilterCategorySelected(
-                      ref,
-                      e.filterCategoryId,
+      data: (data) {
+        if (data.isEmpty) return const SizedBox.shrink();
+
+        return RefreshIndicator(
+          onRefresh: () => ref.refresh(provider.future),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: rightPadding,
+            child: Row(
+              spacing: 14.h,
+              children: data
+                  .map(
+                    (e) => ToggleButton(
+                      onTap: () => _onFilterCategorySelected(
+                        ref,
+                        e.filterCategoryId,
+                      ),
+                      title: e.name,
+                      isActive: e.filterCategoryId == selectedFilterCategoryId,
                     ),
-                    title: e.name,
-                    isActive: e.filterCategoryId == selectedFilterCategoryId,
-                  ),
-                )
-                .toList(),
+                  )
+                  .toList(),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -1,13 +1,44 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/widgets/my_card.dart';
+import 'package:papyrusphotobox/features/editing/model/editing_viewmodel_state_model.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_layout_page/widgets/photo_card.dart';
 import 'package:papyrusphotobox/features/editing/viewmodel/editing_viewmodel.dart';
 
 class PhotoList extends ConsumerWidget {
   const PhotoList({super.key});
+
+  bool _placePhotoInNextEmptyFrame(WidgetRef ref, Uint8List imageBytes) {
+    final editingState = ref.read(editingViewmodelProvider);
+    final canvasIndex = editingState.ui.selectedCanvasIndex;
+    if (canvasIndex < 0 || canvasIndex >= editingState.canvases.length) {
+      return false;
+    }
+
+    final canvas = editingState.canvases[canvasIndex];
+    final frames = [...canvas.layout.template.elements.photo]
+      ..sort((a, b) => a.photoNumber.compareTo(b.photoNumber));
+
+    for (final frame in frames) {
+      if (canvas.photos.containsKey(frame.zIndex)) continue;
+
+      ref.read(editingViewmodelProvider.notifier).setCanvasPhoto(
+            canvasIndex,
+            CanvasPhotoModel(
+              id: frame.zIndex,
+              imageByte: imageBytes,
+              settings: const CanvasPhotoSettingsModel(),
+            ),
+          );
+      return true;
+    }
+
+    return false;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,7 +93,22 @@ class PhotoList extends ConsumerWidget {
               child: Row(
                 spacing: 15.h,
                 children: photos
-                    .map((photo) => PhotoCard(imageBytes: photo.fileBytes))
+                    .map(
+                      (photo) => PhotoCard(
+                        imageBytes: photo.fileBytes,
+                        onTap: () {
+                          final placed =
+                              _placePhotoInNextEmptyFrame(ref, photo.fileBytes);
+                          if (!placed) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('No empty frame available.'),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    )
                     .toList(),
               ),
             ),
