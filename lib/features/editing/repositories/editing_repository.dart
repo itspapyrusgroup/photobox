@@ -22,6 +22,38 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'editing_repository.g.dart';
 
 const editingAssetPageSize = 20;
+const backgroundPageSize = 10;
+const stickerPageSize = 10;
+
+class LayoutBackgroundPage {
+  const LayoutBackgroundPage({
+    required this.items,
+    this.totalCount,
+    this.totalPages,
+  });
+
+  final List<LayoutBackgroundModel> items;
+  final int? totalCount;
+  final int? totalPages;
+
+  int? get pageCount => totalPages ??
+      (totalCount == null ? null : (totalCount! / backgroundPageSize).ceil());
+}
+
+class StickerPage {
+  const StickerPage({
+    required this.items,
+    this.totalCount,
+    this.totalPages,
+  });
+
+  final List<StickerModel> items;
+  final int? totalCount;
+  final int? totalPages;
+
+  int? get pageCount => totalPages ??
+      (totalCount == null ? null : (totalCount! / stickerPageSize).ceil());
+}
 
 @riverpod
 EditingRepository editingRepository(Ref ref) => EditingRepository(ref);
@@ -221,7 +253,22 @@ class EditingRepository {
     int layoutId,
     int? backgroundCategoryId, {
     int skip = 0,
-    int limit = editingAssetPageSize,
+    int limit = backgroundPageSize,
+  }) async {
+    final result = await getLayoutBackgroundPage(
+      layoutId,
+      backgroundCategoryId,
+      skip: skip,
+      limit: limit,
+    );
+    return result.map((page) => page.items);
+  }
+
+  Future<Either<Failure, LayoutBackgroundPage>> getLayoutBackgroundPage(
+    int layoutId,
+    int? backgroundCategoryId, {
+    int skip = 0,
+    int limit = backgroundPageSize,
   }) async {
     final branchId = _ref.read(branchNotifierProvider)?.branchId;
     if (branchId == null ||
@@ -255,7 +302,9 @@ class EditingRepository {
         headers: {'Content-Type': 'application/json', ...headers},
       ),
       validate: (res) {
-        if (res.statusCode == 404) return const Right([]);
+      if (res.statusCode == 404) {
+        return const Right(LayoutBackgroundPage(items: [], totalCount: 0));
+      }
         if (res.statusCode < 200 || res.statusCode >= 300) {
           final resBodyMap = jsonDecode(res.body) as Map<String, dynamic>;
           return Left(ServerFailure(resBodyMap['message']));
@@ -264,10 +313,56 @@ class EditingRepository {
       },
       parse: (res) {
         final resBodyMap = jsonDecode(res.body) as Map<String, dynamic>;
-        final data = (resBodyMap['data']['data'] as List<dynamic>);
-        final result =
-            data.map((e) => LayoutBackgroundModelMapper.fromMap(e)).toList();
-        return result;
+        final responseData = resBodyMap['data'];
+        final data = responseData is Map
+            ? Map<String, dynamic>.from(responseData)
+            : <String, dynamic>{};
+        final rawItems = data['data'] as List<dynamic>;
+        final items =
+            rawItems.map((e) => LayoutBackgroundModelMapper.fromMap(e)).toList();
+        final pagination = [
+          data['pagination'],
+          data['meta'],
+          resBodyMap['pagination'],
+          resBodyMap['meta'],
+          data,
+          resBodyMap,
+        ].whereType<Map>();
+
+        int? readValue(Iterable<String> keys) {
+          for (final source in pagination) {
+            for (final key in keys) {
+              final value = source[key];
+              if (value is num) return value.toInt();
+              if (value is String) {
+                final parsed = int.tryParse(value);
+                if (parsed != null) return parsed;
+              }
+            }
+          }
+          return null;
+        }
+
+        return LayoutBackgroundPage(
+          items: items,
+          totalCount: readValue([
+            'total',
+            'total_count',
+            'totalCount',
+            'total_items',
+            'totalItems',
+            'total_records',
+            'totalRecords',
+          ]),
+          totalPages: readValue([
+            'total_pages',
+            'totalPages',
+            'last_page',
+            'lastPage',
+            'page_count',
+            'pageCount',
+          ]),
+        );
       },
     );
   }
@@ -319,7 +414,20 @@ class EditingRepository {
   Future<Either<Failure, List<StickerModel>>> getStickers(
     int? categoryId, {
     int skip = 0,
-    int limit = editingAssetPageSize,
+    int limit = stickerPageSize,
+  }) async {
+    final result = await getStickerPage(
+      categoryId,
+      skip: skip,
+      limit: limit,
+    );
+    return result.map((page) => page.items);
+  }
+
+  Future<Either<Failure, StickerPage>> getStickerPage(
+    int? categoryId, {
+    int skip = 0,
+    int limit = stickerPageSize,
   }) async {
     final env = _ref.read(configurationsNotifierProvider).environment;
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
@@ -340,7 +448,9 @@ class EditingRepository {
         }),
       ),
       validate: (res) {
-        if (res.statusCode == 404) return const Right([]);
+      if (res.statusCode == 404) {
+        return const Right(StickerPage(items: [], totalCount: 0));
+      }
         if (res.statusCode < 200 || res.statusCode >= 300) {
           final resBodyMap = jsonDecode(res.body) as Map<String, dynamic>;
           return Left(ServerFailure(resBodyMap['message']));
@@ -349,9 +459,55 @@ class EditingRepository {
       },
       parse: (res) {
         final resBodyMap = jsonDecode(res.body) as Map<String, dynamic>;
-        final data = (resBodyMap['data']['data'] as List<dynamic>);
-        final result = data.map((e) => StickerModelMapper.fromMap(e)).toList();
-        return result;
+        final responseData = resBodyMap['data'];
+        final data = responseData is Map
+            ? Map<String, dynamic>.from(responseData)
+            : <String, dynamic>{};
+        final rawItems = data['data'] as List<dynamic>;
+        final items = rawItems.map((e) => StickerModelMapper.fromMap(e)).toList();
+        final pagination = [
+          data['pagination'],
+          data['meta'],
+          resBodyMap['pagination'],
+          resBodyMap['meta'],
+          data,
+          resBodyMap,
+        ].whereType<Map>();
+
+        int? readValue(Iterable<String> keys) {
+          for (final source in pagination) {
+            for (final key in keys) {
+              final value = source[key];
+              if (value is num) return value.toInt();
+              if (value is String) {
+                final parsed = int.tryParse(value);
+                if (parsed != null) return parsed;
+              }
+            }
+          }
+          return null;
+        }
+
+        return StickerPage(
+          items: items,
+          totalCount: readValue([
+            'total',
+            'total_count',
+            'totalCount',
+            'total_items',
+            'totalItems',
+            'total_records',
+            'totalRecords',
+          ]),
+          totalPages: readValue([
+            'total_pages',
+            'totalPages',
+            'last_page',
+            'lastPage',
+            'page_count',
+            'pageCount',
+          ]),
+        );
       },
     );
   }

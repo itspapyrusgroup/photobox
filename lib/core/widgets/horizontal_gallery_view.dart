@@ -9,6 +9,7 @@ class HorizontalGalleryView extends StatelessWidget {
     this.separator,
     this.padding,
     this.clipBehavior = Clip.hardEdge,
+    this.cacheExtent,
   });
 
   final List<Widget> photos;
@@ -16,6 +17,7 @@ class HorizontalGalleryView extends StatelessWidget {
   final Widget? separator;
   final EdgeInsetsGeometry? padding;
   final Clip clipBehavior;
+  final double? cacheExtent;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +44,7 @@ class HorizontalGalleryView extends StatelessWidget {
       itemCount: outterList.length,
       scrollDirection: Axis.horizontal,
       clipBehavior: clipBehavior,
+      cacheExtent: cacheExtent,
     );
   }
 }

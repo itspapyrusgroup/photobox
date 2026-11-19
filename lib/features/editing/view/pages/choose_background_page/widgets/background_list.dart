@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
 import 'package:papyrusphotobox/core/widgets/error_message.dart';
 import 'package:papyrusphotobox/core/widgets/horizontal_gallery_view.dart';
 import 'package:papyrusphotobox/core/widgets/inline_progress_indicator.dart';
+import 'package:papyrusphotobox/core/widgets/numbered_pagination.dart';
 import 'package:papyrusphotobox/core/widgets/pressable.dart';
 import 'package:papyrusphotobox/core/widgets/selectable_box.dart';
 import 'package:papyrusphotobox/features/editing/model/layout_background_model.dart';
@@ -81,59 +81,59 @@ class _PaginatedBackgroundList extends ConsumerStatefulWidget {
 
 class _PaginatedBackgroundListState
     extends ConsumerState<_PaginatedBackgroundList> {
-  static const _pageSize = editingAssetPageSize;
+  static const _pageSize = backgroundPageSize;
 
-  final _loadedMore = <LayoutBackgroundModel>[];
-  bool _isLoadingMore = false;
+  List<LayoutBackgroundModel> _items = [];
+  int _currentPage = 1;
+  int? _totalPages;
+  bool _isLoading = false;
   bool _hasMore = true;
-  String? _loadMoreError;
+  String? _error;
 
-  Future<void> _loadMore(int skip) async {
-    if (_isLoadingMore || !_hasMore) return;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadPage(1));
+  }
+
+  Future<void> _loadPage(int page) async {
+    if (_isLoading) return;
     setState(() {
-      _isLoadingMore = true;
-      _loadMoreError = null;
+      _isLoading = true;
+      _error = null;
     });
 
     try {
       final result =
-          await ref.read(editingRepositoryProvider).getLayoutBackgrounds(
+          await ref.read(editingRepositoryProvider).getLayoutBackgroundPage(
                 widget.layoutId,
                 widget.categoryId,
-                skip: skip,
+                skip: (page - 1) * _pageSize,
                 limit: _pageSize,
               );
       if (!mounted) return;
 
       result.fold(
         (failure) => setState(() {
-          _isLoadingMore = false;
-          _loadMoreError = failure.toString();
+          _isLoading = false;
+          _error = failure.toString();
         }),
-        (page) => setState(() {
-          _loadedMore.addAll(page);
-          _hasMore = page.length == _pageSize;
-          _isLoadingMore = false;
+        (resultPage) => setState(() {
+          _items = resultPage.items;
+          _currentPage = page;
+          _totalPages = resultPage.pageCount;
+          _hasMore = resultPage.items.length == _pageSize &&
+              (_totalPages == null || page < _totalPages!);
+          _isLoading = false;
         }),
       );
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _isLoadingMore = false;
-        _loadMoreError = error.toString();
+        _isLoading = false;
+        _error = error.toString();
       });
     }
-  }
-
-  Future<void> _refresh(
-    Future<List<LayoutBackgroundModel>> Function() refresh,
-  ) async {
-    setState(() {
-      _loadedMore.clear();
-      _hasMore = true;
-      _loadMoreError = null;
-    });
-    await refresh();
   }
 
   void _selectBackground(LayoutBackgroundModel background) {
@@ -146,66 +146,52 @@ class _PaginatedBackgroundListState
 
   @override
   Widget build(BuildContext context) {
-    final provider =
-        getLayoutBackgroundsProvider(widget.layoutId, widget.categoryId);
-
-    return AsyncValueWidget(
-      value: ref.watch(provider),
-      refreshAction: () {
-        setState(() {
-          _loadedMore.clear();
-          _hasMore = true;
-          _loadMoreError = null;
-        });
-        ref.invalidate(provider);
-      },
-      skipLoadingOnRefresh: true,
-      data: (firstPage) {
-        final backgrounds = [...firstPage, ..._loadedMore];
-        if (backgrounds.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        final canLoadMore = firstPage.length == _pageSize && _hasMore;
-
-        return Column(
-          children: [
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () => _refresh(() => ref.refresh(provider.future)),
-                child: HorizontalGalleryView(
-                  photos: backgrounds
-                      .map(
-                        (background) => Pressable(
-                          onTap: () => _selectBackground(background),
-                          child: SelectableBox(
-                            isSelected: background.layoutBackgroundId ==
-                                widget.selectedBackgroundId,
-                            useBoxShadowOnSelected: true,
-                            child:
-                                BackgroundCard(imagePath: background.imageUrl),
+    return Column(
+      children: [
+        Expanded(
+          child: _items.isEmpty
+              ? _isLoading
+                  ? const Center(child: InlineProgressIndicator())
+                  : _error != null
+                      ? ErrorMessage(message: _error!)
+                      : const SizedBox.shrink()
+              : RefreshIndicator(
+                  onRefresh: () => _loadPage(_currentPage),
+                  child: HorizontalGalleryView(
+                    cacheExtent: 0,
+                    photos: _items
+                        .map(
+                          (background) => Pressable(
+                            onTap: () => _selectBackground(background),
+                            child: SelectableBox(
+                              isSelected: background.layoutBackgroundId ==
+                                  widget.selectedBackgroundId,
+                              useBoxShadowOnSelected: true,
+                              child: BackgroundCard(
+                                imagePath: background.imageUrl,
+                              ),
+                            ),
                           ),
-                        ),
-                      )
-                      .toList(),
+                        )
+                        .toList(),
+                  ),
                 ),
-              ),
-            ),
-            if (_isLoadingMore) const InlineProgressIndicator(),
-            if (_loadMoreError != null)
-              Text(
-                'Failed to load more backgrounds: $_loadMoreError',
-                textAlign: TextAlign.center,
-              ),
-            if (canLoadMore)
-              TextButton(
-                onPressed:
-                    _isLoadingMore ? null : () => _loadMore(backgrounds.length),
-                child: Text(_loadMoreError == null ? 'Load more' : 'Retry'),
-              ),
-          ],
-        );
-      },
+        ),
+        if (_error != null && _items.isNotEmpty)
+          Text(
+            'Failed to load backgrounds: $_error',
+            textAlign: TextAlign.center,
+          ),
+        if (_isLoading && _items.isNotEmpty) const InlineProgressIndicator(),
+        if (_totalPages == null ? _hasMore : _totalPages! > 1)
+          NumberedPagination(
+            currentPage: _currentPage,
+            totalPages: _totalPages,
+            hasMore: _hasMore,
+            isLoading: _isLoading,
+            onPageSelected: _loadPage,
+          ),
+      ],
     );
   }
 }

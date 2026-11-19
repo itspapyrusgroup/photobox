@@ -49,10 +49,77 @@ class CanvasCapturerDialog extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const Expanded(child: CanvasListCapturer()),
+              const Expanded(
+                child: Row(
+                  spacing: 30,
+                  children: [
+                    Expanded(
+                      flex: 1,
+                      child: CanvasListCapturer(),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: _CanvasSavingAnimation(),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CanvasSavingAnimation extends StatelessWidget {
+  const _CanvasSavingAnimation();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: 112.h,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                CircularProgressIndicator(
+                  strokeWidth: 5.h,
+                  color: MyColors.lightWisteria,
+                  backgroundColor: MyColors.lightWisteria.withValues(alpha: .15),
+                ),
+                Icon(
+                  Icons.photo_library_outlined,
+                  size: 48.h,
+                  color: MyColors.lightWisteria,
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: 28.h),
+          Text(
+            'Preparing your photos...',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: MyColors.lightWisteria,
+              fontSize: 28.h,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          SizedBox(height: 12.h),
+          Text(
+            'Please wait while your canvases are saved.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: MyColors.oldLavender,
+              fontSize: 18.h,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+        ],
       ),
     );
   }

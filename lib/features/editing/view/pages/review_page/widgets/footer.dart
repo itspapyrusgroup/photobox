@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:papyrusphotobox/core/model/photos_submit_response_model.dart';
+import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
 import 'package:papyrusphotobox/core/utils/http.dart';
 import 'package:papyrusphotobox/core/widgets/confirmation_dialog.dart';
@@ -12,6 +13,7 @@ import 'package:papyrusphotobox/features/editing/view/widget/canvas_capturer_dia
 import 'package:papyrusphotobox/features/editing/view/widget/prev_button.dart';
 import 'package:papyrusphotobox/features/editing/viewmodel/editing_viewmodel.dart';
 import 'package:papyrusphotobox/features/order_print_addons/viewmodel/order_print_addons_viewmodel.dart';
+import 'package:papyrusphotobox/features/printing/viewmodel/printing_viewmodel.dart';
 
 class Footer extends ConsumerWidget {
   const Footer({super.key});
@@ -88,14 +90,28 @@ class Footer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isLoading =
+    final isUploading =
         ref.watch(canvasUploadAndSubmissionViewmodelProvider).isLoading;
+    final printerName =
+        ref.watch(configurationsNotifierProvider.select((v) => v.usedPrinter));
+    final printerStatus =
+        ref.watch(getIsPrinterAvailableProvider(printerName ?? ''));
+    final isCheckingPrinter = printerStatus.isLoading;
+    final printerAvailable = printerStatus.valueOrNull == true;
 
     return FooterWith2Children(
       leftChild: PrevButton(currentPath: AppPaths.review.path),
       rightChild: ThemedButton.primary(
-        onPressed: () => _showSubmitConfirmationDialog(ref),
-        title: isLoading ? 'UPLOADING...' : 'PRINT',
+        onPressed: isUploading || isCheckingPrinter
+            ? null
+            : () => _showSubmitConfirmationDialog(ref),
+        title: isUploading
+            ? 'UPLOADING...'
+            : isCheckingPrinter
+                ? 'CHECKING PRINTER...'
+                : printerAvailable
+                    ? 'PRINT'
+                    : 'SAVE',
       ),
     );
   }

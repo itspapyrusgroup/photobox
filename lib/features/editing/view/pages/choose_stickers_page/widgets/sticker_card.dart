@@ -68,6 +68,8 @@ class StickerCard extends ConsumerWidget {
                   data,
                   width: 120.h,
                   height: 120.h,
+                  cacheWidth: 120.h.toInt(),
+                  cacheHeight: 120.h.toInt(),
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => Image.asset(
                     ImageAssets.placeholder,
@@ -82,6 +84,8 @@ class StickerCard extends ConsumerWidget {
                     data,
                     width: 120.h,
                     height: 120.h,
+                    cacheWidth: 120.h.toInt(),
+                    cacheHeight: 120.h.toInt(),
                     fit: BoxFit.contain,
                     errorBuilder: (_, __, ___) => Image.asset(
                       ImageAssets.placeholder,
@@ -96,6 +100,8 @@ class StickerCard extends ConsumerWidget {
                   data,
                   width: 120.h,
                   height: 120.h,
+                  cacheWidth: 120.h.toInt(),
+                  cacheHeight: 120.h.toInt(),
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => Image.asset(
                     ImageAssets.placeholder,

@@ -102,113 +102,120 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
       refreshAction: () => ref.invalidate(provider),
       skipLoadingOnRefresh: true,
       loading: (_) => const FullscreenProgressIndicator(),
-      error: (error, stackTrace, defaultWidget) => SizedBox(
-        width: 700.h,
-        child: Column(
-          spacing: 30.h,
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              'Oopss!',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: const Color(0xFFf48395),
-                fontSize: 40.h,
-                fontWeight: FontWeight.w700,
-                shadows: textShadow,
+      error: (error, stackTrace, defaultWidget) => SingleChildScrollView(
+        child: SizedBox(
+          width: 700.h,
+          child: Column(
+            spacing: 30.h,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                'Oopss!',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: const Color(0xFFf48395),
+                  fontSize: 40.h,
+                  fontWeight: FontWeight.w700,
+                  shadows: textShadow,
+                ),
               ),
-            ),
-            Text(
-              error is Failure
-                  ? switch (error) {
-                      AppFailure() => error.message,
-                      ParsingFailure() => '[ParsingFailure] ${error.message}',
-                      NetworkFailure() => '[NetworkFailure] ${error.message}',
-                      ServerFailure() => '[ServerFailure] ${error.message}',
-                    }
-                  : error.toString(),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: MyColors.oldLavender,
-                fontSize: 20.h,
-                fontWeight: FontWeight.w500,
-                shadows: textShadow,
+              Text(
+                error is Failure
+                    ? switch (error) {
+                        AppFailure() => error.message,
+                        ParsingFailure() => '[ParsingFailure] ${error.message}',
+                        NetworkFailure() => '[NetworkFailure] ${error.message}',
+                        ServerFailure() => '[ServerFailure] ${error.message}',
+                      }
+                    : error.toString(),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: MyColors.oldLavender,
+                  fontSize: 20.h,
+                  fontWeight: FontWeight.w500,
+                  shadows: textShadow,
+                ),
               ),
-            ),
-            ThemedButton.primary(
-              onPressed: () => ref.invalidate(provider),
-              title: 'TRY AGAIN',
-            ),
-          ],
+              ThemedButton.primary(
+                onPressed: () => ref.invalidate(provider),
+                title: 'TRY AGAIN',
+              ),
+            ],
+          ),
         ),
       ),
-      data: (data) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text.rich(
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 64.h,
-              fontWeight: FontWeight.w700,
-              height: 56 / 64,
-              shadows: textShadow,
-            ),
-            const TextSpan(
-              children: [
-                TextSpan(
-                  text: 'Scan ',
-                  style: TextStyle(color: Color(0xFFf48395)),
+      data: (data) => Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(vertical: 8.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text.rich(
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 64.h,
+                  fontWeight: FontWeight.w700,
+                  height: 56 / 64,
+                  shadows: textShadow,
                 ),
-                TextSpan(
-                  text: 'QR Code',
-                  style: TextStyle(color: Color(0xFF46A0DF)),
+                const TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'Scan ',
+                      style: TextStyle(color: Color(0xFFf48395)),
+                    ),
+                    TextSpan(
+                      text: 'QR Code',
+                      style: TextStyle(color: Color(0xFF46A0DF)),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: 30.h),
+              if (!_scannerActive)
+                SizedBox.square(dimension: 340.h)
+              else ...[
+                SizedBox.square(
+                  dimension: 340.h,
+                  child: Builder(builder: (_) {
+                    try {
+                      return QrScannerView(
+                        onQrCodeFound: _getTransaction,
+                        width: 340.h,
+                        height: 340.h,
+                      );
+                    } catch (e) {
+                      return _CameraError(error: e);
+                    }
+                  }),
+                ),
+                SizedBox(height: 10.h),
+                Text(
+                  'Point the QR code inside the box to start scanning',
+                  style: TextStyle(
+                    color: MyColors.mineSharft,
+                    fontWeight: FontWeight.w400,
+                    fontSize: 20.h,
+                  ),
                 ),
               ],
-            ),
-          ),
-          SizedBox(height: 30.h),
-          if (!_scannerActive)
-            SizedBox.square(dimension: 340.h)
-          else ...[
-            SizedBox.square(
-              dimension: 340.h,
-              child: Builder(builder: (_) {
-                try {
-                  return QrScannerView(
-                    onQrCodeFound: _getTransaction,
-                    width: 340.h,
-                    height: 340.h,
-                  );
-                } catch (e) {
-                  return _CameraError(error: e);
-                }
-              }),
-            ),
-            SizedBox(height: 10.h),
-            Text(
-              'Point the QR code inside the box to start scanning',
-              style: TextStyle(
-                color: MyColors.mineSharft,
-                fontWeight: FontWeight.w400,
-                fontSize: 20.h,
+              ThemedButton.tertiary(
+                title: 'ENTER MANUALLY',
+                onPressed: () async {
+                  final code =
+                      await showTransactionCodeInputDialog(context: context);
+                  if (code == null) return;
+                  _getTransaction(code);
+                },
               ),
-            ),
-          ],
-          ThemedButton.tertiary(
-            title: 'ENTER MANUALLY',
-            onPressed: () async {
-              final code =
-                  await showTransactionCodeInputDialog(context: context);
-              if (code == null) return;
-              _getTransaction(code);
-            },
+              ThemedButton.secondary(
+                title: 'CANCEL',
+                onPressed: widget.onCancelPressed,
+              ),
+            ],
           ),
-          ThemedButton.secondary(
-            title: 'CANCEL',
-            onPressed: widget.onCancelPressed,
-          ),
-        ],
+        ),
       ),
     );
   }

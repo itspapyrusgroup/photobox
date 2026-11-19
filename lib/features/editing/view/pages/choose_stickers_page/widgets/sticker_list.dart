@@ -8,6 +8,8 @@ import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
 import 'package:papyrusphotobox/core/widgets/drag-n-drop-sticker/models/canvas_sticker_model.dart';
 import 'package:papyrusphotobox/core/widgets/error_message.dart';
 import 'package:papyrusphotobox/core/widgets/horizontal_gallery_view.dart';
+import 'package:papyrusphotobox/core/widgets/inline_progress_indicator.dart';
+import 'package:papyrusphotobox/core/widgets/numbered_pagination.dart';
 import 'package:papyrusphotobox/features/editing/model/sticker_model.dart';
 import 'package:papyrusphotobox/features/editing/repositories/editing_repository.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_stickers_page/widgets/sticker_card.dart';
@@ -53,12 +55,22 @@ class _PaginatedStickerList extends ConsumerStatefulWidget {
 }
 
 class _PaginatedStickerListState extends ConsumerState<_PaginatedStickerList> {
-  static const _pageSize = editingAssetPageSize;
+  static const _pageSize = stickerPageSize;
 
-  final _loadedMore = <StickerModel>[];
-  bool _isLoadingMore = false;
+  List<StickerModel> _items = [];
+  int _currentPage = 1;
+  int? _totalPages;
+  bool _isLoading = true;
   bool _hasMore = true;
-  String? _loadMoreError;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadPage(1, force: true);
+    });
+  }
 
   void _onStickerTap(Uint8List imageBytes) {
     final selectedCanvasIndex = ref
@@ -78,109 +90,87 @@ class _PaginatedStickerListState extends ConsumerState<_PaginatedStickerList> {
         selectedCanvasIndex, [...currentStickers, newSticker]);
   }
 
-  Future<void> _loadMore(int skip) async {
-    if (_isLoadingMore || !_hasMore) return;
+  Future<void> _loadPage(int page, {bool force = false}) async {
+    if (_isLoading && !force) return;
     setState(() {
-      _isLoadingMore = true;
-      _loadMoreError = null;
+      _isLoading = true;
+      _error = null;
     });
 
     try {
-      final result = await ref.read(editingRepositoryProvider).getStickers(
+      final result = await ref.read(editingRepositoryProvider).getStickerPage(
             widget.categoryId,
-            skip: skip,
+            skip: (page - 1) * _pageSize,
             limit: _pageSize,
           );
       if (!mounted) return;
 
       result.fold(
         (failure) => setState(() {
-          _isLoadingMore = false;
-          _loadMoreError = failure.toString();
+          _isLoading = false;
+          _error = failure.toString();
         }),
-        (page) => setState(() {
-          _loadedMore.addAll(page);
-          _hasMore = page.length == _pageSize;
-          _isLoadingMore = false;
+        (resultPage) => setState(() {
+          _items = resultPage.items;
+          _currentPage = page;
+          _totalPages = resultPage.pageCount;
+          _hasMore = resultPage.items.length == _pageSize &&
+              (_totalPages == null || page < _totalPages!);
+          _isLoading = false;
         }),
       );
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _isLoadingMore = false;
-        _loadMoreError = error.toString();
+        _isLoading = false;
+        _error = error.toString();
       });
     }
   }
 
-  Future<void> _refresh(
-    Future<List<StickerModel>> Function() refresh,
-  ) async {
-    setState(() {
-      _loadedMore.clear();
-      _hasMore = true;
-      _loadMoreError = null;
-    });
-    await refresh();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final provider = getStickersProvider(widget.categoryId);
+    if (_items.isEmpty && !_isLoading) {
+      return ErrorMessage(message: _error ?? 'Data is unavailable.');
+    }
 
-    return AsyncValueWidget(
-      value: ref.watch(provider),
-      refreshAction: () {
-        setState(() {
-          _loadedMore.clear();
-          _hasMore = true;
-          _loadMoreError = null;
-        });
-        ref.invalidate(provider);
-      },
-      skipLoadingOnRefresh: true,
-      data: (firstPage) {
-        final stickers = [...firstPage, ..._loadedMore];
-        if (stickers.isEmpty) {
-          return const ErrorMessage(message: 'Data is unavailable.');
-        }
-
-        final canLoadMore = firstPage.length == _pageSize && _hasMore;
-
-        return Column(
-          children: [
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () => _refresh(() => ref.refresh(provider.future)),
-                child: HorizontalGalleryView(
-                  clipBehavior: Clip.none,
-                  separator: SizedBox.square(dimension: 15.h),
-                  photos: stickers
-                      .map(
-                        (sticker) => StickerCard(
-                          imagePath: sticker.imageUrl,
-                          onTap: _onStickerTap,
-                        ),
-                      )
-                      .toList(),
+    return Column(
+      children: [
+        Expanded(
+          child: _items.isEmpty
+              ? const Center(child: InlineProgressIndicator())
+              : RefreshIndicator(
+                  onRefresh: () => _loadPage(_currentPage),
+                  child: HorizontalGalleryView(
+                    clipBehavior: Clip.none,
+                    cacheExtent: 0,
+                    separator: SizedBox.square(dimension: 15.h),
+                    photos: _items
+                        .map(
+                          (sticker) => StickerCard(
+                            imagePath: sticker.imageUrl,
+                            onTap: _onStickerTap,
+                          ),
+                        )
+                        .toList(),
+                  ),
                 ),
-              ),
-            ),
-            if (_isLoadingMore) const CircularProgressIndicator(),
-            if (_loadMoreError != null)
-              Text(
-                'Failed to load more stickers: $_loadMoreError',
-                textAlign: TextAlign.center,
-              ),
-            if (canLoadMore)
-              TextButton(
-                onPressed:
-                    _isLoadingMore ? null : () => _loadMore(stickers.length),
-                child: Text(_loadMoreError == null ? 'Load more' : 'Retry'),
-              ),
-          ],
-        );
-      },
+        ),
+        if (_error != null && _items.isNotEmpty)
+          Text(
+            'Failed to load stickers: $_error',
+            textAlign: TextAlign.center,
+          ),
+        if (_isLoading && _items.isNotEmpty) const InlineProgressIndicator(),
+        if (_totalPages == null ? _hasMore : _totalPages! > 1)
+          NumberedPagination(
+            currentPage: _currentPage,
+            totalPages: _totalPages,
+            hasMore: _hasMore,
+            isLoading: _isLoading,
+            onPageSelected: _loadPage,
+          ),
+      ],
     );
   }
 }

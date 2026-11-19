@@ -723,16 +723,25 @@ class PhotoDownloadViewmodel extends _$PhotoDownloadViewmodel {
 
     final env = ref.read(configurationsNotifierProvider).environment;
     final canGetPhotosFromCameraServer = env.bffApiUrl != env.cameraApiUrl;
+    final transaction = ref.read(
+        photoboothWorkflowViewmodelProvider.select((v) => v.transaction));
+    final transactionPhotoPaths = (transaction.photos ?? [])
+        .map((photo) => photo.filePath)
+        .where((path) => path.trim().isNotEmpty)
+        .toList();
 
     Either<Failure, List<PhotoFileModel>>? downloadBatchRes;
     Failure? failure;
 
-    if (canGetPhotosFromCameraServer) {
+    if (transactionPhotoPaths.isNotEmpty) {
+      // Use the paths attached to the transaction so older transactions do not
+      // get looked up in a folder named with today's date.
+      downloadBatchRes = await _downloadPhotosBatch(transactionPhotoPaths);
+    } else if (canGetPhotosFromCameraServer) {
       // Development environment only where BFF server and Camera server are in different local network.
       // Temporary
-      final transactionCode = ref.read(photoboothWorkflowViewmodelProvider
-          .select((v) => v.transaction.transactionCode));
-      final photosFolder = ref.read(photosFolderProvider(transactionCode));
+      final photosFolder =
+          ref.read(photosFolderProvider(transaction.transactionCode));
       final imageListRes = await ref
           .read(dedicatedCameraRepositoryProvider)
           .imageList(photosFolder);
@@ -747,10 +756,7 @@ class PhotoDownloadViewmodel extends _$PhotoDownloadViewmodel {
       // Temporary closing
     } else {
       // TODO: Test with real-live environment
-      final photos = ref.read(photoboothWorkflowViewmodelProvider
-          .select((v) => v.transaction.photos));
-      downloadBatchRes = await _downloadPhotosBatch(
-          (photos ?? []).map((e) => e.filePath).toList());
+      downloadBatchRes = await _downloadPhotosBatch(transactionPhotoPaths);
     }
 
     downloadBatchRes?.fold(

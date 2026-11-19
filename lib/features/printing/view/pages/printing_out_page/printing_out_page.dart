@@ -6,8 +6,8 @@ import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
 import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
 import 'package:papyrusphotobox/core/widgets/confirmation_dialog.dart';
+import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator.dart';
 import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
-import 'package:papyrusphotobox/features/printing/view/pages/printing_out_page/widgets/printer_unavailable_message.dart';
 import 'package:papyrusphotobox/features/printing/view/pages/printing_out_page/widgets/printing_done.dart';
 import 'package:papyrusphotobox/features/printing/view/pages/printing_out_page/widgets/printing_pending.dart';
 import 'package:papyrusphotobox/features/printing/viewmodel/printing_viewmodel.dart';
@@ -52,15 +52,35 @@ class _PrintingOutPageState extends ConsumerState<PrintingOutPage> {
             _checkPrinterAvailability();
           },
           skipLoadingOnRefresh: false,
-          error: (_, __, ___) => const PrinterUnavailableMessage(),
+          error: (_, __, ___) => const _CautionRedirect(),
           data: (isConnected) {
             if (isConnected) return const _PrintingProcess();
-            return const PrinterUnavailableMessage();
+            return const _CautionRedirect();
           },
         ),
       ),
     );
   }
+}
+
+class _CautionRedirect extends StatefulWidget {
+  const _CautionRedirect();
+
+  @override
+  State<_CautionRedirect> createState() => _CautionRedirectState();
+}
+
+class _CautionRedirectState extends State<_CautionRedirect> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.goNamed(AppPaths.printingInstruction.path);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const FullscreenProgressIndicator();
 }
 
 class _PrintingProcess extends ConsumerStatefulWidget {

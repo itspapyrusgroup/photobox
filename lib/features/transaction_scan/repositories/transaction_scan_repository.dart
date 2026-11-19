@@ -66,7 +66,37 @@ class TransactionScanRepository {
       },
       parse: (res) {
         final resBodyMap = jsonDecode(res.body) as Map<String, dynamic>;
-        final data = (resBodyMap['data'] as Map<String, dynamic>);
+        final data = Map<String, dynamic>.from(
+          resBodyMap['data'] as Map<String, dynamic>,
+        );
+
+        // Scan responses may expose photo paths using either the camera API's
+        // file_path shape or the BFF's photo_url shape. Normalize both before
+        // decoding so the editor can download photos from backdated folders.
+        final rawPhotos = data['photos'];
+        if (rawPhotos is List) {
+          data['photos'] = rawPhotos
+              .map((photo) {
+                if (photo is String) {
+                  return {'filePath': photo};
+                }
+                if (photo is Map) {
+                  final photoData = Map<String, dynamic>.from(photo);
+                  final filePath = photoData['filePath'] ??
+                      photoData['file_path'] ??
+                      photoData['photoUrl'] ??
+                      photoData['photo_url'] ??
+                      photoData['path'];
+                  if (filePath is String && filePath.trim().isNotEmpty) {
+                    return {'filePath': filePath};
+                  }
+                }
+                return null;
+              })
+              .whereType<Map<String, String>>()
+              .toList();
+        }
+
         final result = TransactionModelMapper.fromMap(data);
         return result;
       },

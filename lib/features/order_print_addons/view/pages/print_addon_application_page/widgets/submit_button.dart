@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
 import 'package:papyrusphotobox/core/widgets/confirmation_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
@@ -10,7 +11,12 @@ import 'package:papyrusphotobox/features/printing/viewmodel/printing_viewmodel.d
 class SubmitButton extends ConsumerWidget {
   const SubmitButton({super.key});
 
-  void _onPressed(WidgetRef ref) {
+  void _onPressed(WidgetRef ref, {required bool printerAvailable}) {
+    if (!printerAvailable) {
+      _setupPrinting(ref, printerAvailable: false);
+      return;
+    }
+
     showConfirmationDialog(
       context: ref.context,
       title: 'Coution!',
@@ -18,30 +24,44 @@ class SubmitButton extends ConsumerWidget {
       proceedText: 'PRINT NOW',
       onProceed: (dialogContext) {
         dialogContext.pop();
-        _setupPrinting(ref);
+        _setupPrinting(ref, printerAvailable: true);
       },
       onCancel: (dialogContext) => dialogContext.pop(),
     );
   }
 
-  void _setupPrinting(WidgetRef ref) {
+  void _setupPrinting(WidgetRef ref, {required bool printerAvailable}) {
     final orderPrintAddons = ref.read(orderPrintAddonsViewmodelProvider);
     ref.read(printingViewmodelProvider.notifier)
       ..setPhotoSubmissionResponse(orderPrintAddons.photoSubmissionResponse!)
       ..setPhotosPrintRequest(orderPrintAddons.transactionPhotosPrint);
 
-    ref.context.go(AppPaths.printingOut.path);
+    ref.context.goNamed(printerAvailable
+        ? AppPaths.printingOut.path
+        : AppPaths.printingInstruction.path);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final printerName =
+        ref.watch(configurationsNotifierProvider.select((v) => v.usedPrinter));
+    final printerStatus =
+        ref.watch(getIsPrinterAvailableProvider(printerName ?? ''));
+    final isCheckingPrinter = printerStatus.isLoading;
+    final printerAvailable = printerStatus.valueOrNull == true;
     final isAllAddonsApplied = ref.watch(
         orderPrintAddonsViewmodelProvider.select((v) => v.isAllAddonsApplied));
-    final canProceed = isAllAddonsApplied;
+    final canProceed = isAllAddonsApplied && !isCheckingPrinter;
 
     return ThemedButton.primary(
-      title: 'SAVE',
-      onPressed: canProceed ? () => _onPressed(ref) : null,
+      title: isCheckingPrinter
+          ? 'CHECKING PRINTER...'
+          : printerAvailable
+              ? 'SAVE'
+              : 'SAVE',
+      onPressed: canProceed
+          ? () => _onPressed(ref, printerAvailable: printerAvailable)
+          : null,
     );
   }
 }

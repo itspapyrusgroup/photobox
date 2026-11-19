@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
-import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
-import 'package:papyrusphotobox/core/widgets/error_message.dart';
-import 'package:papyrusphotobox/core/widgets/pressable.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
 import 'package:papyrusphotobox/features/order/model/order_viewmodel_state_model.dart';
 import 'package:papyrusphotobox/features/order/model/promotion_model.dart';
@@ -47,84 +44,40 @@ class _VoucherSelectorState extends ConsumerState<VoucherSelector> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = getPromotionsProvider;
-
     return Column(
       spacing: 30.h,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionHeader(title: 'Vouchers'),
         Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => ref.refresh(provider.future),
-            child: SingleChildScrollView(
-              child: Column(
-                spacing: 30.h,
-                children: [
-                  if (activeVoucher != null) ...[
-                    Column(
-                      spacing: 15.h,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Selected Voucher',
-                          style: TextStyle(
-                            color: const Color(0xFF5F5F5F),
-                            fontSize: 18.h,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        VoucherOption(
-                          voucher: activeVoucher!,
-                          isSelected: activeVoucher!.id == activeVoucher?.id,
-                        ),
-                      ],
-                    ),
-                    const MyDivider(),
-                  ],
+          child: SingleChildScrollView(
+            child: Column(
+              spacing: 30.h,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                VoucherUseByCode(onVoucherFound: _setActiveVoucher),
+                if (activeVoucher != null) ...[
+                  const MyDivider(),
                   Column(
                     spacing: 15.h,
-                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      VoucherUseByCode(onVoucherFound: _setActiveVoucher),
-                      AsyncValueWidget(
-                        value: ref.watch(provider),
-                        refreshAction: () => ref.invalidate(provider),
-                        skipLoadingOnRefresh: true,
-                        data: (data) => Column(
-                          spacing: 15.h,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (data.isEmpty)
-                              const ErrorMessage(
-                                message: 'Data is unavailable.',
-                              )
-                            else
-                              ...data.map(
-                                (voucher) {
-                                  final isUsable =
-                                      voucher.status.trim().toUpperCase() ==
-                                          'ACTIVE';
-
-                                  return Pressable(
-                                    onTap: isUsable
-                                        ? () => _setActiveVoucher(voucher)
-                                        : null,
-                                    child: VoucherOption(
-                                      voucher: voucher,
-                                      isSelected:
-                                          voucher.id == activeVoucher?.id,
-                                    ),
-                                  );
-                                },
-                              ),
-                          ],
+                      Text(
+                        'Applied Voucher',
+                        style: TextStyle(
+                          color: const Color(0xFF5F5F5F),
+                          fontSize: 18.h,
+                          fontWeight: FontWeight.w500,
                         ),
+                      ),
+                      VoucherOption(
+                        voucher: activeVoucher!,
+                        isSelected: true,
                       ),
                     ],
                   ),
                 ],
-              ),
+              ],
             ),
           ),
         ),
