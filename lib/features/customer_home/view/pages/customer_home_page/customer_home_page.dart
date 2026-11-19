@@ -1,12 +1,9 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/providers/branch_notifier.dart';
 import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator_with_branch_info.dart';
-import 'package:papyrusphotobox/core/widgets/menu_list_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
-import 'package:papyrusphotobox/core/widgets/pressable.dart';
 import 'package:papyrusphotobox/features/customer_home/view/pages/customer_home_page/widgets/content.dart';
 import 'package:papyrusphotobox/features/customer_home/view/pages/customer_home_page/widgets/vertical_sliding_image.dart';
 
@@ -48,15 +45,6 @@ class CustomerHomePage extends ConsumerWidget {
                         ),
                     ],
                   ),
-          ),
-        ),
-        Positioned(
-          bottom: 40.h,
-          left: 40.h,
-          child: Pressable(
-            onTap: () => showMenuListDialog(context),
-            slop: const EdgeInsets.all(15).h,
-            child: Icon(CupertinoIcons.gear, size: 40.h),
           ),
         ),
       ],

@@ -55,8 +55,66 @@ add_subdirectory("runner")
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
+if(WIN32)
+  # flutter_webrtc extracts libwebrtc into its plugin directory. Flutter's
+  # Windows plugin symlink confuses CMake's archive extractor, so resolve the
+  # real package path and prepare the archive before the plugin is added.
+  set(FLUTTER_WEBRTC_LINK
+    "${FLUTTER_MANAGED_DIR}/ephemeral/.plugin_symlinks/flutter_webrtc")
+  if(EXISTS "${FLUTTER_WEBRTC_LINK}/third_party/CMakeLists.txt")
+    get_filename_component(FLUTTER_WEBRTC_DIR "${FLUTTER_WEBRTC_LINK}" REALPATH)
+    set(FLUTTER_WEBRTC_THIRD_PARTY "${FLUTTER_WEBRTC_DIR}/third_party")
+    set(FLUTTER_WEBRTC_ARCHIVE
+      "${FLUTTER_WEBRTC_THIRD_PARTY}/downloads/libwebrtc.zip")
+
+    if(NOT EXISTS "${FLUTTER_WEBRTC_THIRD_PARTY}/libwebrtc")
+      file(STRINGS
+        "${FLUTTER_WEBRTC_THIRD_PARTY}/CMakeLists.txt"
+        FLUTTER_WEBRTC_DOWNLOAD_URL_LINE
+        REGEX "^set\\(DOWNLOAD_URL")
+      string(REGEX REPLACE
+        "^set\\(DOWNLOAD_URL \"([^\"]+)\"\\)$"
+        "\\1"
+        FLUTTER_WEBRTC_DOWNLOAD_URL
+        "${FLUTTER_WEBRTC_DOWNLOAD_URL_LINE}")
+
+      if("${FLUTTER_WEBRTC_DOWNLOAD_URL}"
+         STREQUAL "${FLUTTER_WEBRTC_DOWNLOAD_URL_LINE}")
+        message(FATAL_ERROR "Could not read the flutter_webrtc download URL")
+      endif()
+
+      file(MAKE_DIRECTORY "${FLUTTER_WEBRTC_THIRD_PARTY}/downloads")
+      if(NOT EXISTS "${FLUTTER_WEBRTC_ARCHIVE}")
+        file(DOWNLOAD
+          "${FLUTTER_WEBRTC_DOWNLOAD_URL}"
+          "${FLUTTER_WEBRTC_ARCHIVE}"
+          STATUS FLUTTER_WEBRTC_DOWNLOAD_STATUS
+          LOG FLUTTER_WEBRTC_DOWNLOAD_LOG)
+        list(GET FLUTTER_WEBRTC_DOWNLOAD_STATUS 0 FLUTTER_WEBRTC_DOWNLOAD_CODE)
+        if(NOT FLUTTER_WEBRTC_DOWNLOAD_CODE EQUAL 0)
+          message(FATAL_ERROR
+            "Could not download flutter_webrtc: ${FLUTTER_WEBRTC_DOWNLOAD_LOG}")
+        endif()
+      endif()
+
+      file(ARCHIVE_EXTRACT
+        INPUT "${FLUTTER_WEBRTC_ARCHIVE}"
+        DESTINATION "${FLUTTER_WEBRTC_THIRD_PARTY}")
+    endif()
+  endif()
+endif()
+
 include(flutter/generated_plugins.cmake)
 
+# Some Windows plugins still include <experimental/coroutine>, which MSVC
+# 14.51 rejects unless its deprecation diagnostic is explicitly silenced.
+foreach(plugin ${FLUTTER_PLUGIN_LIST})
+  if(TARGET ${plugin}_plugin)
+    target_compile_definitions(${plugin}_plugin PRIVATE
+      _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
+    )
+  endif()
+endforeach()
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can
@@ -65,7 +123,11 @@ include(flutter/generated_plugins.cmake)
 set(BUILD_BUNDLE_DIR "$<TARGET_FILE_DIR:${BINARY_NAME}>")
 # Make the "install" step default, as it's required to run.
 set(CMAKE_VS_INCLUDE_INSTALL_TO_DEFAULT_BUILD 1)
-if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+# Some Visual Studio/CMake versions initialize this prefix to Program Files
+# without marking it as the default. Flutter's install step must place the
+# complete runnable bundle beside the executable instead.
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT OR
+   CMAKE_INSTALL_PREFIX MATCHES "^[A-Za-z]:/Program Files/")
   set(CMAKE_INSTALL_PREFIX "${BUILD_BUNDLE_DIR}" CACHE PATH "..." FORCE)
 endif()
 

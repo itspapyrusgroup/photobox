@@ -47,6 +47,7 @@ dependencies:
   shared_preferences: ^2.5.2
   switch_camera: ^0.0.3
   system_info2: ^4.0.0
+  window_manager: ^0.5.1
 
 dependency_overrides:
   # Overriding this because there has not been a new release with the

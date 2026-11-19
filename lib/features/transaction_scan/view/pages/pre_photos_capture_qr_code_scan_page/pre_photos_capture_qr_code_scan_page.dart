@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -7,10 +6,8 @@ import 'package:papyrusphotobox/core/model/transaction_model.dart';
 import 'package:papyrusphotobox/core/providers/device_configurations_notifier.dart';
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
-import 'package:papyrusphotobox/core/widgets/menu_list_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/page_header_with_back_button.dart';
 import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
-import 'package:papyrusphotobox/core/widgets/pressable.dart';
 import 'package:papyrusphotobox/features/transaction_scan/view/widgets/transaction_qr_scan.dart';
 
 class PrePhotosCaptureQrCodeScanPage extends ConsumerStatefulWidget {
@@ -58,15 +55,6 @@ class _PrePhotosCaptureQrCodeScanPageState
                 ),
               ],
             ),
-          ),
-        ),
-        Positioned(
-          bottom: 40.h,
-          left: 40.h,
-          child: Pressable(
-            onTap: () => showMenuListDialog(context),
-            slop: const EdgeInsets.all(15).h,
-            child: Icon(CupertinoIcons.gear, size: 40.h),
           ),
         ),
       ],

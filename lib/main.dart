@@ -5,6 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/app.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/providers/shared_prefs_notifier.dart';
 import 'package:papyrusphotobox/core/widgets/app_initialization_error.dart';
 import 'package:papyrusphotobox/core/widgets/app_initialization_pending.dart';
@@ -13,9 +14,14 @@ import 'package:papyrusphotobox/features/choose_branch/viewmodel/auth_viewmodel.
 import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
 import 'package:papyrusphotobox/features/device_configurations/viewmodel/device_configurations_viewmodel.dart';
 import 'package:papyrusphotobox/features/system_status/viewmodel/system_status_viewmodel.dart';
+import 'package:window_manager/window_manager.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  if (isDesktopPlatform) {
+    await windowManager.ensureInitialized();
+  }
 
   // Device orientation
   if (!kIsWeb) {

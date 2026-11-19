@@ -6,8 +6,11 @@ import 'package:papyrusphotobox/core/constants/assets.dart';
 import 'package:papyrusphotobox/core/constants/env.dart';
 import 'package:papyrusphotobox/core/providers/device_configurations_notifier.dart';
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
-import 'package:papyrusphotobox/core/widgets/themed_button.dart';
+import 'package:papyrusphotobox/core/utils/fullscreen.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
+import 'package:papyrusphotobox/core/widgets/menu_list_dialog.dart';
+import 'package:papyrusphotobox/core/widgets/multi_gesture_button.dart';
+import 'package:papyrusphotobox/core/widgets/themed_button.dart';
 import 'package:papyrusphotobox/features/customer_home/view/pages/customer_home_page/widgets/headline.dart';
 
 class Content extends ConsumerWidget {
@@ -25,7 +28,11 @@ class Content extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Image.asset(ImageAssets.papyrusLogoWide, height: 60.h),
+        MultiGestureButton(
+          onRapidTaps: toggleFullscreen,
+          onLongPress: () => showMenuListDialog(context),
+          child: Image.asset(ImageAssets.papyrusLogoWide, height: 60.h),
+        ),
         SizedBox(height: 50.h),
         const Headline(),
         SizedBox(height: 50.h),

@@ -27,7 +27,8 @@ class CameraConfigurationsBody extends ConsumerWidget {
             value: ref.watch(provider),
             refreshAction: () => ref.invalidate(provider),
             skipLoadingOnRefresh: true,
-            error: (error, _, defaultWidget) => error is ServerFailure
+            error: (error, _, defaultWidget) =>
+                error is NetworkFailure || error is ServerFailure
                 ? const CameraDisconnectedMessage()
                 : defaultWidget,
             data: (data) => Text(

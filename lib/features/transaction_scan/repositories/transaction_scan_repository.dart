@@ -24,6 +24,7 @@ class TransactionScanRepository {
   /// For [TransactionStatus.takePicture], [boothName] and [serviceType] are required.
   Future<Either<Failure, TransactionModel>> getTransaction({
     required int branchId,
+    required int deviceId,
     required String transactionCode,
     String? boothName,
     String? serviceType,
@@ -42,7 +43,7 @@ class TransactionScanRepository {
       request: () async => await http.get(
         currentProcess == TransactionStatus.takePicture
             ? Uri.parse(
-                '${env.bffApiUrl}/transaction/scan?branch_id=$branchId&transaction_code=$transactionCode&booth_name=$boothName&service_type=$serviceType&current_process=${currentProcess.toValue()}')
+                '${env.bffApiUrl}/transaction/scan?branch_id=$branchId&transaction_code=$transactionCode&device_id=$deviceId&booth_name=$boothName&service_type=$serviceType&current_process=${currentProcess.toValue()}')
             : Uri.parse(
                 '${env.bffApiUrl}/transaction/scan?branch_id=$branchId&transaction_code=$transactionCode&current_process=${currentProcess.toValue()}'),
         headers: {'Content-Type': 'application/json', ...headers},

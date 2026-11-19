@@ -23,10 +23,11 @@ class TransactionGetterViewmodel extends _$TransactionGetterViewmodel {
     final deviceConfigurations = ref.read(deviceConfigurationsNotifierProvider);
     final serviceTypeName = deviceConfigurations.serviceType?.serviceTypeName;
     final boothName = deviceConfigurations.boothName;
-    final branchId = ref.read(deviceNotifierProvider)!.branchId;
+    final device = ref.read(deviceNotifierProvider)!;
     final res =
         await ref.read(transactionScanRepositoryProvider).getTransaction(
-              branchId: branchId,
+              branchId: device.branchId,
+              deviceId: device.deviceId,
               transactionCode: transactionCode,
               boothName: isCustomerPlatform ? null : boothName,
               serviceType: isCustomerPlatform ? null : serviceTypeName,

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
-import 'package:papyrusphotobox/core/widgets/error_message.dart';
 import 'package:papyrusphotobox/core/widgets/inline_progress_indicator.dart';
-import 'package:papyrusphotobox/core/widgets/refresh_button.dart';
 
 /// Helps reduce repetitive code by providing default [loading] and [error] prop
 /// for [AsyncValue], so you only need to assign the [data] prop.
@@ -63,33 +62,113 @@ class AsyncValueWidget<T> extends StatelessWidget {
   }
 
   Widget _buildDefaultErrorWidget(Object error) {
+    final (title, message, icon) = switch (error) {
+      NetworkFailure() => (
+          'Connection problem',
+          'We could not connect to the service. Check your connection and try again.',
+          Icons.wifi_off_rounded,
+        ),
+      ServerFailure() => (
+          'Service temporarily unavailable',
+          'Please wait a moment, then try again.',
+          Icons.cloud_off_rounded,
+        ),
+      ParsingFailure() => (
+          'Unable to load information',
+          'Something went wrong while loading this information. Please try again.',
+          Icons.sync_problem_rounded,
+        ),
+      AppFailure() => (
+          'Something went wrong',
+          'Please try again. If the problem continues, contact support.',
+          Icons.error_outline_rounded,
+        ),
+      _ => (
+          'Something went wrong',
+          'Please try again. If the problem continues, contact support.',
+          Icons.error_outline_rounded,
+        ),
+    };
+
     return Center(
-      child: Column(
-        spacing: 15.h,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (error is Failure)
-            // TODO: Show different UI for each failure type
-            switch (error) {
-              AppFailure() => ErrorMessage(message: error.message),
-              ParsingFailure() => ErrorMessage(
-                  message: '[ParsingFailure] ${error.message}',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Container(
+          margin: EdgeInsets.all(16.h),
+          padding: EdgeInsets.symmetric(horizontal: 28.h, vertical: 26.h),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.94),
+            borderRadius: BorderRadius.circular(24.h),
+            boxShadow: [
+              BoxShadow(
+                color: MyColors.mineSharft.withValues(alpha: 0.08),
+                blurRadius: 28.h,
+                offset: Offset(0, 10.h),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 62.h,
+                height: 62.h,
+                decoration: BoxDecoration(
+                  color: MyColors.turquoiseBlue.withValues(alpha: 0.13),
+                  shape: BoxShape.circle,
                 ),
-              NetworkFailure() => ErrorMessage(
-                  message: '[NetworkFailure] ${error.message}',
+                child: Icon(icon, color: MyColors.turquoiseBlue, size: 32.h),
+              ),
+              SizedBox(height: 16.h),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: MyColors.mineSharft,
+                  fontSize: 22.h,
+                  fontWeight: FontWeight.w700,
                 ),
-              ServerFailure() => ErrorMessage(
-                  message: '[ServerFailure] ${error.message}',
+              ),
+              SizedBox(height: 8.h),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: MyColors.jumbo,
+                  fontSize: 16.h,
+                  height: 1.4,
                 ),
-            }
-          else
-            ErrorMessage(message: error.toString()),
-          if (refreshAction != null)
-            RefreshButton(
-              refreshAction: refreshAction!,
-              isRefreshing: value.isRefreshing,
-            ),
-        ],
+              ),
+              if (refreshAction != null) ...[
+                SizedBox(height: 20.h),
+                FilledButton.icon(
+                  onPressed: value.isRefreshing ? null : refreshAction,
+                  icon: value.isRefreshing
+                      ? SizedBox.square(
+                          dimension: 18.h,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.refresh_rounded),
+                  label: Text(value.isRefreshing ? 'TRYING AGAIN' : 'TRY AGAIN'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: MyColors.lightWisteria,
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 24.h,
+                      vertical: 14.h,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14.h),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

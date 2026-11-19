@@ -15,10 +15,11 @@ class CameraDisconnected extends ConsumerWidget {
     final res =
         await ref.read(reconnectCameraViewmodelProvider.notifier).reconnect();
     res.fold(
-      (l) => showConfirmationDialog(
+      (_) => showConfirmationDialog(
         context: ref.context,
-        title: 'Uhh ohh!',
-        subtitle: l.message,
+        title: 'Camera still unavailable',
+        subtitle:
+            'We could not reconnect to the camera. Check that it is powered on and connected, then try again.',
         proceedText: 'OK',
         onProceed: (dialogContext) => dialogContext.pop(),
       ),

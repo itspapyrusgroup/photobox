@@ -4,7 +4,9 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_linux
+  screen_retriever_linux
   switch_camera
+  window_manager
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST

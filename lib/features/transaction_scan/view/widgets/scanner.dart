@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/constants/shadows.dart';
-import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/model/transaction_model.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
 import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
@@ -102,49 +101,6 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
       refreshAction: () => ref.invalidate(provider),
       skipLoadingOnRefresh: true,
       loading: (_) => const FullscreenProgressIndicator(),
-      error: (error, stackTrace, defaultWidget) => SingleChildScrollView(
-        child: SizedBox(
-          width: 700.h,
-          child: Column(
-            spacing: 30.h,
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                'Oopss!',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: const Color(0xFFf48395),
-                  fontSize: 40.h,
-                  fontWeight: FontWeight.w700,
-                  shadows: textShadow,
-                ),
-              ),
-              Text(
-                error is Failure
-                    ? switch (error) {
-                        AppFailure() => error.message,
-                        ParsingFailure() => '[ParsingFailure] ${error.message}',
-                        NetworkFailure() => '[NetworkFailure] ${error.message}',
-                        ServerFailure() => '[ServerFailure] ${error.message}',
-                      }
-                    : error.toString(),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: MyColors.oldLavender,
-                  fontSize: 20.h,
-                  fontWeight: FontWeight.w500,
-                  shadows: textShadow,
-                ),
-              ),
-              ThemedButton.primary(
-                onPressed: () => ref.invalidate(provider),
-                title: 'TRY AGAIN',
-              ),
-            ],
-          ),
-        ),
-      ),
       data: (data) => Center(
         child: SingleChildScrollView(
           padding: EdgeInsets.symmetric(vertical: 8.h),

@@ -17,9 +17,9 @@ class CameraStatus extends ConsumerWidget {
             name: 'Camera',
             status: 'Loading...',
           ),
-          error: (error, stackTrace) => SystemStatusRow(
+          error: (_, __) => const SystemStatusRow(
             name: 'Camera',
-            status: error.toString(),
+            status: 'Unavailable',
           ),
         );
   }

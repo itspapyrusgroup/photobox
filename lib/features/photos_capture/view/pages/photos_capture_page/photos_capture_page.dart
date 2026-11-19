@@ -44,7 +44,8 @@ class _PhotosCapturePageState extends ConsumerState<PhotosCapturePage> {
         value: ref.watch(provider),
         refreshAction: () => ref.invalidate(provider),
         skipLoadingOnRefresh: true,
-        error: (error, _, defaultWidget) => error is ServerFailure
+        error: (error, _, defaultWidget) =>
+            error is NetworkFailure || error is ServerFailure
             ? const Center(child: CameraDisconnected())
             : defaultWidget,
         data: (data) => isSelfieStudio

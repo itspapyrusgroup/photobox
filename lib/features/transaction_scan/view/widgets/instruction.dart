@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/assets.dart';
 import 'package:papyrusphotobox/core/constants/shadows.dart';
+import 'package:papyrusphotobox/core/utils/fullscreen.dart';
+import 'package:papyrusphotobox/core/widgets/menu_list_dialog.dart';
+import 'package:papyrusphotobox/core/widgets/multi_gesture_button.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
 
 class Instruction extends StatelessWidget {
@@ -19,7 +22,11 @@ class Instruction extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Image.asset(ImageAssets.papyrusLogoWide, height: 60.h),
+        MultiGestureButton(
+          onRapidTaps: toggleFullscreen,
+          onLongPress: () => showMenuListDialog(context),
+          child: Image.asset(ImageAssets.papyrusLogoWide, height: 60.h),
+        ),
         SizedBox(height: 50.h),
         Text.rich(
           textAlign: TextAlign.center,
