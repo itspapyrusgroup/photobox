@@ -53,6 +53,32 @@ fvm flutter pub get
 fvm flutter run -d windows
 ```
 
+## Web DSLR capture
+
+The web build uses [`web-gphoto2`](https://github.com/GoogleChromeLabs/web-gphoto2)
+to capture JPEG or PNG photos from supported DSLR cameras over USB. Install the
+JavaScript dependency and copy its WebAssembly runtime into Flutter's web assets
+before building:
+
+```powershell
+npm ci
+npm run sync:web-gphoto2
+fvm flutter build web
+```
+
+Host the site over HTTPS (or localhost) in Chrome or Edge and configure these
+response headers on the web server so the WebAssembly runtime can use shared
+memory:
+
+```http
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+The visitor must connect the DSLR from the camera screen's USB picker. Camera
+compatibility depends on the camera's PTP support and its USB driver. Uploaded
+capture files must be JPEG or PNG.
+
 To create an optimized release build:
 
 ```powershell

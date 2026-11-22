@@ -6,15 +6,27 @@ import 'package:papyrusphotobox/core/model/service_page_model.dart';
 import 'package:papyrusphotobox/core/providers/device_configurations_notifier.dart';
 import 'package:papyrusphotobox/features/device_configurations/repositories/device_configurations_local_repository.dart';
 import 'package:papyrusphotobox/features/device_configurations/repositories/device_configurations_repository.dart';
+import 'package:papyrusphotobox/features/device_configurations/repositories/service_pages_local_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'device_configurations_viewmodel.g.dart';
 
 @riverpod
 Future<List<ServicePageModel>> getServicePages(Ref ref) async {
+  final localRepository = ref.watch(servicePagesLocalRepositoryProvider);
   final res =
       await ref.watch(deviceConfigurationsRepositoryProvider).getServicePages();
-  return res.fold((l) => throw l, (r) => r);
+  return await res.fold(
+    (failure) async {
+      final cachedServicePages = localRepository.read();
+      if (cachedServicePages != null) return cachedServicePages;
+      throw failure;
+    },
+    (servicePages) async {
+      await localRepository.write(servicePages);
+      return servicePages;
+    },
+  );
 }
 
 @riverpod

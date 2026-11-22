@@ -13,6 +13,7 @@ import 'package:papyrusphotobox/core/utils/temp_file.dart';
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:papyrusphotobox/features/camera/repositories/dedicated_camera_repository.dart';
 import 'package:papyrusphotobox/features/camera/viewmodel/camera_viewmodel.dart';
+import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
 import 'package:papyrusphotobox/features/photos_capture/model/photos_capture_viewmodel_state_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -35,6 +36,8 @@ Future<PhotoFileModel?> getPhotoBytes(Ref ref, String? filePath) async {
       .preview(pathImage: filePath);
   return res.fold((l) => throw l, (r) => r);
 }
+
+final webGPhoto2CameraConnectedProvider = StateProvider<bool>((ref) => false);
 
 @riverpod
 Stream<bool> getDedicatedCameraStatus(Ref ref) async* {
@@ -75,8 +78,8 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     });
 
     _useDedicatedCamera = !isWebPlatform &&
-        ref.read(
-            getDedicatedCameraStatusProvider.select((v) => v.valueOrNull ?? true));
+        ref.read(getDedicatedCameraStatusProvider
+            .select((v) => v.valueOrNull ?? true));
     _cameraRotation = ref
         .watch(configurationsViewmodelProvider.select((s) => s.cameraRotation));
 
@@ -224,16 +227,37 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     return res.fold((l) => throw l, (image) => image);
   }
 
+  Future<PhotoPathModel> _takePhotoWithWebGPhoto2Camera() async {
+    final image = await const WebGPhoto2Camera().captureImage();
+    final extension = image.filename.split('.').last.toLowerCase();
+    if (!{'jpg', 'jpeg', 'png'}.contains(extension)) {
+      throw UnsupportedError(
+        'Camera must capture JPEG or PNG images for web upload.',
+      );
+    }
+
+    final photosPath =
+        ref.read(photosFolderProvider(state.transaction.transactionCode));
+    final result =
+        await ref.read(dedicatedCameraRepositoryProvider).uploadImage(
+              path: photosPath,
+              filename:
+                  '${state.transaction.transactionCode}_${state.capturedPhotoPaths.length}',
+              bytes: image.bytes,
+              fileExtension: extension,
+            );
+    return result.fold((failure) => throw failure, (photo) => photo);
+  }
+
   Future<void> capture() async {
     if (!state.isSessionActive) return;
     if (state.isPhotosQuotaReached) return;
 
-    // final newPhotoPaths = _useDedicatedCamera
-    //     ? await _takePhotoWithDedicatedCamera()
-    //     : await _takePhotoWithIntegratedCamera();
     final newPhotoPaths = _useDedicatedCamera
         ? await _takePhotoWithDedicatedCamera()
-        : const PhotoPathModel(filePath: '');
+        : isWebPlatform
+            ? await _takePhotoWithWebGPhoto2Camera()
+            : const PhotoPathModel(filePath: '');
 
     if (newPhotoPaths == null) return;
 

@@ -1,0 +1,12 @@
+{
+  "name": "papyrusphotobox-web",
+  "version": "1.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "sync:web-gphoto2": "node scripts/copy-web-gphoto2.mjs"
+  },
+  "dependencies": {
+    "web-gphoto2": "^0.4.1"
+  }
+}

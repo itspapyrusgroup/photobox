@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/camera.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator.dart';
 import 'package:papyrusphotobox/core/widgets/inline_progress_indicator.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/camera_capture_button.dart';
@@ -51,9 +52,12 @@ class CameraView extends ConsumerWidget {
         .select((v) => v.camController?.value.isInitialized == true));
     final isDedicatedCameraAvailable = ref
         .watch(getDedicatedCameraStatusProvider.select((v) => v.valueOrNull));
-    final useDedicatedCamera = isDedicatedCameraAvailable == true;
+    final isWebGPhoto2CameraConnected =
+        ref.watch(webGPhoto2CameraConnectedProvider);
+    final useDedicatedCamera =
+        !isWebPlatform && isDedicatedCameraAvailable == true;
 
-    if (isDedicatedCameraAvailable == null) {
+    if (!isWebPlatform && isDedicatedCameraAvailable == null) {
       return const Center(
         child: FullscreenProgressIndicator(
           text: 'Checking camera availability...',
@@ -62,9 +66,13 @@ class CameraView extends ConsumerWidget {
     }
 
     final canTakePhoto = !isPhotosQuotaReached &&
-        (isDedicatedCameraAvailable || isIntegratedCameraReady);
+        (useDedicatedCamera ||
+            (isWebPlatform
+                ? isWebGPhoto2CameraConnected
+                : isIntegratedCameraReady));
     final showCaptureCountdown = canTakePhoto && isCaptureCountdownRunning;
     final showCaptureButton = isSessionActive &&
+        canTakePhoto &&
         (capturedPhotosCount == 0 || !continuousCapturing) &&
         !isCaptureCountdownRunning &&
         !isCapturing &&
