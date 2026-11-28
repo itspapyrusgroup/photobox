@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:papyrusphotobox/core/model/transaction_model.dart';
 import 'package:papyrusphotobox/core/providers/device_configurations_notifier.dart';
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:papyrusphotobox/core/widgets/page_header_with_back_button.dart';
 import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
+import 'package:papyrusphotobox/core/widgets/web_configuration_access_button.dart';
 import 'package:papyrusphotobox/features/transaction_scan/view/widgets/transaction_qr_scan.dart';
 
 class PrePhotosCaptureQrCodeScanPage extends ConsumerStatefulWidget {
@@ -57,6 +59,12 @@ class _PrePhotosCaptureQrCodeScanPageState
             ),
           ),
         ),
+        if (isWebPlatform)
+          const Positioned(
+            top: 0,
+            right: 0,
+            child: WebConfigurationAccessButton(),
+          ),
       ],
     );
   }

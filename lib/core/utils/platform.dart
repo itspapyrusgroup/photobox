@@ -17,5 +17,6 @@ bool get isLinuxPlatform =>
 
 bool get isDesktopPlatform => isWindowsPlatform || isLinuxPlatform;
 
-/// Browser builds use the customer flow, while Windows keeps the booth flow.
-bool get isCustomerPlatform => isMobilePlatform || isWebPlatform;
+bool get isCustomerPlatform => isMobilePlatform;
+
+bool get isDesktopFlowPlatform => isDesktopPlatform || isWebPlatform;

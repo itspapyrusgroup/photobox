@@ -19,7 +19,7 @@ class Content extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isMobile = isCustomerPlatform;
-    final isDesktop = isDesktopPlatform;
+    final isDesktop = isDesktopFlowPlatform;
     final directOrder = ref.watch(deviceConfigurationsNotifierProvider
         .select((v) => v.serviceType?.directOrder ?? false));
     final isDev = Env.APP_ENV == 'development';

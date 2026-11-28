@@ -1310,14 +1310,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
-  switch_camera:
-    dependency: "direct main"
-    description:
-      name: switch_camera
-      sha256: fd266d2850067258201931a4e6e474fbbb7ad2f680350499fc26a2646814d06a
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.0.5"
   synchronized:
     dependency: transitive
     description:

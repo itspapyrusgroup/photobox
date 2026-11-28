@@ -4,7 +4,8 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "sync:web-gphoto2": "node scripts/copy-web-gphoto2.mjs"
+    "sync:web-gphoto2": "node scripts/copy-web-gphoto2.mjs",
+    "serve:camera-api": "node scripts/serve-camera-api.mjs"
   },
   "dependencies": {
     "web-gphoto2": "^0.4.1"

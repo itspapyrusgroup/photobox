@@ -5,12 +5,14 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/camera.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
+import 'package:papyrusphotobox/core/widgets/error_message.dart';
 import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator.dart';
 import 'package:papyrusphotobox/core/widgets/inline_progress_indicator.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/camera_capture_button.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/camera_timer.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/camera_viewfinder.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/dedicated_camera_viewfinder.dart';
+import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/linux_gphoto2_viewfinder.dart';
 import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture_viewmodel.dart';
 
 class CameraView extends ConsumerWidget {
@@ -30,6 +32,13 @@ class CameraView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(captureErrorProvider, (_, error) {
+      if (error == null) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+    });
+
     final continuousCapturing = ref.watch(
         photosCaptureViewmodelProvider.select((v) => v.continuousCapturing));
     final remainingCaptureSeconds = ref.watch(photosCaptureViewmodelProvider
@@ -50,14 +59,24 @@ class CameraView extends ConsumerWidget {
 
     final isIntegratedCameraReady = ref.watch(photosCaptureViewmodelProvider
         .select((v) => v.camController?.value.isInitialized == true));
-    final isDedicatedCameraAvailable = ref
-        .watch(getDedicatedCameraStatusProvider.select((v) => v.valueOrNull));
+    final linuxCameraStatus =
+        isLinuxPlatform ? ref.watch(linuxGPhoto2CameraStatusProvider) : null;
+    final isLinuxGPhoto2CameraAvailable =
+        linuxCameraStatus?.valueOrNull == true;
+    final isDedicatedCameraAvailable = isWebPlatform
+        ? null
+        : ref.watch(
+            getDedicatedCameraStatusProvider.select((v) => v.valueOrNull));
     final isWebGPhoto2CameraConnected =
         ref.watch(webGPhoto2CameraConnectedProvider);
-    final useDedicatedCamera =
-        !isWebPlatform && isDedicatedCameraAvailable == true;
+    final useDedicatedCamera = !isWebPlatform &&
+        !isLinuxGPhoto2CameraAvailable &&
+        isDedicatedCameraAvailable == true;
 
-    if (!isWebPlatform && isDedicatedCameraAvailable == null) {
+    if (isLinuxPlatform &&
+        (linuxCameraStatus!.isLoading ||
+            (!isLinuxGPhoto2CameraAvailable &&
+                isDedicatedCameraAvailable == null))) {
       return const Center(
         child: FullscreenProgressIndicator(
           text: 'Checking camera availability...',
@@ -65,8 +84,32 @@ class CameraView extends ConsumerWidget {
       );
     }
 
+    if (!isWebPlatform &&
+        !isLinuxPlatform &&
+        isDedicatedCameraAvailable == null) {
+      return const Center(
+        child: FullscreenProgressIndicator(
+          text: 'Checking camera availability...',
+        ),
+      );
+    }
+
+    if (isLinuxPlatform &&
+        !isLinuxGPhoto2CameraAvailable &&
+        isDedicatedCameraAvailable != true) {
+      final error = linuxCameraStatus!.error;
+      return Center(
+        child: ErrorMessage(
+          message: error == null
+              ? 'No DSLR/PTP camera or Camera API service is available.'
+              : 'Could not access the Linux camera: $error',
+        ),
+      );
+    }
+
     final canTakePhoto = !isPhotosQuotaReached &&
-        (useDedicatedCamera ||
+        (isLinuxGPhoto2CameraAvailable ||
+            useDedicatedCamera ||
             (isWebPlatform
                 ? isWebGPhoto2CameraConnected
                 : isIntegratedCameraReady));
@@ -81,9 +124,13 @@ class CameraView extends ConsumerWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        useDedicatedCamera
-            ? const DedicatedCameraViewfinder()
-            : const Center(child: CameraViewfinder()),
+        isWebPlatform
+            ? const Positioned.fill(child: CameraViewfinder())
+            : useDedicatedCamera
+                ? const DedicatedCameraViewfinder()
+                : isLinuxGPhoto2CameraAvailable
+                    ? const LinuxGPhoto2Viewfinder()
+                    : const Center(child: CameraViewfinder()),
         if (showCaptureCountdown)
           Center(child: CameraTimer(seconds: remainingCaptureSeconds)),
         if (showCaptureButton)

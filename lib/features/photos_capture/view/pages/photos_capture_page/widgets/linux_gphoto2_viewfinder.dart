@@ -1,0 +1,71 @@
+import 'dart:io';
+import 'dart:math' show pi;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_mjpeg/flutter_mjpeg.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:papyrusphotobox/core/widgets/error_message.dart';
+import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator.dart';
+import 'package:papyrusphotobox/features/camera/linux_gphoto2_camera.dart';
+import 'package:papyrusphotobox/features/camera/linux_gphoto2_http_server.dart';
+import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
+
+class LinuxGPhoto2Viewfinder extends ConsumerStatefulWidget {
+  const LinuxGPhoto2Viewfinder({super.key});
+
+  @override
+  ConsumerState<LinuxGPhoto2Viewfinder> createState() =>
+      _LinuxGPhoto2ViewfinderState();
+}
+
+class _LinuxGPhoto2ViewfinderState
+    extends ConsumerState<LinuxGPhoto2Viewfinder> {
+  final _camera = const LinuxGPhoto2Camera();
+
+  @override
+  void dispose() {
+    _closeCamera();
+    super.dispose();
+  }
+
+  Future<void> _closeCamera() async {
+    try {
+      await _camera.close();
+    } on HttpException catch (error) {
+      debugPrint('[LinuxGPhoto2Viewfinder] Failed to close camera: $error');
+    } on SocketException catch (error) {
+      debugPrint(
+        '[LinuxGPhoto2Viewfinder] Camera HTTP service unavailable: $error',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rotationDegrees = ref.watch(
+      configurationsViewmodelProvider.select(
+        (state) => state.cameraRotation.degrees,
+      ),
+    );
+
+    return Center(
+      child: Transform.rotate(
+        angle: rotationDegrees * (pi / 180),
+        child: Mjpeg(
+          stream: 'http://127.0.0.1:${LinuxGPhoto2HttpServer.port}/stream',
+          isLive: true,
+          fit: BoxFit.contain,
+          loading: (_) => const FullscreenProgressIndicator(
+            text: 'Preparing camera preview...',
+          ),
+          error: (context, error, stackTrace) {
+            debugPrint('[LinuxGPhoto2Viewfinder] $error');
+            return ErrorMessage(
+              message: 'Camera preview failed: $error',
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

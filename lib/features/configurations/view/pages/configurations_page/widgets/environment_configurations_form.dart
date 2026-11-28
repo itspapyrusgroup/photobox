@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/widgets/confirmation_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/my_text_field.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
+import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/configurations/model/environment_model.dart';
 import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
 
@@ -34,7 +37,8 @@ class _EnvironmentConfigurationsFormState
     _deviceIpController.text = env.deviceIp;
     _bffApiUrlController.text = env.bffApiUrl;
     _bffApiKeyController.text = env.bffApiKey;
-    _cameraApiUrlController.text = env.cameraApiUrl;
+    _cameraApiUrlController.text =
+        isWebPlatform ? Uri.base.origin : env.cameraApiUrl;
     _cameraApiKeyController.text = env.cameraApiKey;
     _photosPathController.text = env.photosPath;
   }
@@ -73,6 +77,62 @@ class _EnvironmentConfigurationsFormState
         proceedText: 'OK',
         onProceed: (dialogContext) => dialogContext.pop(),
       ),
+    );
+  }
+
+  Future<void> _browsePhotosPath() async {
+    try {
+      final folderName = await const WebGPhoto2Camera().choosePhotosDirectory();
+      if (mounted) _photosPathController.text = folderName;
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not select local folder: $error')),
+      );
+    }
+  }
+
+  Widget _photosPathField() {
+    final field = MyTextField(
+      controller: _photosPathController,
+      readOnly: isWebPlatform,
+      label: const Text('Photos Path'),
+      showRequiredIndicator: true,
+      hintText: isWebPlatform
+          ? 'E.g., photobox (relative to the web photo folder)'
+          : 'E.g., /photobox (home-relative on Linux)',
+      keyboardType: TextInputType.url,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      validator: (value) {
+        if (value == null || value.trim().isEmpty) {
+          return 'Cannot be empty';
+        }
+        return null;
+      },
+    );
+    if (!isWebPlatform) return field;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(child: field),
+        FilledButton.icon(
+          onPressed: _browsePhotosPath,
+          icon: const Icon(Icons.folder_open),
+          label: const Text('BROWSE'),
+          style: FilledButton.styleFrom(
+            backgroundColor: MyColors.lightWisteria,
+            foregroundColor: MyColors.white,
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 20,
+            ).h,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(6).h,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -142,20 +202,7 @@ class _EnvironmentConfigurationsFormState
                 obscureText: true,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
               ),
-              MyTextField(
-                controller: _photosPathController,
-                label: const Text('Photos Path'),
-                showRequiredIndicator: true,
-                hintText: 'E.g., /photobox',
-                keyboardType: TextInputType.url,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Cannot be empty';
-                  }
-                  return null;
-                },
-              ),
+              _photosPathField(),
             ],
           ),
         ),

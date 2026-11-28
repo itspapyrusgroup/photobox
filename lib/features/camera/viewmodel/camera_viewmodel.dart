@@ -1,8 +1,12 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:papyrusphotobox/core/constants/image.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/model/photo_path_model.dart';
+import 'package:papyrusphotobox/features/camera/linux_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/camera/models/camera_status_model.dart';
 import 'package:papyrusphotobox/features/camera/repositories/dedicated_camera_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -17,6 +21,26 @@ Stream<CameraStatusModel> getCameraStatus(Ref ref) async* {
     await Future.delayed(const Duration(seconds: 5));
   }
 }
+
+final linuxGPhoto2CameraModelProvider =
+    StreamProvider.autoDispose<String?>((ref) async* {
+  const camera = LinuxGPhoto2Camera();
+  while (true) {
+    try {
+      yield (await camera.status()).model;
+    } on HttpException catch (error) {
+      debugPrint('[libgphoto2] Camera status check failed: $error');
+      yield null;
+    } on SocketException catch (error) {
+      debugPrint('[libgphoto2] Camera HTTP service is unavailable: $error');
+      yield null;
+    } on FormatException catch (error) {
+      debugPrint('[libgphoto2] Invalid camera status response: $error');
+      yield null;
+    }
+    await Future<void>.delayed(const Duration(seconds: 5));
+  }
+});
 
 @riverpod
 class ReconnectCameraViewmodel extends _$ReconnectCameraViewmodel {

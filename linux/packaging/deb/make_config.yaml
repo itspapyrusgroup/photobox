@@ -12,7 +12,8 @@ section: x11
 installed_size: 20480
 
 dependencies:
-  - libopencv-dev
+  - libgphoto2-6t64
+  - gstreamer1.0-plugins-good
 
   - curl
 

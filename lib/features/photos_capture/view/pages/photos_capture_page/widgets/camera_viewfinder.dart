@@ -20,9 +20,8 @@ class CameraViewfinder extends ConsumerStatefulWidget {
 class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
     with WidgetsBindingObserver {
   bool _isConnectingWebCamera = false;
-  bool _isUpdatingWebPreview = false;
+  bool _webPreviewIsRunning = false;
   Uint8List? _webPreviewBytes;
-  Timer? _webPreviewTimer;
   // CameraController? _controller;
   // final List<File> _capturedImages = [];
   // bool _isCameraInitialized = false;
@@ -39,7 +38,7 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _webPreviewTimer?.cancel();
+    _webPreviewIsRunning = false;
     // ref.read(photosCaptureViewmodelProvider.notifier).disposeCamera();
     super.dispose();
   }
@@ -132,64 +131,57 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
 
   Widget _buildWebGPhoto2Camera() {
     final isConnected = ref.watch(webGPhoto2CameraConnectedProvider);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            isConnected ? Icons.camera_alt : Icons.usb,
-            color: Colors.white,
-            size: 72,
-          ),
-          if (_webPreviewBytes != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 20),
-              child: Image.memory(
-                _webPreviewBytes!,
-                height: 260,
-                fit: BoxFit.contain,
+    ref.listen(webGPhoto2CameraConnectedProvider, (_, isConnected) {
+      if (isConnected) {
+        _startWebPreview();
+      } else {
+        _webPreviewIsRunning = false;
+        _webPreviewBytes = null;
+      }
+    });
+    if (isConnected) _startWebPreview();
+
+    return ColoredBox(
+      color: Colors.black,
+      child: isConnected
+          ? _webPreviewBytes == null
+              ? const SizedBox.expand()
+              : Image.memory(
+                  _webPreviewBytes!,
+                  width: double.infinity,
+                  height: double.infinity,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                )
+          : Center(
+              child: FilledButton.icon(
+                onPressed: _isConnectingWebCamera ? null : _connectWebCamera,
+                icon: _isConnectingWebCamera
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.usb),
+                label: Text(
+                  _isConnectingWebCamera ? 'Connecting...' : 'Connect camera',
+                ),
               ),
             ),
-          const SizedBox(height: 20),
-          Text(
-            isConnected
-                ? 'DSLR camera connected'
-                : 'Connect a DSLR camera over USB',
-            style: const TextStyle(color: Colors.white, fontSize: 20),
-          ),
-          const SizedBox(height: 20),
-          if (!isConnected)
-            FilledButton.icon(
-              onPressed: _isConnectingWebCamera ? null : _connectWebCamera,
-              icon: _isConnectingWebCamera
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.usb),
-              label: Text(
-                _isConnectingWebCamera ? 'Connecting...' : 'Connect camera',
-              ),
-            ),
-        ],
-      ),
     );
   }
 
   Future<void> _connectWebCamera() async {
     setState(() => _isConnectingWebCamera = true);
     try {
-      await const WebGPhoto2Camera().connect();
+      const camera = WebGPhoto2Camera();
+      await camera.connect();
       if (mounted) {
         ref.read(webGPhoto2CameraConnectedProvider.notifier).state = true;
-        _webPreviewTimer = Timer.periodic(
-          const Duration(seconds: 2),
-          (_) => _updateWebPreview(),
-        );
-        _updateWebPreview();
       }
-    } catch (error) {
+    } catch (error, stackTrace) {
+      debugPrint('[WebUSB camera] Connection failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Failed to connect camera: $error')),
@@ -200,16 +192,25 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
     }
   }
 
-  Future<void> _updateWebPreview() async {
-    if (_isUpdatingWebPreview) return;
-    _isUpdatingWebPreview = true;
-    try {
-      final bytes = await const WebGPhoto2Camera().capturePreview();
-      if (mounted) setState(() => _webPreviewBytes = bytes);
-    } catch (_) {
-      // Some camera models only provide a preview after their first capture.
-    } finally {
-      _isUpdatingWebPreview = false;
+  void _startWebPreview() {
+    if (_webPreviewIsRunning) return;
+    _webPreviewIsRunning = true;
+    unawaited(_updateWebPreviewContinuously());
+  }
+
+  Future<void> _updateWebPreviewContinuously() async {
+    while (_webPreviewIsRunning && mounted) {
+      try {
+        final bytes = await const WebGPhoto2Camera().capturePreview();
+        if (mounted &&
+            _webPreviewIsRunning &&
+            ref.read(webGPhoto2CameraConnectedProvider)) {
+          setState(() => _webPreviewBytes = bytes);
+        }
+      } catch (_) {
+        // Avoid a tight retry loop if the camera temporarily has no preview.
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
     }
   }
 }

@@ -11,7 +11,9 @@ import 'package:papyrusphotobox/core/model/photo_file_model.dart';
 import 'package:papyrusphotobox/core/model/photo_path_model.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
 import 'package:papyrusphotobox/core/utils/image.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/utils/utils.dart';
+import 'package:papyrusphotobox/features/camera/linux_gphoto2_http_server.dart';
 import 'package:papyrusphotobox/features/camera/models/camera_status_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -36,11 +38,12 @@ class DedicatedCameraRepository {
     bool resize = true,
   }) async {
     final env = _ref.read(configurationsNotifierProvider).environment;
+    final cameraApiUrl = _cameraApiUrl(env.cameraApiUrl);
 
     return handleHttp(
       request: () => http.get(
         Uri.parse(
-          '${env.cameraApiUrl}/api/camera/capture?pathImage=$pathImage&sequence=$sequence&rotate=${rotation.degrees}&resize=$resize',
+          '$cameraApiUrl/api/camera/capture?pathImage=$pathImage&sequence=$sequence&rotate=${rotation.degrees}&resize=$resize',
         ),
         headers: {
           'Accept': 'application/json',
@@ -87,11 +90,12 @@ class DedicatedCameraRepository {
     int? resizeTo,
   }) async {
     final env = _ref.read(configurationsNotifierProvider).environment;
+    final cameraApiUrl = _cameraApiUrl(env.cameraApiUrl);
 
     return handleHttp(
       request: () => http.get(
         Uri.parse(
-          '${env.cameraApiUrl}/api/camera/image/preview?pathImage=$pathImage',
+          '$cameraApiUrl/api/camera/image/preview?pathImage=$pathImage',
         ),
         headers: {
           'Accept': 'application/json',
@@ -116,11 +120,12 @@ class DedicatedCameraRepository {
   /// Returns file paths of images.
   Future<Either<Failure, List<String>>> imageList(String pathImage) async {
     final env = _ref.read(configurationsNotifierProvider).environment;
+    final cameraApiUrl = _cameraApiUrl(env.cameraApiUrl);
 
     return handleHttp(
       request: () => http.get(
         Uri.parse(
-          '${env.cameraApiUrl}/api/camera/image/list?pathImage=$pathImage',
+          '$cameraApiUrl/api/camera/image/list?pathImage=$pathImage',
         ),
         headers: {
           'Accept': 'application/json',
@@ -150,6 +155,11 @@ class DedicatedCameraRepository {
     String? fileExtension,
   }) async {
     final env = _ref.read(configurationsNotifierProvider).environment;
+    final cameraApiUrl = _cameraApiUrl(env.cameraApiUrl);
+    final cameraApiUri = Uri.parse(cameraApiUrl);
+    final usesLocalPhotoApi = (isLinuxPlatform || isWebPlatform) &&
+        const {'127.0.0.1', 'localhost', '::1'}.contains(cameraApiUri.host) &&
+        cameraApiUri.port == LinuxGPhoto2HttpServer.port;
 
     return handleHttp(
       request: () async {
@@ -162,8 +172,28 @@ class DedicatedCameraRepository {
           _ => MediaType('image', 'jpeg'),
         };
 
-        final uri = Uri.parse(
-            '${env.cameraApiUrl}/api/upload?path=$path&filename=$filename');
+        final uploadUri = Uri.parse('$cameraApiUrl/api/upload');
+        if (usesLocalPhotoApi) {
+          final extension = fileExtension?.toLowerCase() ?? 'jpg';
+          final uri = uploadUri.replace(queryParameters: {
+            'path': path,
+            'filename': filename,
+            'extension': extension,
+          });
+          return http.post(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': effectiveMediaType.toString(),
+            },
+            body: bytes,
+          );
+        }
+
+        final uri = uploadUri.replace(queryParameters: {
+          'path': path,
+          'filename': filename,
+        });
         final req = http.MultipartRequest('POST', uri)
           ..headers['Accept'] = 'application/json'
           ..headers['Content-Type'] = 'multipart/form-data';
@@ -198,10 +228,11 @@ class DedicatedCameraRepository {
 
   Future<Either<Failure, CameraStatusModel>> status() async {
     final env = _ref.read(configurationsNotifierProvider).environment;
+    final cameraApiUrl = _cameraApiUrl(env.cameraApiUrl);
 
     return handleHttp(
       request: () => http.get(
-        Uri.parse('${env.cameraApiUrl}/api/camera/status'),
+        Uri.parse('$cameraApiUrl/api/camera/status'),
         headers: {
           'Accept': 'application/json',
         },
@@ -240,10 +271,11 @@ class DedicatedCameraRepository {
   /// Connects to the first available camera.
   Future<Either<Failure, void>> firstCamera() async {
     final env = _ref.read(configurationsNotifierProvider).environment;
+    final cameraApiUrl = _cameraApiUrl(env.cameraApiUrl);
 
     return handleHttp(
       request: () => http.post(
-        Uri.parse('${env.cameraApiUrl}/api/camera/first'),
+        Uri.parse('$cameraApiUrl/api/camera/first'),
         headers: {'Accept': 'application/json'},
       ),
       validate: (res) {
@@ -257,3 +289,6 @@ class DedicatedCameraRepository {
     );
   }
 }
+
+String _cameraApiUrl(String configuredUrl) =>
+    isWebPlatform ? Uri.base.origin : configuredUrl;

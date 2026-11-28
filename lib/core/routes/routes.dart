@@ -35,7 +35,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'routes.g.dart';
 
-final _isDesktop = isDesktopPlatform;
+final _isDesktopFlow = isDesktopFlowPlatform;
 final _isMobile = isCustomerPlatform;
 
 @riverpod
@@ -67,7 +67,7 @@ GoRouter goRouter(Ref ref) {
       if (!isEnvironmentReady) return AppPaths.environmentConfiguration.path;
       if (!isAuthenticated) return AppPaths.chooseBranch.path;
 
-      if (_isDesktop) {
+      if (_isDesktopFlow) {
         if (!isBoothConfigurationReady) {
           return AppPaths.boothConfiguration.path;
         } else if (!isServiceTypeReady) {

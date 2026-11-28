@@ -1,13 +1,11 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:papyrusphotobox/core/constants/layout.dart';
 import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator.dart';
-import 'package:papyrusphotobox/core/widgets/qr_scanner_view/camera.dart';
 import 'package:papyrusphotobox/core/widgets/qr_scanner_view/qr_scan_frame.dart';
+import 'package:papyrusphotobox/features/camera/linux_webcam_camera.dart';
 import 'package:qr_code_vision/qr_code_vision.dart';
 
 class QrCodeScannerLinux extends StatefulWidget {
@@ -27,107 +25,117 @@ class QrCodeScannerLinux extends StatefulWidget {
 }
 
 class _QrCodeScannerLinuxState extends State<QrCodeScannerLinux> {
-  final _camera = Camera();
+  final _camera = const LinuxWebcamCamera();
   final _qrCode = QrCode();
-
-
-  final int _scannerFps = 5;
-
-  bool _isCameraInitialized = false;
+  Timer? _retryTimer;
+  ui.Image? _latestFrame;
+  String? _cameraError;
   bool _isCapturing = false;
-
-  Stream<Uint8List>? _frameStream;
-  Uint8List? _latestFrameBytes;
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initializeCamera());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _captureFrame());
   }
 
   @override
   void dispose() {
-    _isCameraInitialized = false;
-    _camera.disposeCamera();
+    _retryTimer?.cancel();
+    _latestFrame?.dispose();
+    unawaited(_camera.close());
     super.dispose();
   }
 
-  Future<void> _initializeCamera() async {
-    await _camera.initCamera();
-
-    try {
-      _frameStream = _camera.streamFrames();
-    } catch (e) {
-      print('[CameraException]: $e');
-    }
-
-    setState(() {
-      _isCameraInitialized = true;
-    });
-
-    // Start capturing
-    _captureFrame();
-  }
-
-  void _captureFrame() async {
-    if (!_isCameraInitialized || _isCapturing) return;
-
+  Future<void> _captureFrame() async {
+    if (!mounted || _isCapturing || _qrCode.content != null) return;
     _isCapturing = true;
 
     try {
-      final image = await _camera.capture();
-      final imageBytes = await image.toByteData(
-        format: ui.ImageByteFormat.png,
-      );
-
-      if (!context.mounted) return;
-
-      setState(() => _latestFrameBytes = imageBytes?.buffer.asUint8List());
-
-      final byteData =
-          (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!
-              .buffer
-              .asUint8List();
-
+      final pixels = await _camera.captureQrFrame();
       _qrCode.scanRgbaBytes(
-        byteData,
-        image.width,
-        image.height,
+        pixels,
+        LinuxWebcamCamera.qrFrameWidth,
+        LinuxWebcamCamera.qrFrameHeight,
         ignoreIfUnreadable: true,
       );
-
-      if (_qrCode.content?.text != null) {
-        widget.onQrCodeFound?.call(_qrCode.content!.text);
-      }
-    } on CameraException catch (e) {
-      print('[CameraException]: ${e.description ?? e.code}');
-    } catch (e) {
-      print('Error scanning QR code: $e');
-    }
-
-    _isCapturing = false;
-
-    // Schedule the next frame
-    final captureNextFrame = !_isCapturing && _qrCode.content == null;
-    if (captureNextFrame) {
-      Future.delayed(
-        Duration(milliseconds: 1000 ~/ _scannerFps),
-        _captureFrame,
+      final frame = await _camera.decodeFrame(
+        pixels,
+        width: LinuxWebcamCamera.qrFrameWidth,
+        height: LinuxWebcamCamera.qrFrameHeight,
       );
+
+      final detectedCode = _qrCode.content?.text;
+      if (!mounted) {
+        frame.dispose();
+        return;
+      }
+      final previousFrame = _latestFrame;
+      setState(() {
+        _isLoading = false;
+        _cameraError = null;
+        _latestFrame = frame;
+      });
+      previousFrame?.dispose();
+      if (detectedCode != null) widget.onQrCodeFound?.call(detectedCode);
+    } catch (error) {
+      if (mounted) {
+        final message = error is StateError
+            ? error.message.toString()
+            : 'Could not read a preview from the Linux camera.';
+        if (_cameraError != message) {
+          debugPrint('[Linux QR scanner] $error');
+        }
+        setState(() {
+          _isLoading = false;
+          _cameraError = message;
+        });
+      }
+    } finally {
+      _isCapturing = false;
+      if (mounted && _qrCode.content == null) {
+        _retryTimer = Timer(
+          _cameraError == null
+              ? const Duration(milliseconds: 100)
+              : const Duration(seconds: 2),
+          () => unawaited(_captureFrame()),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isReady = _isCameraInitialized &&
-        _camera.isInitialized &&
-        _latestFrameBytes != null;
-
-    if (!isReady) {
+    final latestFrame = _latestFrame;
+    if (latestFrame == null) {
       return SizedBox(
         width: widget.width,
         height: widget.height,
-        child: const FullscreenProgressIndicator(text: 'Preparing Camera...'),
+        child: _isLoading
+            ? const FullscreenProgressIndicator(text: 'Preparing Camera...')
+            : Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _cameraError ?? 'Linux camera preview is unavailable.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () {
+                        _retryTimer?.cancel();
+                        setState(() {
+                          _isLoading = true;
+                          _cameraError = null;
+                        });
+                        unawaited(_captureFrame());
+                      },
+                      child: const Text('RETRY'),
+                    ),
+                  ],
+                ),
+              ),
       );
     }
 
@@ -140,38 +148,11 @@ class _QrCodeScannerLinuxState extends State<QrCodeScannerLinux> {
           fit: StackFit.expand,
           children: [
             Positioned.fill(
-              child: Transform(
-                alignment: Alignment.center,
-                transform: Matrix4.identity()..scale(-1.0, 1.0, 1.0), // efek mirror
-                child: Image.memory(
-                  _latestFrameBytes!,
-                  width: widget.width,
-                  height: widget.height,
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                ),
+              child: Transform.flip(
+                flipX: true,
+                child: RawImage(image: latestFrame, fit: BoxFit.cover),
               ),
             ),
-            // When stream is used, the app crashed when QR is detected.
-            // Probably the error is from scanning the frame.
-            // StreamBuilder<Uint8List>(
-            //   stream: _frameStream,
-            //   builder: (context, snap) {
-            //     if (snap.connectionState == ConnectionState.waiting) {
-            //       return const CircularProgressIndicator();
-            //     }
-            //     if (snap.hasData) {
-            //       return Image.memory(
-            //         snap.data!,
-            //         width: widget.width,
-            //         height: widget.height,
-            //         fit: BoxFit.cover,
-            //         gaplessPlayback: true,
-            //       );
-            //     }
-            //     return const Text("Menunggu stream...");
-            //   },
-            // ),
             const Positioned.fill(child: Center(child: QrCodeFrame())),
           ],
         ),

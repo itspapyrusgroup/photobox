@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +11,9 @@ import 'package:papyrusphotobox/core/model/transaction_model.dart';
 import 'package:papyrusphotobox/core/providers/photos_folder.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/utils/temp_file.dart';
+import 'package:papyrusphotobox/core/utils/image.dart' as image_utils;
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
+import 'package:papyrusphotobox/features/camera/linux_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/camera/repositories/dedicated_camera_repository.dart';
 import 'package:papyrusphotobox/features/camera/viewmodel/camera_viewmodel.dart';
 import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
@@ -38,6 +41,24 @@ Future<PhotoFileModel?> getPhotoBytes(Ref ref, String? filePath) async {
 }
 
 final webGPhoto2CameraConnectedProvider = StateProvider<bool>((ref) => false);
+final captureErrorProvider = StateProvider<String?>((ref) => null);
+
+final linuxGPhoto2CameraStatusProvider =
+    StreamProvider.autoDispose<bool>((ref) async* {
+  const camera = LinuxGPhoto2Camera();
+  while (true) {
+    try {
+      yield await camera.isAvailable();
+    } on HttpException catch (error) {
+      debugPrint('[libgphoto2] Camera HTTP status check failed: $error');
+      yield false;
+    } on SocketException catch (error) {
+      debugPrint('[libgphoto2] Camera HTTP service is unavailable: $error');
+      yield false;
+    }
+    await Future.delayed(const Duration(seconds: 5));
+  }
+});
 
 @riverpod
 Stream<bool> getDedicatedCameraStatus(Ref ref) async* {
@@ -54,7 +75,6 @@ Stream<bool> getDedicatedCameraStatus(Ref ref) async* {
 
 @riverpod
 class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
-  bool _useDedicatedCamera = false;
   CameraRotation _cameraRotation = CameraRotation.deg0;
 
   Timer? _captureTimer;
@@ -77,9 +97,6 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
       _previewTimer?.cancel();
     });
 
-    _useDedicatedCamera = !isWebPlatform &&
-        ref.read(getDedicatedCameraStatusProvider
-            .select((v) => v.valueOrNull ?? true));
     _cameraRotation = ref
         .watch(configurationsViewmodelProvider.select((s) => s.cameraRotation));
 
@@ -98,6 +115,7 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
   }
 
   void startCameraListener() {
+    if (isLinuxPlatform || isWebPlatform) return;
     ref.listen(getCameraStatusProvider, (_, next) {
       if (next.isLoading) return;
       if (next.hasError) {
@@ -227,23 +245,73 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     return res.fold((l) => throw l, (image) => image);
   }
 
+  Future<PhotoPathModel> _takePhotoWithLinuxGPhoto2Camera() async {
+    final image = await const LinuxGPhoto2Camera().capturePhoto();
+    var extension = image.filename.split('.').last.toLowerCase();
+    if (!{'jpg', 'jpeg', 'png'}.contains(extension)) {
+      throw UnsupportedError(
+        'Set the camera image quality to JPEG before capturing.',
+      );
+    }
+
+    var bytes = image.bytes;
+    if (_cameraRotation.degrees != 0) {
+      final rotated =
+          await image_utils.rotateImage(bytes, _cameraRotation.degrees);
+      if (rotated == null) {
+        throw StateError('Could not rotate the captured camera image.');
+      }
+      bytes = rotated;
+      extension = 'png';
+    }
+
+    final photosPath =
+        ref.refresh(photosFolderProvider(state.transaction.transactionCode));
+    final result =
+        await ref.read(dedicatedCameraRepositoryProvider).uploadImage(
+              path: photosPath,
+              filename:
+                  '${state.transaction.transactionCode}_${state.capturedPhotoPaths.length}',
+              bytes: bytes,
+              fileExtension: extension,
+            );
+    return result.fold((failure) => throw failure, (photo) => photo);
+  }
+
   Future<PhotoPathModel> _takePhotoWithWebGPhoto2Camera() async {
     final image = await const WebGPhoto2Camera().captureImage();
-    final extension = image.filename.split('.').last.toLowerCase();
+    var extension = image.filename.split('.').last.toLowerCase();
     if (!{'jpg', 'jpeg', 'png'}.contains(extension)) {
       throw UnsupportedError(
         'Camera must capture JPEG or PNG images for web upload.',
       );
     }
 
+    var bytes = image.bytes;
+    if (_cameraRotation.degrees != 0) {
+      final rotated =
+          await image_utils.rotateImage(bytes, _cameraRotation.degrees);
+      if (rotated == null) {
+        throw StateError('Could not rotate the captured camera image.');
+      }
+      bytes = rotated;
+      extension = 'png';
+    }
+
     final photosPath =
         ref.read(photosFolderProvider(state.transaction.transactionCode));
+    final filename =
+        '${state.transaction.transactionCode}_${state.capturedPhotoPaths.length}';
+    await const WebGPhoto2Camera().savePhotoLocally(
+      path: photosPath,
+      filename: '$filename.$extension',
+      bytes: bytes,
+    );
     final result =
         await ref.read(dedicatedCameraRepositoryProvider).uploadImage(
               path: photosPath,
-              filename:
-                  '${state.transaction.transactionCode}_${state.capturedPhotoPaths.length}',
-              bytes: image.bytes,
+              filename: filename,
+              bytes: bytes,
               fileExtension: extension,
             );
     return result.fold((failure) => throw failure, (photo) => photo);
@@ -253,11 +321,19 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     if (!state.isSessionActive) return;
     if (state.isPhotosQuotaReached) return;
 
-    final newPhotoPaths = _useDedicatedCamera
-        ? await _takePhotoWithDedicatedCamera()
-        : isWebPlatform
-            ? await _takePhotoWithWebGPhoto2Camera()
-            : const PhotoPathModel(filePath: '');
+    final useLinuxGPhoto2Camera = isLinuxPlatform &&
+        ref.read(linuxGPhoto2CameraStatusProvider).valueOrNull == true;
+    final useDedicatedCamera = !isWebPlatform &&
+        !useLinuxGPhoto2Camera &&
+        ref.read(getDedicatedCameraStatusProvider).valueOrNull == true;
+
+    final newPhotoPaths = useLinuxGPhoto2Camera
+        ? await _takePhotoWithLinuxGPhoto2Camera()
+        : useDedicatedCamera
+            ? await _takePhotoWithDedicatedCamera()
+            : isWebPlatform
+                ? await _takePhotoWithWebGPhoto2Camera()
+                : const PhotoPathModel(filePath: '');
 
     if (newPhotoPaths == null) return;
 
@@ -273,6 +349,7 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     if (state.isCaptureCountdownRunning) return;
     if (state.isPhotosQuotaReached) return;
 
+    ref.read(captureErrorProvider.notifier).state = null;
     _currentCaptureTimerSeconds = state.captureTimerSeconds;
     state =
         state.copyWith(remainingCaptureSeconds: _currentCaptureTimerSeconds);
@@ -290,8 +367,17 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
           isCapturing: true,
         );
 
-        await capture();
-        startPreviewing();
+        try {
+          await capture();
+          startPreviewing();
+        } catch (error, stackTrace) {
+          debugPrint(
+            '[PhotosCaptureViewmodel] Photo capture failed: $error\n$stackTrace',
+          );
+          state = state.copyWith(isCapturing: false);
+          ref.read(captureErrorProvider.notifier).state =
+              'Photo capture failed: $error';
+        }
       }
     });
   }

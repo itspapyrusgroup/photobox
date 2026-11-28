@@ -11,6 +11,7 @@ import 'package:papyrusphotobox/core/widgets/app_initialization_error.dart';
 import 'package:papyrusphotobox/core/widgets/app_initialization_pending.dart';
 import 'package:papyrusphotobox/core/widgets/app_initializer.dart';
 import 'package:papyrusphotobox/features/choose_branch/viewmodel/auth_viewmodel.dart';
+import 'package:papyrusphotobox/features/camera/linux_gphoto2_http_server.dart';
 import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
 import 'package:papyrusphotobox/features/device_configurations/viewmodel/device_configurations_viewmodel.dart';
 import 'package:papyrusphotobox/features/system_status/viewmodel/system_status_viewmodel.dart';
@@ -68,7 +69,22 @@ Future<void> _initSystemMonitoring(ProviderContainer container) async {
 }
 
 Future<void> _initialization(ProviderContainer container) async {
-  await dotenv.load(fileName: ".env", isOptional: true);
+  if (kIsWeb) {
+    dotenv.testLoad(
+      mergeWith: {
+        'APP_ENV': const String.fromEnvironment(
+          'APP_ENV',
+          defaultValue: 'production',
+        ),
+      },
+    );
+  } else {
+    await dotenv.load(fileName: ".env", isOptional: true);
+  }
+
+  if (isLinuxPlatform) {
+    await LinuxGPhoto2HttpServer.start();
+  }
 
   await container.read(sharedPrefsNotifierProvider.notifier).init();
   await Future.wait([

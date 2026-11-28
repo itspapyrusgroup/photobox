@@ -1,3 +1,6 @@
 {
-  "dart.flutterSdkPath": ".fvm/versions/3.47.6"
+  "dart.flutterSdkPath": "/home/rian-linux/flutter",
+  "dart.env": {
+    "GSETTINGS_SCHEMA_DIR": "/usr/share/glib-2.0/schemas"
+  }
 }

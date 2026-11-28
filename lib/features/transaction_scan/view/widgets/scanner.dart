@@ -2,6 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:http/http.dart' as http;
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/constants/shadows.dart';
 import 'package:papyrusphotobox/core/model/transaction_model.dart';
@@ -83,8 +84,24 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
     try {
       final bffApiUrl =
           ref.read(configurationsNotifierProvider).environment.bffApiUrl;
+      final uri = Uri.parse('$bffApiUrl/printer/audio').replace(
+        queryParameters: {'text': 'welcome, $customerName'},
+      );
+      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint(
+          '[_playGreetingSound] Audio request failed with status '
+          '${response.statusCode}',
+        );
+        return;
+      }
+      if (response.bodyBytes.isEmpty) {
+        debugPrint('[_playGreetingSound] Audio response was empty');
+        return;
+      }
+
       await _audio.play(
-        UrlSource('$bffApiUrl/printer/audio?text=welcome, $customerName'),
+        BytesSource(response.bodyBytes),
         mode: PlayerMode.lowLatency,
       );
     } catch (e) {
