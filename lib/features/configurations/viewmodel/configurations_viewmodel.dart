@@ -70,6 +70,7 @@ class ConfigurationsViewmodel extends _$ConfigurationsViewmodel {
     String? cameraApiUrl,
     String? cameraApiKey,
     String? photosPath,
+    bool? cloudPhotos,
   }) async {
     state = state.copyWith(
         environment: state.environment.copyWith(
@@ -79,6 +80,7 @@ class ConfigurationsViewmodel extends _$ConfigurationsViewmodel {
       cameraApiUrl: cameraApiUrl,
       cameraApiKey: cameraApiKey,
       photosPath: photosPath,
+      cloudPhotos: cloudPhotos,
     ));
     await saveConfigurations();
   }
@@ -149,6 +151,7 @@ class EnvironmentSubmissionViewmodel extends _$EnvironmentSubmissionViewmodel {
               cameraApiUrl: environment.cameraApiUrl,
               cameraApiKey: environment.cameraApiKey,
               photosPath: environment.photosPath,
+              cloudPhotos: environment.cloudPhotos,
             );
         state = const AsyncValue.data(null);
       },
