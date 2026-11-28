@@ -40,6 +40,10 @@ class EnvironmentModelMapper extends ClassMapperBase<EnvironmentModel> {
   static String _$photosPath(EnvironmentModel v) => v.photosPath;
   static const Field<EnvironmentModel, String> _f$photosPath =
       Field('photosPath', _$photosPath, key: 'photos_path', opt: true, def: '');
+  static bool _$cloudPhotos(EnvironmentModel v) => v.cloudPhotos;
+  static const Field<EnvironmentModel, bool> _f$cloudPhotos = Field(
+      'cloudPhotos', _$cloudPhotos,
+      key: 'cloud_photos', opt: true, def: false);
 
   @override
   final MappableFields<EnvironmentModel> fields = const {
@@ -49,6 +53,7 @@ class EnvironmentModelMapper extends ClassMapperBase<EnvironmentModel> {
     #cameraApiUrl: _f$cameraApiUrl,
     #cameraApiKey: _f$cameraApiKey,
     #photosPath: _f$photosPath,
+    #cloudPhotos: _f$cloudPhotos,
   };
 
   static EnvironmentModel _instantiate(DecodingData data) {
@@ -58,7 +63,8 @@ class EnvironmentModelMapper extends ClassMapperBase<EnvironmentModel> {
         bffApiKey: data.dec(_f$bffApiKey),
         cameraApiUrl: data.dec(_f$cameraApiUrl),
         cameraApiKey: data.dec(_f$cameraApiKey),
-        photosPath: data.dec(_f$photosPath));
+        photosPath: data.dec(_f$photosPath),
+        cloudPhotos: data.dec(_f$cloudPhotos));
   }
 
   @override
@@ -121,7 +127,8 @@ abstract class EnvironmentModelCopyWith<$R, $In extends EnvironmentModel, $Out>
       String? bffApiKey,
       String? cameraApiUrl,
       String? cameraApiKey,
-      String? photosPath});
+      String? photosPath,
+      bool? cloudPhotos});
   EnvironmentModelCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
       Then<$Out2, $R2> t);
 }
@@ -141,14 +148,16 @@ class _EnvironmentModelCopyWithImpl<$R, $Out>
           String? bffApiKey,
           String? cameraApiUrl,
           String? cameraApiKey,
-          String? photosPath}) =>
+          String? photosPath,
+          bool? cloudPhotos}) =>
       $apply(FieldCopyWithData({
         if (deviceIp != null) #deviceIp: deviceIp,
         if (bffApiUrl != null) #bffApiUrl: bffApiUrl,
         if (bffApiKey != null) #bffApiKey: bffApiKey,
         if (cameraApiUrl != null) #cameraApiUrl: cameraApiUrl,
         if (cameraApiKey != null) #cameraApiKey: cameraApiKey,
-        if (photosPath != null) #photosPath: photosPath
+        if (photosPath != null) #photosPath: photosPath,
+        if (cloudPhotos != null) #cloudPhotos: cloudPhotos
       }));
   @override
   EnvironmentModel $make(CopyWithData data) => EnvironmentModel(
@@ -157,7 +166,8 @@ class _EnvironmentModelCopyWithImpl<$R, $Out>
       bffApiKey: data.get(#bffApiKey, or: $value.bffApiKey),
       cameraApiUrl: data.get(#cameraApiUrl, or: $value.cameraApiUrl),
       cameraApiKey: data.get(#cameraApiKey, or: $value.cameraApiKey),
-      photosPath: data.get(#photosPath, or: $value.photosPath));
+      photosPath: data.get(#photosPath, or: $value.photosPath),
+      cloudPhotos: data.get(#cloudPhotos, or: $value.cloudPhotos));
 
   @override
   EnvironmentModelCopyWith<$R2, EnvironmentModel, $Out2> $chain<$R2, $Out2>(

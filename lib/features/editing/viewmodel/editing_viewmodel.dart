@@ -38,6 +38,7 @@ import 'package:papyrusphotobox/features/editing/model/photos_submit_request_mod
 import 'package:papyrusphotobox/features/editing/model/sticker_category_model.dart';
 import 'package:papyrusphotobox/features/editing/model/sticker_model.dart';
 import 'package:papyrusphotobox/features/editing/model/submitted_photo_model.dart';
+import 'package:papyrusphotobox/features/editing/repositories/cloud_photo_repository.dart';
 import 'package:papyrusphotobox/features/editing/repositories/editing_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -687,6 +688,35 @@ class PhotoSubmissionViewmodel extends _$PhotoSubmissionViewmodel {
         ref.read(editingViewmodelProvider.select((v) => v.capturedPhotos));
     final selectedPhotos =
         ref.read(editingViewmodelProvider.select((v) => v.selectedPhotos));
+
+    // Mode cloud: unggah tiap foto ke BFF (S3) lebih dulu; submit memakai path hasilnya
+    // dan menandai is_uploaded agar server tidak menarik foto dari kamera.
+    final env = ref.read(configurationsNotifierProvider).environment;
+    final cloudPaths = <String, String>{};
+    if (env.cloudPhotos) {
+      final cloud = ref.read(cloudPhotoRepositoryProvider);
+      final camera = ref.read(dedicatedCameraRepositoryProvider);
+      final uploads = await Future.wait(photos.map((photo) async {
+        // Ambil berkas asli dari server kamera; bila gagal pakai byte yang sudah ada.
+        final original = await camera.preview(pathImage: photo.filePath);
+        final bytes = original.fold((_) => photo.fileBytes, (r) => r.fileBytes);
+        final uploaded =
+            await cloud.upload(transactionId: transactionId, bytes: bytes);
+        return uploaded.map((r) => MapEntry(photo.filePath, r.filePath));
+      }));
+
+      final failed = uploads.firstWhereOrNull((e) => e.isLeft());
+      if (failed != null) {
+        final Failure failure =
+            failed.fold((l) => l, (_) => AppFailure('Photo upload failed'));
+        state = AsyncValue.error(failure, StackTrace.current);
+        return Left(failure);
+      }
+      for (final entry in uploads.map((e) => e.getOrElse((l) => throw l))) {
+        cloudPaths[entry.key] = entry.value;
+      }
+    }
+
     final res = await ref
         .read(editingRepositoryProvider)
         .submitPhotos(PhotosSubmitRequestModel(
@@ -694,11 +724,12 @@ class PhotoSubmissionViewmodel extends _$PhotoSubmissionViewmodel {
           photos: photos
               .map(
                 (photo) => PhotoModel(
-                  photoUrl: photo.filePath,
+                  photoUrl: cloudPaths[photo.filePath] ?? photo.filePath,
                   isSelected: selectedPhotos.any(
                     (selectedPhoto) => selectedPhoto.filePath == photo.filePath,
                   ),
                   isEdited: false,
+                  isUploaded: cloudPaths.containsKey(photo.filePath),
                 ),
               )
               .toList(),
@@ -771,9 +802,19 @@ class PhotoDownloadViewmodel extends _$PhotoDownloadViewmodel {
     List<String> filePaths,
   ) async {
     try {
-      final photos = await Future.wait(filePaths.map((e) => ref
-          .read(dedicatedCameraRepositoryProvider)
-          .preview(pathImage: e, resizeTo: 480)));
+      final env = ref.read(configurationsNotifierProvider).environment;
+      final transaction = ref.read(
+          photoboothWorkflowViewmodelProvider.select((v) => v.transaction));
+      final cloudPrefix = 'photobox/${transaction.transactionCode}/';
+      final photos = await Future.wait(filePaths.map((e) =>
+          env.cloudPhotos && e.startsWith(cloudPrefix)
+              ? ref.read(cloudPhotoRepositoryProvider).fetch(
+                  transactionId: transaction.transactionId,
+                  photoUrl: e,
+                  resizeTo: 480)
+              : ref
+                  .read(dedicatedCameraRepositoryProvider)
+                  .preview(pathImage: e, resizeTo: 480)));
       final res =
           photos.map((res) => res.fold((l) => throw l, (r) => r)).toList();
       return Right(res);
@@ -820,12 +861,22 @@ class CanvasUploadAndSubmissionViewmodel
 
     ref.read(isCanvasListVisibleProvider.notifier).setVisibility(false);
 
-    final photosFolder =
-        ref.read(photosFolderProvider(transaction.transactionCode));
-    final uploadRes = await Future.wait(canvasBytes.mapIndexed(
-      (i, bytes) => ref.read(dedicatedCameraRepositoryProvider).uploadImage(
-          bytes: bytes!, filename: 'CANVAS_$i', path: photosFolder),
-    ));
+    final cloudMode =
+        ref.read(configurationsNotifierProvider).environment.cloudPhotos;
+    final uploadRes = cloudMode
+        ? await Future.wait(canvasBytes.map(
+            (bytes) => ref.read(cloudPhotoRepositoryProvider).upload(
+                transactionId: transaction.transactionId, bytes: bytes!),
+          ))
+        : await Future.wait(canvasBytes.mapIndexed(
+            (i, bytes) => ref
+                .read(dedicatedCameraRepositoryProvider)
+                .uploadImage(
+                    bytes: bytes!,
+                    filename: 'CANVAS_$i',
+                    path: ref.read(
+                        photosFolderProvider(transaction.transactionCode))),
+          ));
 
     res = res.copyWith(upload: uploadRes);
 
@@ -848,6 +899,7 @@ class CanvasUploadAndSubmissionViewmodel
                   photoUrl: canvas.filePath,
                   isSelected: false,
                   isEdited: true,
+                  isUploaded: cloudMode,
                 ),
               )
               .toList(),

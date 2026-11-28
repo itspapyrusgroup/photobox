@@ -28,6 +28,7 @@ class _EnvironmentConfigurationsFormState
   late final _cameraApiUrlController = TextEditingController();
   late final _cameraApiKeyController = TextEditingController();
   late final _photosPathController = TextEditingController();
+  bool _cloudPhotos = false;
 
   @override
   void initState() {
@@ -41,6 +42,7 @@ class _EnvironmentConfigurationsFormState
         isWebPlatform ? Uri.base.origin : env.cameraApiUrl;
     _cameraApiKeyController.text = env.cameraApiKey;
     _photosPathController.text = env.photosPath;
+    _cloudPhotos = env.cloudPhotos;
   }
 
   @override
@@ -66,6 +68,7 @@ class _EnvironmentConfigurationsFormState
           cameraApiUrl: _cameraApiUrlController.text,
           cameraApiKey: _cameraApiKeyController.text,
           photosPath: _photosPathController.text,
+          cloudPhotos: _cloudPhotos,
         ));
 
     res.fold(
@@ -203,6 +206,16 @@ class _EnvironmentConfigurationsFormState
                 autovalidateMode: AutovalidateMode.onUserInteraction,
               ),
               _photosPathField(),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Simpan foto di cloud'),
+                subtitle: const Text(
+                  'Foto diunggah ke server lewat BFF (S3) dan dibaca dari sana, '
+                  'tanpa Local Server. Matikan untuk cabang yang masih memakai Local Server.',
+                ),
+                value: _cloudPhotos,
+                onChanged: (v) => setState(() => _cloudPhotos = v),
+              ),
             ],
           ),
         ),

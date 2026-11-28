@@ -11,6 +11,7 @@ class EnvironmentModel with EnvironmentModelMappable {
     this.cameraApiUrl = '',
     this.cameraApiKey = '',
     this.photosPath = '',
+    this.cloudPhotos = false,
   });
 
   final String deviceIp;
@@ -19,4 +20,7 @@ class EnvironmentModel with EnvironmentModelMappable {
   final String cameraApiUrl;
   final String cameraApiKey;
   final String photosPath;
+
+  /// Mode full cloud: foto diunggah ke BFF (S3) dan dibaca lewat BFF, bukan lewat server kamera lokal.
+  final bool cloudPhotos;
 }

@@ -158,19 +158,25 @@ class PhotoModelMapper extends ClassMapperBase<PhotoModel> {
   static bool _$isEdited(PhotoModel v) => v.isEdited;
   static const Field<PhotoModel, bool> _f$isEdited =
       Field('isEdited', _$isEdited, key: 'is_edited');
+  static bool _$isUploaded(PhotoModel v) => v.isUploaded;
+  static const Field<PhotoModel, bool> _f$isUploaded = Field(
+      'isUploaded', _$isUploaded,
+      key: 'is_uploaded', opt: true, def: false);
 
   @override
   final MappableFields<PhotoModel> fields = const {
     #photoUrl: _f$photoUrl,
     #isSelected: _f$isSelected,
     #isEdited: _f$isEdited,
+    #isUploaded: _f$isUploaded,
   };
 
   static PhotoModel _instantiate(DecodingData data) {
     return PhotoModel(
         photoUrl: data.dec(_f$photoUrl),
         isSelected: data.dec(_f$isSelected),
-        isEdited: data.dec(_f$isEdited));
+        isEdited: data.dec(_f$isEdited),
+        isUploaded: data.dec(_f$isUploaded));
   }
 
   @override
@@ -224,7 +230,8 @@ extension PhotoModelValueCopy<$R, $Out>
 
 abstract class PhotoModelCopyWith<$R, $In extends PhotoModel, $Out>
     implements ClassCopyWith<$R, $In, $Out> {
-  $R call({String? photoUrl, bool? isSelected, bool? isEdited});
+  $R call(
+      {String? photoUrl, bool? isSelected, bool? isEdited, bool? isUploaded});
   PhotoModelCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
 
@@ -237,17 +244,23 @@ class _PhotoModelCopyWithImpl<$R, $Out>
   late final ClassMapperBase<PhotoModel> $mapper =
       PhotoModelMapper.ensureInitialized();
   @override
-  $R call({String? photoUrl, bool? isSelected, bool? isEdited}) =>
+  $R call(
+          {String? photoUrl,
+          bool? isSelected,
+          bool? isEdited,
+          bool? isUploaded}) =>
       $apply(FieldCopyWithData({
         if (photoUrl != null) #photoUrl: photoUrl,
         if (isSelected != null) #isSelected: isSelected,
-        if (isEdited != null) #isEdited: isEdited
+        if (isEdited != null) #isEdited: isEdited,
+        if (isUploaded != null) #isUploaded: isUploaded
       }));
   @override
   PhotoModel $make(CopyWithData data) => PhotoModel(
       photoUrl: data.get(#photoUrl, or: $value.photoUrl),
       isSelected: data.get(#isSelected, or: $value.isSelected),
-      isEdited: data.get(#isEdited, or: $value.isEdited));
+      isEdited: data.get(#isEdited, or: $value.isEdited),
+      isUploaded: data.get(#isUploaded, or: $value.isUploaded));
 
   @override
   PhotoModelCopyWith<$R2, PhotoModel, $Out2> $chain<$R2, $Out2>(

@@ -1,0 +1,106 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/constants/http.dart';
+import 'package:papyrusphotobox/core/failure/failure.dart';
+import 'package:papyrusphotobox/core/model/photo_file_model.dart';
+import 'package:papyrusphotobox/core/model/photo_path_model.dart';
+import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
+import 'package:papyrusphotobox/core/utils/image.dart';
+import 'package:papyrusphotobox/core/utils/utils.dart';
+
+/// Penyimpanan foto di cloud lewat BFF (mode "Simpan foto di cloud").
+/// Dibuat tanpa code generation: provider ditulis manual.
+final cloudPhotoRepositoryProvider =
+    Provider<CloudPhotoRepository>((ref) => CloudPhotoRepository(ref));
+
+class CloudPhotoRepository {
+  const CloudPhotoRepository(this._ref);
+
+  final Ref _ref;
+
+  String _errorMessage(http.Response res) {
+    try {
+      final body = jsonDecode(res.body);
+      if (body is Map<String, dynamic> && body['message'] is String) {
+        return body['message'] as String;
+      }
+    } catch (_) {}
+    return 'HTTP ${res.statusCode}';
+  }
+
+  /// Mengunggah byte gambar (JPEG/PNG) ke BFF. Mengembalikan path S3
+  /// `photobox/<kode transaksi>/<uuid>` yang dibentuk server.
+  Future<Either<Failure, PhotoPathModel>> upload({
+    required String transactionId,
+    required Uint8List bytes,
+    bool isLocked = false,
+  }) async {
+    final env = _ref.read(configurationsNotifierProvider).environment;
+    final headers = await _ref.read(requiredHttpHeadersProvider.future);
+    final uri = Uri.parse('${env.bffApiUrl}/transaction/photos/upload').replace(
+      queryParameters: {
+        'transaction_id': transactionId,
+        if (isLocked) 'is_locked': 'true',
+      },
+    );
+
+    return handleHttp(
+      request: () => http.post(
+        uri,
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/octet-stream',
+          ...headers,
+        },
+        body: bytes,
+      ),
+      validate: (res) {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          return Left(ServerFailure(_errorMessage(res)));
+        }
+        return null;
+      },
+      parse: (res) {
+        final resBodyMap = jsonDecode(res.body) as Map<String, dynamic>;
+        final data = resBodyMap['data'] as Map<String, dynamic>;
+        return PhotoPathModel(filePath: data['photo_url'] as String);
+      },
+    );
+  }
+
+  /// Membaca foto dari cloud lewat BFF (hanya path milik transaksi itu).
+  Future<Either<Failure, PhotoFileModel>> fetch({
+    required String transactionId,
+    required String photoUrl,
+    int? resizeTo,
+  }) async {
+    final env = _ref.read(configurationsNotifierProvider).environment;
+    final headers = await _ref.read(requiredHttpHeadersProvider.future);
+    final uri = Uri.parse('${env.bffApiUrl}/transaction/photos/file').replace(
+      queryParameters: {
+        'transaction_id': transactionId,
+        'photo_url': photoUrl,
+      },
+    );
+
+    return handleHttp(
+      request: () => http.get(uri, headers: {'Accept': '*/*', ...headers}),
+      validate: (res) {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          return Left(ServerFailure(_errorMessage(res)));
+        }
+        return null;
+      },
+      parse: (res) async => PhotoFileModel(
+        filePath: photoUrl,
+        fileBytes: resizeTo != null
+            ? await scaleDownImage(res.bodyBytes, resizeTo)
+            : res.bodyBytes,
+      ),
+    );
+  }
+}

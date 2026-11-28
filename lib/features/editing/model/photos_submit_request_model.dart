@@ -19,9 +19,13 @@ class PhotoModel with PhotoModelMappable {
     required this.photoUrl,
     required this.isSelected,
     required this.isEdited,
+    this.isUploaded = false,
   });
 
   final String photoUrl;
   final bool isSelected;
   final bool isEdited;
+
+  /// true bila foto sudah diunggah ke cloud (photoUrl = path S3 dari BFF); server melewati job worker.
+  final bool isUploaded;
 }
