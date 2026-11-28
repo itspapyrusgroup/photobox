@@ -17,6 +17,11 @@ import 'package:papyrusphotobox/core/utils/utils.dart';
 final cloudPhotoRepositoryProvider =
     Provider<CloudPhotoRepository>((ref) => CloudPhotoRepository(ref));
 
+/// Peta path foto lokal (server kamera) -> path cloud (`photobox/<kode>/<uuid>`) untuk sesi ini,
+/// agar foto yang sudah diunggah saat sesi pengambilan tidak diunggah ulang di tahap edit.
+final cloudPhotoPathsProvider =
+    StateProvider<Map<String, String>>((ref) => const {});
+
 class CloudPhotoRepository {
   const CloudPhotoRepository(this._ref);
 

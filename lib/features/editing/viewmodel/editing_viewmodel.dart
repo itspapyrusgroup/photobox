@@ -684,6 +684,8 @@ class PhotoSubmissionViewmodel extends _$PhotoSubmissionViewmodel {
 
     final transactionId = ref.read(photoboothWorkflowViewmodelProvider
         .select((v) => v.transaction.transactionId));
+    final transactionCode = ref.read(photoboothWorkflowViewmodelProvider
+        .select((v) => v.transaction.transactionCode));
     final photos =
         ref.read(editingViewmodelProvider.select((v) => v.capturedPhotos));
     final selectedPhotos =
@@ -696,7 +698,20 @@ class PhotoSubmissionViewmodel extends _$PhotoSubmissionViewmodel {
     if (env.cloudPhotos) {
       final cloud = ref.read(cloudPhotoRepositoryProvider);
       final camera = ref.read(dedicatedCameraRepositoryProvider);
+      final knownCloud = ref.read(cloudPhotoPathsProvider);
+      final cloudPrefix = 'photobox/${transactionCode}/';
       final uploads = await Future.wait(photos.map((photo) async {
+        // Sudah di cloud (dimuat dari server di tab pengedit, atau diunggah saat sesi pengambilan):
+        // pakai path yang ada, tanpa unggah ulang.
+        if (photo.filePath.startsWith(cloudPrefix)) {
+          return Right<Failure, MapEntry<String, String>>(
+              MapEntry(photo.filePath, photo.filePath));
+        }
+        final known = knownCloud[photo.filePath];
+        if (known != null) {
+          return Right<Failure, MapEntry<String, String>>(
+              MapEntry(photo.filePath, known));
+        }
         // Ambil berkas asli dari server kamera; bila gagal pakai byte yang sudah ada.
         final original = await camera.preview(pathImage: photo.filePath);
         final bytes = original.fold((_) => photo.fileBytes, (r) => r.fileBytes);
