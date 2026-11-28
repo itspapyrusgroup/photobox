@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:collection/collection.dart';
@@ -15,6 +16,7 @@ import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture
 /// Mengembalikan jumlah foto terunggah (0 bila mode cloud mati atau tidak ada foto).
 Future<Either<Failure, int>> uploadCapturedPhotosToCloud(WidgetRef ref) async {
   final env = ref.read(configurationsNotifierProvider).environment;
+  debugPrint('[cloud] akhir sesi foto: cloudPhotos=${env.cloudPhotos} bffApiUrl=${env.bffApiUrl}');
   if (!env.cloudPhotos) return const Right(0);
 
   final capture = ref.read(photosCaptureViewmodelProvider);
@@ -23,6 +25,7 @@ Future<Either<Failure, int>> uploadCapturedPhotosToCloud(WidgetRef ref) async {
       .map((p) => p.filePath)
       .where((p) => p.trim().isNotEmpty)
       .toList();
+  debugPrint('[cloud] capturedPhotoPaths=${capture.capturedPhotoPaths.length} tidak-kosong=${localPaths.length}');
   if (localPaths.isEmpty) return const Right(0);
 
   final camera = ref.read(dedicatedCameraRepositoryProvider);
@@ -56,8 +59,10 @@ Future<Either<Failure, int>> uploadCapturedPhotosToCloud(WidgetRef ref) async {
         );
   }
 
+  debugPrint('[cloud] unggah selesai: ${uploads.where((e) => e.isRight()).length}/${uploads.length} berhasil');
   final failed = uploads.firstWhereOrNull((e) => e.isLeft());
   if (failed != null) {
+    debugPrint('[cloud] gagal: ${failed.fold((l) => l.message, (_) => '')}');
     final Failure failure =
         failed.fold((l) => l, (_) => AppFailure('Photo upload failed'));
     return Left(failure);
@@ -77,5 +82,6 @@ Future<Either<Failure, int>> uploadCapturedPhotosToCloud(WidgetRef ref) async {
               .toList(),
         ),
       );
+  debugPrint('[cloud] photos/submit: ${submitted.fold((l) => 'GAGAL ${l.message}', (_) => 'OK')}');
   return submitted.map((_) => localPaths.length);
 }
