@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/assets.dart';
 import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
-import 'package:papyrusphotobox/features/editing/viewmodel/editing_viewmodel.dart';
+import 'package:papyrusphotobox/features/editing/repositories/document_thumbnails.dart';
 
 class BackgroundCard extends ConsumerWidget {
   const BackgroundCard({
@@ -15,7 +15,8 @@ class BackgroundCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final provider = getDocumentProvider(imagePath);
+    // Thumbnail ±440 px dari BFF (berkas asli bisa ±8 MB); hanya untuk tampilan daftar.
+    final provider = getDocumentThumbnailProvider(imagePath);
 
     return AsyncValueWidget(
       value: ref.watch(provider),

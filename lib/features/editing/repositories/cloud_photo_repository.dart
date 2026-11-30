@@ -9,6 +9,7 @@ import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/model/photo_file_model.dart';
 import 'package:papyrusphotobox/core/model/photo_path_model.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
+import 'package:papyrusphotobox/core/utils/document_cache.dart';
 import 'package:papyrusphotobox/core/utils/image.dart';
 import 'package:papyrusphotobox/core/utils/utils.dart';
 
@@ -78,17 +79,28 @@ class CloudPhotoRepository {
   }
 
   /// Membaca foto dari cloud lewat BFF (hanya path milik transaksi itu).
+  ///
+  /// Dengan [resizeTo], BFF mengirim thumbnail (`?w=`) sehingga yang diunduh puluhan KB, bukan berkas asli
+  /// ±8 MB. Hasilnya disimpan di cache perangkat (path berisi uuid, isinya tidak berubah).
   Future<Either<Failure, PhotoFileModel>> fetch({
     required String transactionId,
     required String photoUrl,
     int? resizeTo,
   }) async {
+    // Akhiran ".w480" (bukan "?w=480"): "?" tidak valid di nama berkas Windows.
+    final cacheKey = resizeTo != null ? '$photoUrl.w$resizeTo' : photoUrl;
+    final cached = await getDocumentFromCache(cacheKey);
+    if (cached != null) {
+      return Right(PhotoFileModel(filePath: photoUrl, fileBytes: cached));
+    }
+
     final env = _ref.read(configurationsNotifierProvider).environment;
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
     final uri = Uri.parse('${env.bffApiUrl}/transaction/photos/file').replace(
       queryParameters: {
         'transaction_id': transactionId,
         'photo_url': photoUrl,
+        if (resizeTo != null) 'w': '$resizeTo',
       },
     );
 
@@ -100,12 +112,16 @@ class CloudPhotoRepository {
         }
         return null;
       },
-      parse: (res) async => PhotoFileModel(
-        filePath: photoUrl,
-        fileBytes: resizeTo != null
-            ? await scaleDownImage(res.bodyBytes, resizeTo)
-            : res.bodyBytes,
-      ),
+      parse: (res) async {
+        var bytes = res.bodyBytes;
+        // BFF yang mengenal `w` sudah mengecilkan gambar (puluhan KB). Bila yang datang masih besar
+        // (BFF lama), susutkan di perangkat seperti sebelumnya.
+        if (resizeTo != null && bytes.length > 300 * 1024) {
+          bytes = await scaleDownImage(bytes, resizeTo);
+        }
+        await saveDocumentToCache(cacheKey, bytes);
+        return PhotoFileModel(filePath: photoUrl, fileBytes: bytes);
+      },
     );
   }
 }
