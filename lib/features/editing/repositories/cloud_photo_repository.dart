@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -40,7 +41,54 @@ class CloudPhotoRepository {
 
   /// Mengunggah byte gambar (JPEG/PNG) ke BFF. Mengembalikan path S3
   /// `photobox/<kode transaksi>/<uuid>` yang dibentuk server.
+  // Batasi unggahan paralel: puluhan unggahan serentak pernah membuat API internal kehabisan memori
+  // (502). Dart satu isolate, jadi antrean sederhana ini aman tanpa kunci.
+  static const _maxConcurrentUploads = 3;
+  static const _uploadRetries = 2;
+  static int _activeUploads = 0;
+  static final _uploadQueue = <Completer<void>>[];
+
+  static Future<void> _acquireUploadSlot() async {
+    if (_activeUploads < _maxConcurrentUploads) {
+      _activeUploads++;
+      return;
+    }
+    final c = Completer<void>();
+    _uploadQueue.add(c);
+    await c.future; // slot dialihkan langsung dari _releaseUploadSlot
+  }
+
+  static void _releaseUploadSlot() {
+    if (_uploadQueue.isNotEmpty) {
+      _uploadQueue.removeAt(0).complete();
+    } else {
+      _activeUploads--;
+    }
+  }
+
+  /// Mengunggah foto ke BFF: maksimal 3 unggahan berjalan bersamaan, dan diulang
+  /// (jeda 1 dtk, 2 dtk) bila gagal sementara, mis. 502 saat server memulai ulang.
   Future<Either<Failure, PhotoPathModel>> upload({
+    required String transactionId,
+    required Uint8List bytes,
+    bool isLocked = false,
+  }) async {
+    await _acquireUploadSlot();
+    try {
+      var result = await _uploadOnce(
+          transactionId: transactionId, bytes: bytes, isLocked: isLocked);
+      for (var i = 1; i <= _uploadRetries && result.isLeft(); i++) {
+        await Future.delayed(Duration(seconds: i));
+        result = await _uploadOnce(
+            transactionId: transactionId, bytes: bytes, isLocked: isLocked);
+      }
+      return result;
+    } finally {
+      _releaseUploadSlot();
+    }
+  }
+
+  Future<Either<Failure, PhotoPathModel>> _uploadOnce({
     required String transactionId,
     required Uint8List bytes,
     bool isLocked = false,
