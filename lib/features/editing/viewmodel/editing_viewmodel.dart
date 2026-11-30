@@ -116,10 +116,17 @@ Future<Uint8List?> getDocument(Ref ref, String? objectPath) async {
 
   final branchId = ref.watch(branchNotifierProvider.select((v) => v?.branchId));
 
-  if (objectPath == null || branchId == null) return null;
+  debugPrint('[doc] getDocument objectPath=$objectPath branchId=$branchId');
+  if (objectPath == null || branchId == null) {
+    debugPrint('[doc] dilewati: objectPath atau branchId null (branch belum aktif di perangkat ini?)');
+    return null;
+  }
 
   final cachedDocument = await getDocumentFromCache(objectPath);
-  if (cachedDocument != null) return cachedDocument;
+  if (cachedDocument != null) {
+    debugPrint('[doc] cache hit ${cachedDocument.length} byte');
+    return cachedDocument;
+  }
 
   final res = await http.get(
     Uri.parse('${env.bffApiUrl}/document').replace(
@@ -131,6 +138,7 @@ Future<Uint8List?> getDocument(Ref ref, String? objectPath) async {
     headers: {'accept': '*/*', ...headers},
   );
 
+  debugPrint('[doc] HTTP ${res.statusCode} ${res.bodyBytes.length} byte untuk $objectPath');
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw StateError(
       'Failed to load document (HTTP ${res.statusCode}): ${res.body}',
