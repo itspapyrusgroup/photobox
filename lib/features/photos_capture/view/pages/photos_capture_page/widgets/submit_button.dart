@@ -2,13 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fpdart/fpdart.dart';
 import 'package:go_router/go_router.dart';
-import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
 import 'package:papyrusphotobox/core/providers/device_configurations_notifier.dart';
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
 import 'package:papyrusphotobox/core/utils/http.dart';
+import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:papyrusphotobox/core/widgets/confirmation_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
 import 'package:papyrusphotobox/features/photos_capture/viewmodel/cloud_capture_upload.dart';
@@ -113,56 +112,33 @@ class _SubmitButtonState extends ConsumerState<SubmitButton> {
 
   Future<void> _completeSession() async {
     _endSession(ref);
-    if (!await _ensureCloudUpload()) return;
-    updateTransactionNextStatus(ref, NextStatus.editPhoto);
+    _startUploadAndStatus();
     if (!mounted) return;
     ref.context.goNamed(AppPaths.thankCustomer.path);
   }
 
   Future<void> _goToEditing() async {
     _endSession(ref);
-    if (!await _ensureCloudUpload()) return;
-    updateTransactionNextStatus(ref, NextStatus.editPhoto);
+    _startUploadAndStatus();
     if (!mounted) return;
     ref.context.goNamed(AppPaths.choosePhotos.path);
   }
 
-  /// Mode cloud: unggah foto ke server sebelum lanjut, dengan indikator dan opsi coba lagi.
-  /// Mengembalikan false bila pengguna membatalkan setelah gagal (tetap di halaman ini).
-  Future<bool> _ensureCloudUpload() async {
+  /// Mode cloud: foto diunggah di latar belakang tanpa indikator dan tanpa menahan layar
+  /// (status EDIT_PHOTO diubah setelah unggahan selesai). Mode lain: ubah status seperti biasa.
+  void _startUploadAndStatus() {
     final isCloud =
         ref.read(configurationsNotifierProvider).environment.cloudPhotos;
-    if (!isCloud) return true;
-
-    while (mounted) {
-      showDialog<void>(
-        context: ref.context,
-        barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator()),
-      );
-      Either<Failure, int> res;
-      try {
-        res = await uploadCapturedPhotosToCloud(ref);
-      } catch (e) {
-        res = Left(AppFailure(e.toString()));
-      }
-      if (!mounted) return false;
-      Navigator.of(ref.context, rootNavigator: true).pop();
-      if (res.isRight()) return true;
-
-      final message = res.fold((l) => l.message, (_) => '');
-      final retry = await showConfirmationDialog<bool>(
-        context: ref.context,
-        barrierDismissible: false,
-        title: 'Upload foto gagal',
-        subtitle: message,
-        proceedText: 'COBA LAGI',
-        onProceed: (dialogContext) => dialogContext.pop(true),
-        onCancel: (dialogContext) => dialogContext.pop(false),
-      );
-      if (retry != true) return false;
+    if (!isCloud) {
+      updateTransactionNextStatus(ref, NextStatus.editPhoto);
+      return;
     }
-    return false;
+    final code = ref.read(photoboothWorkflowViewmodelProvider
+        .select((v) => v.transaction.transactionCode));
+    unawaited(startBackgroundCloudUpload(
+      ProviderScope.containerOf(ref.context, listen: false),
+      transactionCode: code,
+    ));
   }
 
   void _endSession(WidgetRef ref) {

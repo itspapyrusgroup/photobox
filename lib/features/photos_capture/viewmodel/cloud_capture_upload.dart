@@ -4,6 +4,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:collection/collection.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
+import 'package:papyrusphotobox/core/repositories/photobooth_workflow_repository.dart';
 import 'package:papyrusphotobox/features/camera/repositories/dedicated_camera_repository.dart';
 import 'package:papyrusphotobox/features/editing/model/photos_submit_request_model.dart';
 import 'package:papyrusphotobox/features/editing/repositories/cloud_photo_repository.dart';
@@ -14,7 +15,8 @@ import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture
 /// (`photos/submit`, is_uploaded=true) supaya tab pengedit bisa memuatnya lewat kode transaksi.
 /// Dipanggil di PC pengambil foto sebelum status transaksi menjadi EDIT_PHOTO.
 /// Mengembalikan jumlah foto terunggah (0 bila mode cloud mati atau tidak ada foto).
-Future<Either<Failure, int>> uploadCapturedPhotosToCloud(WidgetRef ref) async {
+Future<Either<Failure, int>> uploadCapturedPhotosToCloud(
+    ProviderContainer ref) async {
   final env = ref.read(configurationsNotifierProvider).environment;
   debugPrint('[cloud] akhir sesi foto: cloudPhotos=${env.cloudPhotos} bffApiUrl=${env.bffApiUrl}');
   if (!env.cloudPhotos) return const Right(0);
@@ -84,4 +86,35 @@ Future<Either<Failure, int>> uploadCapturedPhotosToCloud(WidgetRef ref) async {
       );
   debugPrint('[cloud] photos/submit: ${submitted.fold((l) => 'GAGAL ${l.message}', (_) => 'OK')}');
   return submitted.map((_) => localPaths.length);
+}
+
+/// Unggahan latar belakang yang sedang berjalan (null bila tidak ada). Layar pengedit menunggunya
+/// sebelum `submitPhotos` supaya foto tidak terunggah dua kali.
+Future<void>? pendingCloudUpload;
+
+/// Mode cloud: unggah di latar belakang tanpa indikator, diulang otomatis (jeda 2/4/6 dtk) bila gagal,
+/// lalu ubah status transaksi menjadi EDIT_PHOTO. Foto yang sudah terunggah dilewati pada percobaan ulang.
+/// Semua input dibaca secara sinkron di awal, jadi aman walau halaman pengambilan foto sudah ditutup.
+Future<void> startBackgroundCloudUpload(
+  ProviderContainer container, {
+  required String transactionCode,
+}) {
+  final job = () async {
+    for (var attempt = 1; attempt <= 4; attempt++) {
+      final res = await uploadCapturedPhotosToCloud(container);
+      if (res.isRight()) {
+        await container
+            .read(photoboothWorkflowRepositoryProvider)
+            .updateNextStatus(
+              transactionCode: transactionCode,
+              nextStatus: NextStatus.editPhoto,
+            );
+        return;
+      }
+      debugPrint('[cloud] unggah latar belakang gagal (percobaan $attempt/4)');
+      await Future.delayed(Duration(seconds: attempt * 2));
+    }
+  }();
+  pendingCloudUpload = job.whenComplete(() => pendingCloudUpload = null);
+  return pendingCloudUpload!;
 }

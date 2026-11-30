@@ -43,7 +43,7 @@ class CloudPhotoRepository {
   /// `photobox/<kode transaksi>/<uuid>` yang dibentuk server.
   // Batasi unggahan paralel: puluhan unggahan serentak pernah membuat API internal kehabisan memori
   // (502). Dart satu isolate, jadi antrean sederhana ini aman tanpa kunci.
-  static const _maxConcurrentUploads = 3;
+  static const _maxConcurrentUploads = 4;
   static const _uploadRetries = 2;
   static int _activeUploads = 0;
   static final _uploadQueue = <Completer<void>>[];
@@ -66,7 +66,7 @@ class CloudPhotoRepository {
     }
   }
 
-  /// Mengunggah foto ke BFF: maksimal 3 unggahan berjalan bersamaan, dan diulang
+  /// Mengunggah foto ke BFF: maksimal 4 unggahan berjalan bersamaan, dan diulang
   /// (jeda 1 dtk, 2 dtk) bila gagal sementara, mis. 502 saat server memulai ulang.
   Future<Either<Failure, PhotoPathModel>> upload({
     required String transactionId,

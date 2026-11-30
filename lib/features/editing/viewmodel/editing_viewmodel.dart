@@ -39,6 +39,7 @@ import 'package:papyrusphotobox/features/editing/model/sticker_category_model.da
 import 'package:papyrusphotobox/features/editing/model/sticker_model.dart';
 import 'package:papyrusphotobox/features/editing/model/submitted_photo_model.dart';
 import 'package:papyrusphotobox/features/editing/repositories/cloud_photo_repository.dart';
+import 'package:papyrusphotobox/features/photos_capture/viewmodel/cloud_capture_upload.dart';
 import 'package:papyrusphotobox/features/editing/repositories/editing_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -704,6 +705,8 @@ class PhotoSubmissionViewmodel extends _$PhotoSubmissionViewmodel {
     final env = ref.read(configurationsNotifierProvider).environment;
     final cloudPaths = <String, String>{};
     if (env.cloudPhotos) {
+      // Tunggu unggahan latar belakang dari sesi foto (bila ada) agar tidak terunggah dua kali.
+      await pendingCloudUpload;
       final cloud = ref.read(cloudPhotoRepositoryProvider);
       final camera = ref.read(dedicatedCameraRepositoryProvider);
       final knownCloud = ref.read(cloudPhotoPathsProvider);
