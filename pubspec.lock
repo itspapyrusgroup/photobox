@@ -497,11 +497,9 @@ packages:
   flutter_mjpeg:
     dependency: "direct main"
     description:
-      path: "."
-      ref: e8cbafc08f9c81a71df6ac584e731d04cc742ec4
-      resolved-ref: e8cbafc08f9c81a71df6ac584e731d04cc742ec4
-      url: "https://github.com/mylisabox/flutter_mjpeg"
-    source: git
+      path: "packages/flutter_mjpeg"
+      relative: true
+    source: path
     version: "2.0.4"
   flutter_plugin_android_lifecycle:
     dependency: transitive

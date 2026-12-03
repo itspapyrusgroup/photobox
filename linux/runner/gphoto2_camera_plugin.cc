@@ -11,6 +11,7 @@
 #include <gst/gst.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -134,6 +135,74 @@ class GPhoto2Session {
 
     *filename = path.name;
     return copy_file_data(file.get(), bytes, error);
+  }
+
+  bool capture_photo_to_file(const std::string& directory,
+                             const std::string& filename,
+                             std::string* saved_path,
+                             std::string* error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    bool available = false;
+    if (!ensure_camera(&available, error)) return false;
+    if (!available) {
+      *error = "No libgphoto2 camera is connected.";
+      return false;
+    }
+
+    CameraFilePath camera_path = {};
+    int result =
+        gp_camera_capture(camera_, GP_CAPTURE_IMAGE, &camera_path, context_);
+    if (result < GP_OK) {
+      set_gphoto_error("Could not capture an image", result, error);
+      close_locked();
+      return false;
+    }
+
+    const std::string camera_filename(camera_path.name);
+    const size_t extension_separator = camera_filename.find_last_of('.');
+    if (extension_separator == std::string::npos ||
+        extension_separator + 1 >= camera_filename.size()) {
+      *error = "The camera returned a filename without an extension.";
+      return false;
+    }
+    std::string extension = camera_filename.substr(extension_separator + 1);
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char character) {
+                     return static_cast<char>(std::tolower(character));
+                   });
+    if (extension != "jpg" && extension != "jpeg" && extension != "png") {
+      *error = "Set the camera image quality to JPEG or PNG before capturing.";
+      return false;
+    }
+
+    CameraFile* raw_file = nullptr;
+    result = gp_file_new(&raw_file);
+    if (result < GP_OK) {
+      set_gphoto_error("Could not allocate an image buffer", result, error);
+      return false;
+    }
+    std::unique_ptr<CameraFile, decltype(&gp_file_free)> file(raw_file,
+                                                              gp_file_free);
+    result = gp_camera_file_get(camera_, camera_path.folder, camera_path.name,
+                                GP_FILE_TYPE_NORMAL, file.get(), context_);
+    if (result < GP_OK) {
+      set_gphoto_error("Could not download the captured image", result, error);
+      close_locked();
+      return false;
+    }
+
+    *saved_path = directory;
+    if (!saved_path->empty() && saved_path->back() != '/') {
+      saved_path->push_back('/');
+    }
+    *saved_path += filename + "." + extension;
+    result = gp_file_save(file.get(), saved_path->c_str());
+    if (result < GP_OK) {
+      set_gphoto_error("Could not save the captured image", result, error);
+      saved_path->clear();
+      return false;
+    }
+    return true;
   }
 
   void close() {
@@ -519,12 +588,15 @@ G_DEFINE_TYPE(GPhoto2CameraPlugin,
 struct MethodCallData {
   FlMethodCall* method_call;
   std::string method;
+  std::string directory;
+  std::string filename;
 };
 
 struct MethodResult {
   bool available = false;
   std::vector<uint8_t> bytes;
   std::string filename;
+  std::string file_path;
   std::string camera_model;
 };
 
@@ -559,6 +631,9 @@ static void camera_operation_thread(GTask* task,
   } else if (call_data->method == "capturePhoto") {
     succeeded = plugin->session->capture_photo(
         &result->bytes, &result->filename, &error);
+  } else if (call_data->method == "capturePhotoToFile") {
+    succeeded = plugin->session->capture_photo_to_file(
+        call_data->directory, call_data->filename, &result->file_path, &error);
   } else if (call_data->method == "captureWebcamQrFrame") {
     succeeded = plugin->webcam->capture_frame(&result->bytes, &error);
   } else if (call_data->method == "close") {
@@ -608,6 +683,8 @@ static void camera_operation_finished(GObject* source_object,
         fl_value_new_uint8_list(result->bytes.data(), result->bytes.size()));
     fl_value_set_string_take(value, "filename",
                              fl_value_new_string(result->filename.c_str()));
+  } else if (call_data->method == "capturePhotoToFile") {
+    value = fl_value_new_string(result->file_path.c_str());
   } else if (call_data->method == "captureWebcamQrFrame") {
     value = fl_value_new_uint8_list(result->bytes.data(), result->bytes.size());
   } else {
@@ -624,6 +701,7 @@ static void gphoto2_camera_plugin_handle_method_call(
       g_strcmp0(method, "getCameraModel") != 0 &&
       g_strcmp0(method, "capturePreview") != 0 &&
       g_strcmp0(method, "capturePhoto") != 0 &&
+      g_strcmp0(method, "capturePhotoToFile") != 0 &&
       g_strcmp0(method, "close") != 0 &&
       g_strcmp0(method, "captureWebcamQrFrame") != 0 &&
       g_strcmp0(method, "closeWebcam") != 0) {
@@ -631,8 +709,40 @@ static void gphoto2_camera_plugin_handle_method_call(
     return;
   }
 
+  std::string directory;
+  std::string filename;
+  if (g_strcmp0(method, "capturePhotoToFile") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
+      fl_method_call_respond_error(method_call, "invalid_arguments",
+                                   "directory and filename are required.",
+                                   nullptr, nullptr);
+      return;
+    }
+    FlValue* directory_value = fl_value_lookup_string(args, "directory");
+    FlValue* filename_value = fl_value_lookup_string(args, "filename");
+    if (directory_value == nullptr || filename_value == nullptr ||
+        fl_value_get_type(directory_value) != FL_VALUE_TYPE_STRING ||
+        fl_value_get_type(filename_value) != FL_VALUE_TYPE_STRING) {
+      fl_method_call_respond_error(method_call, "invalid_arguments",
+                                   "directory and filename are required.",
+                                   nullptr, nullptr);
+      return;
+    }
+    directory = fl_value_get_string(directory_value);
+    filename = fl_value_get_string(filename_value);
+    if (directory.empty() || filename.empty() ||
+        filename.find('/') != std::string::npos ||
+        filename.find('\\') != std::string::npos) {
+      fl_method_call_respond_error(method_call, "invalid_arguments",
+                                   "directory or filename is invalid.",
+                                   nullptr, nullptr);
+      return;
+    }
+  }
+
   auto* call_data = new MethodCallData{
-      FL_METHOD_CALL(g_object_ref(method_call)), method};
+      FL_METHOD_CALL(g_object_ref(method_call)), method, directory, filename};
   GTask* task = g_task_new(G_OBJECT(plugin), nullptr,
                            camera_operation_finished, nullptr);
   g_task_set_task_data(task, call_data, destroy_method_call_data);

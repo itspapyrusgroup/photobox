@@ -101,6 +101,24 @@ class LinuxGPhoto2Camera {
     );
   }
 
+  Future<String> capturePhotoToFile({
+    required String directory,
+    required String filename,
+  }) async {
+    try {
+      final path = await _channel.invokeMethod<String>(
+        'capturePhotoToFile',
+        {'directory': directory, 'filename': filename},
+      );
+      if (path == null || path.isEmpty) {
+        throw StateError('libgphoto2 did not return the captured photo path.');
+      }
+      return path;
+    } on PlatformException catch (error) {
+      throw HttpException(error.message ?? error.code);
+    }
+  }
+
   Future<void> close() async {
     final response = await http.post(_baseUri.resolve('/api/camera/close'));
     _ensureSuccessful(response);

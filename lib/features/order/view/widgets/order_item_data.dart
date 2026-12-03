@@ -44,6 +44,7 @@ class OrderItemData extends StatefulWidget {
     this.nominal,
     this.subtitle,
     this.checked,
+    this.checkedIcon,
     this.onCheckedChange,
     this.qty,
     this.onQtyChange,
@@ -69,6 +70,9 @@ class OrderItemData extends StatefulWidget {
   /// Controls the checked state of the checkbox.
   /// If null, no checkbox will be displayed.
   final bool? checked;
+
+  /// Shows a topic specific Material icon instead of the standard checkbox.
+  final IconData? checkedIcon;
 
   /// Callback when checkbox state changes.
   /// Required for checkbox interactivity.
@@ -110,7 +114,16 @@ class _OrderItemDataState extends State<OrderItemData> {
           child: Row(
             children: [
               if (widget.checked != null) ...[
-                MyCheckbox(value: widget.checked!),
+                if (widget.checkedIcon != null)
+                  Icon(
+                    widget.checkedIcon!,
+                    size: 30.h,
+                    color: widget.checked!
+                        ? Theme.of(context).colorScheme.primary
+                        : const Color(0xFF9E9E9E),
+                  )
+                else
+                  MyCheckbox(value: widget.checked!),
                 SizedBox(width: 5.h),
               ],
               Expanded(

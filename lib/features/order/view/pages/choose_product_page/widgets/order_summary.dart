@@ -57,6 +57,7 @@ class OrderSummary extends ConsumerWidget {
                 title: addon.name,
                 nominal: addon.price,
                 checked: addon.quantity > 0,
+                checkedIcon: _addonIcon(addon.name),
                 qty: addon.quantity,
                 onQtyChange: (qty) => ref
                     .read(orderViewmodelProvider.notifier)
@@ -125,5 +126,16 @@ class OrderSummary extends ConsumerWidget {
         const PaymentMethodSelectorLite(),
       ],
     );
+  }
+
+  IconData _addonIcon(String name) {
+    final normalizedName = name.toLowerCase();
+    if (normalizedName.contains('cetak')) return Icons.print_outlined;
+    if (normalizedName.contains('durasi') ||
+        normalizedName.contains('edit')) {
+      return Icons.timer_outlined;
+    }
+    if (normalizedName.contains('pose')) return Icons.camera_alt_outlined;
+    return Icons.add_circle_outline;
   }
 }

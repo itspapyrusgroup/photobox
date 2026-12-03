@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:papyrusphotobox/core/constants/env.dart';
 import 'package:papyrusphotobox/core/constants/image.dart';
@@ -80,6 +81,8 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
   Timer? _captureTimer;
   Timer? _previewTimer;
   Timer? _sessionTimer;
+  Stopwatch? _captureToPreviewStopwatch;
+  String? _captureTimingPhotoPath;
 
   final _oneSecond = Env.APP_ENV == 'development'
       ? const Duration(milliseconds: 500)
@@ -133,7 +136,10 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     state = state.copyWith(
       camController: CameraController(
         cameras.first,
-        ResolutionPreset.max,
+        // `max` asks the camera for its largest stream, which can be very
+        // expensive to process on low-end devices. `high` keeps capture
+        // quality suitable for the booth while reducing CPU and memory load.
+        ResolutionPreset.high,
         enableAudio: false,
       ),
     );
@@ -246,6 +252,33 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
   }
 
   Future<PhotoPathModel> _takePhotoWithLinuxGPhoto2Camera() async {
+    final photosPath =
+        ref.refresh(photosFolderProvider(state.transaction.transactionCode));
+    final filename =
+        '${state.transaction.transactionCode}_${state.capturedPhotoPaths.length}';
+
+    // With no rotation, let libgphoto2 save the camera file directly. This
+    // avoids copying the full-resolution photo over MethodChannel and then
+    // uploading it back to the local camera API.
+    if (_cameraRotation.degrees == 0) {
+      final directory = Directory(photosPath);
+      await directory.create(recursive: true);
+      try {
+        final filePath = await const LinuxGPhoto2Camera().capturePhotoToFile(
+          directory: directory.absolute.path,
+          filename: filename,
+        );
+        return PhotoPathModel(filePath: filePath);
+      } on MissingPluginException {
+        // A hot restart keeps the old native runner loaded. Continue using the
+        // byte-based path until the Linux runner is fully rebuilt.
+        debugPrint(
+          '[PhotosCaptureViewmodel] Native direct-save method is unavailable; '
+          'using the compatibility capture path.',
+        );
+      }
+    }
+
     final image = await const LinuxGPhoto2Camera().capturePhoto();
     var extension = image.filename.split('.').last.toLowerCase();
     if (!{'jpg', 'jpeg', 'png'}.contains(extension)) {
@@ -265,13 +298,10 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
       extension = 'png';
     }
 
-    final photosPath =
-        ref.refresh(photosFolderProvider(state.transaction.transactionCode));
     final result =
         await ref.read(dedicatedCameraRepositoryProvider).uploadImage(
               path: photosPath,
-              filename:
-                  '${state.transaction.transactionCode}_${state.capturedPhotoPaths.length}',
+              filename: filename,
               bytes: bytes,
               fileExtension: extension,
             );
@@ -321,6 +351,9 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     if (!state.isSessionActive) return;
     if (state.isPhotosQuotaReached) return;
 
+    _captureToPreviewStopwatch = Stopwatch()..start();
+    _captureTimingPhotoPath = null;
+
     final useLinuxGPhoto2Camera = isLinuxPlatform &&
         ref.read(linuxGPhoto2CameraStatusProvider).valueOrNull == true;
     final useDedicatedCamera = !isWebPlatform &&
@@ -338,6 +371,11 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     if (newPhotoPaths == null) return;
 
     final oldPhotoPaths = state.capturedPhotoPaths;
+    _captureTimingPhotoPath = newPhotoPaths.filePath;
+    debugPrint(
+      '[CaptureTiming] shutter-to-saved: '
+      '${_captureToPreviewStopwatch?.elapsedMilliseconds ?? 0} ms',
+    );
     state = state.copyWith(
       capturedPhotoPaths: [...oldPhotoPaths, newPhotoPaths],
       isCapturing: false,
@@ -375,6 +413,8 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
             '[PhotosCaptureViewmodel] Photo capture failed: $error\n$stackTrace',
           );
           state = state.copyWith(isCapturing: false);
+          _captureToPreviewStopwatch = null;
+          _captureTimingPhotoPath = null;
           ref.read(captureErrorProvider.notifier).state =
               'Photo capture failed: $error';
         }
@@ -411,6 +451,11 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
   void startPreviewing() {
     if (state.isPreviewing || state.capturedPhotoPaths.isEmpty) return;
 
+    debugPrint(
+      '[CaptureTiming] shutter-to-preview-dialog: '
+      '${_captureToPreviewStopwatch?.elapsedMilliseconds ?? 0} ms',
+    );
+
     _currentPreviewTimerSeconds = state.previewTimerSeconds;
     state = state.copyWith(
       remainingPreviewSeconds: _currentPreviewTimerSeconds,
@@ -433,6 +478,19 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
         }
       }
     });
+  }
+
+  void onPreviewImageRendered(String imagePath) {
+    if (_captureTimingPhotoPath != imagePath) return;
+    final stopwatch = _captureToPreviewStopwatch;
+    if (stopwatch == null) return;
+
+    debugPrint(
+      '[CaptureTiming] shutter-to-preview-image: '
+      '${stopwatch.elapsedMilliseconds} ms',
+    );
+    _captureToPreviewStopwatch = null;
+    _captureTimingPhotoPath = null;
   }
 
   void stopPreviewing() {

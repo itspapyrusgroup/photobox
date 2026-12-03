@@ -52,9 +52,7 @@ dependency_overrides:
   # Overriding this because there has not been a new release with the
   # bump of http to > 1.0.0 instead of ^0.13.0.
   flutter_mjpeg:
-    git:
-      url: https://github.com/mylisabox/flutter_mjpeg
-      ref: e8cbafc08f9c81a71df6ac584e731d04cc742ec4
+    path: packages/flutter_mjpeg
 
 dev_dependencies:
   build_runner: ^2.4.14
