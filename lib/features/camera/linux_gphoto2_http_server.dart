@@ -15,6 +15,12 @@ class LinuxGPhoto2HttpServer {
   static const _channel = MethodChannel('papyrusphotobox/linux_gphoto2_camera');
   static HttpServer? _server;
 
+  // Selama stream preview berjalan, status kamera dilayani dari cache agar
+  // panggilan USB (gp_camera_get_summary) tidak berebut kunci dengan
+  // capture_preview dan membuat preview berhenti sesaat tiap polling.
+  static int _activePreviewStreams = 0;
+  static Map<String, Object?>? _cachedStatusBody;
+
   static Future<void> start() async {
     if (_server != null) return;
 
@@ -40,12 +46,14 @@ class LinuxGPhoto2HttpServer {
   static Future<void> _handleRequest(HttpRequest request) async {
     try {
       if (request.method == 'GET' && request.uri.path == '/api/camera/status') {
+        final cached = _cachedStatusBody;
+        if (_activePreviewStreams > 0 && cached != null) {
+          await _sendJson(request.response, HttpStatus.ok, cached);
+          return;
+        }
         final available = await _isAvailable();
         final cameraModel = available ? await _cameraModel() : '';
-        await _sendJson(
-          request.response,
-          HttpStatus.ok,
-          {
+        final statusBody = <String, Object?>{
             'data': {
               'connected': available,
               'camera': {
@@ -64,8 +72,9 @@ class LinuxGPhoto2HttpServer {
             },
             'message': 'success',
             'status': HttpStatus.ok,
-          },
-        );
+          };
+        if (available) _cachedStatusBody = statusBody;
+        await _sendJson(request.response, HttpStatus.ok, statusBody);
         return;
       }
 
@@ -366,9 +375,18 @@ class LinuxGPhoto2HttpServer {
     );
     response.headers.set('Cache-Control', 'no-store');
 
+    _activePreviewStreams++;
+    var frames = 0;
+    final fpsWatch = Stopwatch()..start();
     try {
       while (true) {
         var bytes = await _capturePreview();
+        if (kDebugMode && ++frames % 100 == 0) {
+          final fps = 100000 / fpsWatch.elapsedMilliseconds;
+          debugPrint('[libgphoto2 HTTP] Preview ${fps.toStringAsFixed(1)} FPS, '
+              'last frame ${bytes.length} bytes');
+          fpsWatch.reset();
+        }
         if (rotation != 0) {
           final rotated = await image_utils.rotateImage(bytes, rotation);
           if (rotated == null) {
@@ -394,6 +412,7 @@ class LinuxGPhoto2HttpServer {
     } on FormatException catch (error) {
       debugPrint('[libgphoto2 HTTP] Preview stream stopped: ${error.message}');
     } finally {
+      _activePreviewStreams--;
       await response.close();
     }
   }
