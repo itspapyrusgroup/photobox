@@ -11,11 +11,16 @@ import 'package:papyrusphotobox/features/printing/viewmodel/printing_viewmodel.d
 class PrintWithoutAddonButton extends ConsumerWidget {
   const PrintWithoutAddonButton({super.key});
 
-  void _setupPrinting(WidgetRef ref, {required bool printerAvailable}) {
+  Future<void> _setupPrinting(WidgetRef ref,
+      {required bool printerAvailable}) async {
     final orderPrintAddons = ref.read(orderPrintAddonsViewmodelProvider);
     ref.read(printingViewmodelProvider.notifier)
       ..setPhotoSubmissionResponse(orderPrintAddons.photoSubmissionResponse!)
       ..setPhotosPrintRequest(orderPrintAddons.transactionPhotosPrint);
+
+    // Tanpa printer: catat antrean cetak agar muncul di Print Queue Management.
+    if (!printerAvailable) await queuePrintsForOperator(ref);
+    if (!ref.context.mounted) return;
 
     ref.context.goNamed(printerAvailable
         ? AppPaths.printingOut.path
