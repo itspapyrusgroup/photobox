@@ -48,7 +48,15 @@ class PhotoboothWorkflowViewmodel extends _$PhotoboothWorkflowViewmodel {
   PhotoboothWorkflowViewmodelStateModel build() => _initialState;
 
   void setTransaction(TransactionModel transaction) {
-    state = state.copyWith(transaction: transaction);
+    // Transaksi lain: buang foto sesi sebelumnya. Tanpa ini, tahap edit memakai foto transaksi
+    // sebelumnya (state keepAlive tidak pernah di-reset) dan, di mode cloud, mengunggahnya ulang
+    // sebagai foto transaksi baru.
+    final isOtherTransaction =
+        state.transaction.transactionCode != transaction.transactionCode;
+    state = state.copyWith(
+      transaction: transaction,
+      capturedPhoto: isOtherTransaction ? const [] : state.capturedPhoto,
+    );
   }
 
   void setCapturedPhotos(List<PhotoFileModel> photos) {
