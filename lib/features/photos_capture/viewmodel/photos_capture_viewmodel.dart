@@ -38,7 +38,7 @@ Future<PhotoFileModel?> getPhotoBytes(Ref ref, String? filePath) async {
 
   final res = await ref
       .read(dedicatedCameraRepositoryProvider)
-      .preview(pathImage: filePath);
+      .preview(pathImage: filePath, resizeTo: 1200);
   return res.fold((l) => throw l, (r) => r);
 }
 

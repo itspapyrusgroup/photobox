@@ -46,6 +46,9 @@ class _LinuxGPhoto2ViewfinderState
     final isCapturing = ref.watch(
       photosCaptureViewmodelProvider.select((state) => state.isCapturing),
     );
+    final isPreviewing = ref.watch(
+      photosCaptureViewmodelProvider.select((state) => state.isPreviewing),
+    );
     final rotationDegrees = ref.watch(
       configurationsViewmodelProvider.select(
         (state) => state.cameraRotation.degrees,
@@ -58,7 +61,9 @@ class _LinuxGPhoto2ViewfinderState
         child: Mjpeg(
           stream: 'http://127.0.0.1:${LinuxGPhoto2HttpServer.port}/stream',
           cacheWidth: 960,
-          isLive: !isCapturing,
+          // Keep libgphoto2 idle while the captured photo is being decoded
+          // and shown; liveview frames would compete for USB and CPU time.
+          isLive: !isCapturing && !isPreviewing,
           fit: BoxFit.contain,
           loading: (_) => const FullscreenProgressIndicator(
             text: 'Preparing camera preview...',

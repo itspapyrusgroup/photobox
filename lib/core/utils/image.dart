@@ -77,69 +77,36 @@ Future<Uint8List> scaleDownImage(
   Uint8List imageBytes,
   int? maxDimension,
 ) async {
-  // 1. Handle edge case: No target dimension provided
-  if (maxDimension == null) {
-    debugPrint(
-        "Scale down requested with no dimension. Returning original image.");
-    return imageBytes;
-  }
+  if (maxDimension == null) return imageBytes;
 
-  // 2. Decode the image
-  img.Image? originalImage = img.decodeImage(imageBytes);
+  // Decode and resize off the UI isolate so capture previews stay responsive.
+  return compute(_scaleDownImage, {
+    'imageBytes': imageBytes,
+    'maxDimension': maxDimension,
+  });
+}
 
+Uint8List _scaleDownImage(Map<String, Object> arguments) {
+  final imageBytes = arguments['imageBytes']! as Uint8List;
+  final maxDimension = arguments['maxDimension']! as int;
+  final originalImage = img.decodeImage(imageBytes);
   if (originalImage == null) {
     throw ArgumentError(
-        "Could not decode image bytes. Input might be corrupted or not a supported format.");
+      'Could not decode image bytes. Input might be corrupted or unsupported.',
+    );
   }
 
-  final int currentWidth = originalImage.width;
-  final int currentHeight = originalImage.height;
+  final largerDimension = max(originalImage.width, originalImage.height);
+  if (largerDimension <= maxDimension) return imageBytes;
 
-  // 3. Determine if downscaling is needed
-  // Resize is needed ONLY if the larger dimension exceeds maxDimension
-  int largerDimension = max(currentWidth, currentHeight);
-  bool needsScaleDown = largerDimension > maxDimension;
-
-  // If no scaling down is needed, return original
-  if (!needsScaleDown) {
-    debugPrint(
-        "Image dimensions (${currentWidth}x$currentHeight) are already within target bound ($maxDimension) for downscaling. Returning original image.");
-    return imageBytes;
-  }
-
-  // 4. Calculate target dimensions for downscaling while maintaining aspect ratio
-  debugPrint(
-      "Downscaling needed for image (${currentWidth}x$currentHeight) to fit within target dimension ($maxDimension). Preserving aspect ratio.");
-
-  // Calculate the scaling factor based on the larger dimension
-  double finalScale = maxDimension / largerDimension;
-
-  // Calculate final dimensions based on the chosen scale factor
-  int targetWidth = (currentWidth * finalScale).round();
-  int targetHeight = (currentHeight * finalScale).round();
-
-  // Ensure target dimensions are at least 1 pixel (important for very small scales)
-  targetWidth = max(1, targetWidth);
-  targetHeight = max(1, targetHeight);
-
-  debugPrint(
-      "Calculated target size for downscaling: ${targetWidth}x$targetHeight based on minimum scale $finalScale");
-
-  // 5. Perform resizing using the calculated dimensions
-  img.Image resizedImage = img.copyResize(
+  final scale = maxDimension / largerDimension;
+  final resizedImage = img.copyResize(
     originalImage,
-    width: targetWidth,
-    height: targetHeight,
-    interpolation:
-        img.Interpolation.average, // 'average' is often good for downscaling
+    width: max(1, (originalImage.width * scale).round()),
+    height: max(1, (originalImage.height * scale).round()),
+    interpolation: img.Interpolation.average,
   );
-
-  // 6. Encode the resized image back to Uint8List (JPG)
-  List<int> encodedBytes = img.encodeJpg(resizedImage);
-
-  debugPrint(
-      "Image successfully scaled down to ${resizedImage.width}x${resizedImage.height}.");
-  return Uint8List.fromList(encodedBytes);
+  return Uint8List.fromList(img.encodeJpg(resizedImage));
 }
 
 /// Rotates an image represented by [imageBytes].

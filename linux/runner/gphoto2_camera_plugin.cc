@@ -7,6 +7,7 @@
 #include <gphoto2/gphoto2-list.h>
 #include <gphoto2/gphoto2-port-info-list.h>
 #include <gphoto2/gphoto2-result.h>
+#include <gphoto2/gphoto2-widget.h>
 #include <gst/app/gstappsink.h>
 #include <gst/gst.h>
 
@@ -333,8 +334,88 @@ class GPhoto2Session {
     context_ = context.release();
     supports_preview_ =
         (abilities.operations & GP_OPERATION_CAPTURE_PREVIEW) != 0;
+    disable_autofocus_if_supported();
     *available = true;
     return true;
+  }
+
+  void disable_autofocus_if_supported() {
+    // Config widget names vary by camera driver. Only select an explicit
+    // manual-focus choice; never invoke action widgets such as autofocusdrive.
+    constexpr const char* focus_mode_names[] = {
+        "focusmode", "focus_mode", "focus-mode", "afmode", "af-mode"};
+    for (const char* name : focus_mode_names) {
+      CameraWidget* raw_widget = nullptr;
+      if (gp_camera_get_single_config(camera_, name, &raw_widget, context_) <
+              GP_OK ||
+          raw_widget == nullptr) {
+        continue;
+      }
+      std::unique_ptr<CameraWidget, decltype(&gp_widget_free)> widget(
+          raw_widget, gp_widget_free);
+
+      CameraWidgetType type;
+      if (gp_widget_get_type(widget.get(), &type) < GP_OK ||
+          (type != GP_WIDGET_RADIO && type != GP_WIDGET_MENU)) {
+        continue;
+      }
+
+      const int choice_count = gp_widget_count_choices(widget.get());
+      for (int index = 0; index < choice_count; ++index) {
+        const char* choice = nullptr;
+        if (gp_widget_get_choice(widget.get(), index, &choice) < GP_OK ||
+            choice == nullptr) {
+          continue;
+        }
+        std::string normalized(choice);
+        std::transform(normalized.begin(), normalized.end(),
+                       normalized.begin(), [](unsigned char character) {
+                         return static_cast<char>(std::tolower(character));
+                       });
+        if (normalized != "mf" &&
+            normalized.find("manual") == std::string::npos) {
+          continue;
+        }
+
+        const int set_value_result =
+            gp_widget_set_value(widget.get(), choice);
+        if (set_value_result >= GP_OK &&
+            gp_camera_set_single_config(camera_, name, widget.get(), context_) >=
+                GP_OK) {
+          g_message("Disabled autofocus using camera setting '%s'.", name);
+          return;
+        }
+      }
+    }
+
+    // Some drivers expose autofocus as a boolean instead of a focus mode.
+    CameraWidget* raw_autofocus = nullptr;
+    if (gp_camera_get_single_config(camera_, "autofocus", &raw_autofocus,
+                                    context_) >= GP_OK &&
+        raw_autofocus != nullptr) {
+      std::unique_ptr<CameraWidget, decltype(&gp_widget_free)> autofocus(
+          raw_autofocus, gp_widget_free);
+      CameraWidgetType type;
+      int enabled = 0;
+      if (gp_widget_get_type(autofocus.get(), &type) >= GP_OK &&
+          type == GP_WIDGET_TOGGLE &&
+          gp_widget_get_value(autofocus.get(), &enabled) >= GP_OK) {
+        if (enabled == 0) {
+          g_message("Disabled autofocus using camera setting 'autofocus'.");
+          return;
+        }
+        enabled = 0;
+        if (gp_widget_set_value(autofocus.get(), &enabled) >= GP_OK &&
+            gp_camera_set_single_config(camera_, "autofocus", autofocus.get(),
+                                        context_) >= GP_OK) {
+          g_message("Disabled autofocus using camera setting 'autofocus'.");
+          return;
+        }
+      }
+    }
+
+    g_message(
+        "Camera has no recognized manual-focus setting; autofocus was not changed.");
   }
 
   bool copy_file_data(CameraFile* file,
