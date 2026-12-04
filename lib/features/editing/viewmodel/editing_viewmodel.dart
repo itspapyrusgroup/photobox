@@ -770,6 +770,10 @@ class PhotoSubmissionViewmodel extends _$PhotoSubmissionViewmodel {
   }
 }
 
+/// Kemajuan unduhan foto di tahap pilih foto (jumlah foto yang sudah selesai dari total).
+final photoDownloadProgressProvider =
+    StateProvider<({int done, int total})>((ref) => (done: 0, total: 0));
+
 @riverpod
 class PhotoDownloadViewmodel extends _$PhotoDownloadViewmodel {
   @override
@@ -832,15 +836,21 @@ class PhotoDownloadViewmodel extends _$PhotoDownloadViewmodel {
       final transaction = ref.read(
           photoboothWorkflowViewmodelProvider.select((v) => v.transaction));
       final cloudPrefix = 'photobox/${transaction.transactionCode}/';
-      final photos = await Future.wait(filePaths.map((e) =>
-          env.cloudPhotos && e.startsWith(cloudPrefix)
-              ? ref.read(cloudPhotoRepositoryProvider).fetch(
-                  transactionId: transaction.transactionId,
-                  photoUrl: e,
-                  resizeTo: 480)
-              : ref
-                  .read(dedicatedCameraRepositoryProvider)
-                  .preview(pathImage: e, resizeTo: 480)));
+      final progress = ref.read(photoDownloadProgressProvider.notifier);
+      progress.state = (done: 0, total: filePaths.length);
+      final photos = await Future.wait(filePaths.map((e) async {
+        final res = await (env.cloudPhotos && e.startsWith(cloudPrefix)
+            ? ref.read(cloudPhotoRepositoryProvider).fetch(
+                transactionId: transaction.transactionId,
+                photoUrl: e,
+                resizeTo: 480)
+            : ref
+                .read(dedicatedCameraRepositoryProvider)
+                .preview(pathImage: e, resizeTo: 480));
+        final p = progress.state;
+        progress.state = (done: p.done + 1, total: p.total);
+        return res;
+      }));
       final res =
           photos.map((res) => res.fold((l) => throw l, (r) => r)).toList();
       return Right(res);
