@@ -3,7 +3,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/widgets/base_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/my_card.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/widgets/my_text_field.dart';
+import 'package:papyrusphotobox/core/widgets/on_screen_keypad.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
 
 /// Displays a transaction code input dialog with a text field and submit button.
@@ -112,8 +114,17 @@ class _TransactionCodeInputDialogState
                   hintText: widget.hintText,
                   textCapitalization: TextCapitalization.characters,
                   textInputAction: TextInputAction.done,
+                  // Desktop (PC booth Linux/Windows): pakai keypad di aplikasi; keyboard fisik/pemindai tetap bisa mengetik.
+                  keyboardType: isDesktopPlatform ? TextInputType.none : null,
                   onFieldSubmitted: (_) => _submitCode(),
                 ),
+                if (isDesktopPlatform) ...[
+                  SizedBox(height: 16.h),
+                  OnScreenKeypad(
+                    controller: _controller,
+                    keyHeight: 52.h,
+                  ),
+                ],
                 SizedBox(height: 20.h),
                 Row(
                   spacing: 10.h,
