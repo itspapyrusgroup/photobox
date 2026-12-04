@@ -32,6 +32,8 @@ class MyTextField extends StatefulWidget {
     this.focusNode,
     this.autofocus = false,
     this.showValidationIndicator = false,
+    this.inputFormatters,
+    this.prefixText,
   }) : assert(
           label == null || labelText == null,
           'Cannot provide both a [label] and a [labelText]. Use only one of them.',
@@ -62,6 +64,12 @@ class MyTextField extends StatefulWidget {
   final void Function(String value)? onFieldSubmitted;
   final FocusNode? focusNode;
   final bool autofocus;
+
+  /// Pemformat input kustom; bila null, keyboardType.number memakai digitsOnly seperti sebelumnya.
+  final List<TextInputFormatter>? inputFormatters;
+
+  /// Teks awalan tetap di depan nilai (mis. "CR-"), bukan bagian dari isi controller.
+  final String? prefixText;
 
   /// Shows ✔️ or ❌ in the trailing according to [validator].
   ///
@@ -146,11 +154,16 @@ class _MyTextFieldState extends State<MyTextField> {
                 // setState(() => _isValid = error == null);
                 return error;
               },
-              inputFormatters: widget.keyboardType == TextInputType.number
-                  ? <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly]
-                  : null,
+              inputFormatters: widget.inputFormatters ??
+                  (widget.keyboardType == TextInputType.number
+                      ? <TextInputFormatter>[
+                          FilteringTextInputFormatter.digitsOnly
+                        ]
+                      : null),
               decoration: InputDecoration(
                 hintText: widget.hintText,
+                prefixText: widget.prefixText,
+                prefixStyle: valueTextStyle.merge(widget.valueStyle),
                 contentPadding: inputPadding,
                 hintStyle: valueTextStyle.copyWith(
                   color: const Color(0xFFDCDCDC),

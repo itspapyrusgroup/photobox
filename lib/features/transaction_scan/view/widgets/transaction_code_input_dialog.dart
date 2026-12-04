@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/widgets/base_dialog.dart';
@@ -79,6 +80,7 @@ class TransactionCodeInputDialog extends StatefulWidget {
 
 class _TransactionCodeInputDialogState
     extends State<TransactionCodeInputDialog> {
+  static const _prefix = 'CR';
   final TextEditingController _controller = TextEditingController();
 
   @override
@@ -114,15 +116,21 @@ class _TransactionCodeInputDialogState
                   hintText: widget.hintText,
                   textCapitalization: TextCapitalization.characters,
                   textInputAction: TextInputAction.done,
-                  // Desktop (PC booth Linux/Windows): pakai keypad di aplikasi; keyboard fisik/pemindai tetap bisa mengetik.
+                  // Desktop (PC booth Linux/Windows): keypad angka di aplikasi, awalan "CR-" tetap. Keyboard
+                  // fisik/pemindai tetap bisa mengetik (huruf dibuang, "CR075840" menjadi 075840).
                   keyboardType: isDesktopPlatform ? TextInputType.none : null,
+                  prefixText: isDesktopPlatform ? '$_prefix-' : null,
+                  inputFormatters: isDesktopPlatform
+                      ? [FilteringTextInputFormatter.digitsOnly]
+                      : null,
                   onFieldSubmitted: (_) => _submitCode(),
                 ),
                 if (isDesktopPlatform) ...[
                   SizedBox(height: 16.h),
                   OnScreenKeypad(
                     controller: _controller,
-                    keyHeight: 52.h,
+                    numericOnly: true,
+                    keyHeight: 64.h,
                   ),
                 ],
                 SizedBox(height: 20.h),
@@ -153,9 +161,9 @@ class _TransactionCodeInputDialogState
   }
 
   void _submitCode() {
-    final code = _controller.text.trim();
-    if (code.isNotEmpty) {
-      Navigator.of(context).pop(code);
-    }
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+    // Desktop: field hanya berisi angka; kode lengkap = "CR" + angka (mis. CR075840, tanpa tanda minus).
+    Navigator.of(context).pop(isDesktopPlatform ? '$_prefix$text' : text);
   }
 }
