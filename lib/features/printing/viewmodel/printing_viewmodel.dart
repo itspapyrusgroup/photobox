@@ -22,6 +22,27 @@ Future<bool> getIsPrinterAvailable(Ref ref, String printer) async {
   return res.fold((l) => false, (r) => r.contains(printer));
 }
 
+/// Printer tidak tersedia di perangkat/BFF (mis. mode cloud: BFF di VPS tanpa printer): tetap masukkan
+/// foto ke antrean cetak (Print Queue Management di admin) supaya operator/kasir yang mencetak.
+/// `auto_print=false` dan `printer_name=''` membuat BFF hanya mencatat antrean. Hasilnya TIDAK ditandai
+/// selesai (berbeda dengan cetak otomatis). Kegagalan hanya dicatat; alur tetap lanjut ke instruksi.
+Future<void> queuePrintsForOperator(WidgetRef ref) async {
+  try {
+    final req =
+        ref.read(printingViewmodelProvider.select((v) => v.photosPrintRequest));
+    if (req.photos.isEmpty) return;
+    final res = await ref
+        .read(printingRepositoryProvider)
+        .photosPrint(req.copyWith(autoPrint: false, printerName: ''));
+    res.fold(
+      (l) => debugPrint('[queuePrintsForOperator] gagal: $l'),
+      (r) => debugPrint('[queuePrintsForOperator] ${r.length} antrean dibuat'),
+    );
+  } catch (e) {
+    debugPrint('[queuePrintsForOperator] error: $e');
+  }
+}
+
 @Riverpod(keepAlive: true)
 class PrintingViewmodel extends _$PrintingViewmodel {
   @override

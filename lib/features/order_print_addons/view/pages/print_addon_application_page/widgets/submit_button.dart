@@ -30,11 +30,16 @@ class SubmitButton extends ConsumerWidget {
     );
   }
 
-  void _setupPrinting(WidgetRef ref, {required bool printerAvailable}) {
+  Future<void> _setupPrinting(WidgetRef ref,
+      {required bool printerAvailable}) async {
     final orderPrintAddons = ref.read(orderPrintAddonsViewmodelProvider);
     ref.read(printingViewmodelProvider.notifier)
       ..setPhotoSubmissionResponse(orderPrintAddons.photoSubmissionResponse!)
       ..setPhotosPrintRequest(orderPrintAddons.transactionPhotosPrint);
+
+    // Tanpa printer: catat antrean cetak agar muncul di Print Queue Management.
+    if (!printerAvailable) await queuePrintsForOperator(ref);
+    if (!ref.context.mounted) return;
 
     ref.context.goNamed(printerAvailable
         ? AppPaths.printingOut.path
