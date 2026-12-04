@@ -57,4 +57,28 @@ void main() {
     await tester.tap(find.text('OK'));
     expect(submitted, 1);
   });
+
+  testWidgets('mode angka saja: tidak ada huruf, hanya 0-9, CLEAR, backspace', (tester) async {
+    final c = TextEditingController();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: OnScreenKeypad(controller: c, numericOnly: true),
+        ),
+      ),
+    ));
+    expect(find.byKey(const ValueKey('keypad-Q')), findsNothing);
+    expect(find.byKey(const ValueKey('keypad-C')), findsNothing);
+    for (final d in ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']) {
+      expect(find.byKey(ValueKey('keypad-$d')), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const ValueKey('keypad-0')));
+    await tester.tap(find.byKey(const ValueKey('keypad-7')));
+    await tester.tap(find.byKey(const ValueKey('keypad-5')));
+    expect(c.text, '075');
+    await tester.tap(find.byKey(const ValueKey('keypad-<')));
+    expect(c.text, '07');
+    await tester.tap(find.byKey(const ValueKey('keypad-CLEAR')));
+    expect(c.text, '');
+  });
 }

@@ -43,6 +43,7 @@ class OnScreenKeypad extends StatelessWidget {
     this.onSubmit,
     this.keyHeight = 52,
     this.submitLabel,
+    this.numericOnly = false,
   });
 
   final TextEditingController controller;
@@ -51,6 +52,16 @@ class OnScreenKeypad extends StatelessWidget {
   final VoidCallback? onSubmit;
   final double keyHeight;
   final String? submitLabel;
+
+  /// Hanya angka 0-9 (susunan 3x4: 1-9, lalu CLEAR, 0, backspace).
+  final bool numericOnly;
+
+  static const _numericRows = <List<String>>[
+    ['1', '2', '3'],
+    ['4', '5', '6'],
+    ['7', '8', '9'],
+    ['CLEAR', '0', '<'],
+  ];
 
   static const _rows = <List<String>>[
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
@@ -66,7 +77,7 @@ class OnScreenKeypad extends StatelessWidget {
         child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final row in _rows)
+        for (final row in (numericOnly ? _numericRows : _rows))
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Row(
@@ -76,8 +87,10 @@ class OnScreenKeypad extends StatelessWidget {
               ],
             ),
           ),
+        if (!numericOnly || onSubmit != null)
         Row(
           children: [
+            if (!numericOnly)
             Expanded(
               flex: 2,
               child: _Key(label: 'CLEAR', height: keyHeight, controller: controller),
@@ -135,7 +148,7 @@ class _Key extends StatelessWidget {
               ? const Icon(Icons.backspace_outlined)
               : Text(label,
                   style: TextStyle(
-                    fontSize: label == 'CLEAR' ? 14 : 20,
+                    fontSize: label == 'CLEAR' ? 14 : 24,
                     fontWeight: FontWeight.w600,
                   )),
         ),
