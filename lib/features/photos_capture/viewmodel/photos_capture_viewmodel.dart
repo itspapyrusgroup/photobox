@@ -18,6 +18,7 @@ import 'package:papyrusphotobox/features/camera/repositories/dedicated_camera_re
 import 'package:papyrusphotobox/features/camera/viewmodel/camera_viewmodel.dart';
 import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
+import 'package:papyrusphotobox/features/editing/repositories/cloud_photo_repository.dart';
 import 'package:papyrusphotobox/features/photos_capture/model/photos_capture_viewmodel_state_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -336,6 +337,15 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
                 : const PhotoPathModel(filePath: '');
 
     if (newPhotoPaths == null) return;
+
+    // Foto baru menimpa path lokal yang sama (folder per kode transaksi, nama berurutan): buang
+    // catatan unggahan lama untuk path ini supaya foto baru ikut diunggah ke cloud, bukan memakai
+    // path cloud dari sesi sebelumnya (kode transaksi yang sama dipakai ulang).
+    if (newPhotoPaths.filePath.isNotEmpty) {
+      ref.read(cloudPhotoPathsProvider.notifier).update(
+            (m) => Map.of(m)..remove(newPhotoPaths.filePath),
+          );
+    }
 
     final oldPhotoPaths = state.capturedPhotoPaths;
     state = state.copyWith(
