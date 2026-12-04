@@ -44,6 +44,11 @@ class PhotoList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final photos = ref.watch(editingViewmodelProvider
         .select((v) => v.filteredSelectedPhotos ?? v.selectedPhotos));
+    // Byte foto yang sudah ditempatkan di layout mana pun (objek yang sama dengan daftar galeri).
+    final placedBytes = ref.watch(editingViewmodelProvider.select((v) => [
+          for (final canvas in v.canvases)
+            for (final p in canvas.photos.values) p.imageByte,
+        ]));
 
     return MyCard(
       padding: const EdgeInsets.symmetric(vertical: 30).h,
@@ -96,6 +101,8 @@ class PhotoList extends ConsumerWidget {
                     .map(
                       (photo) => PhotoCard(
                         imageBytes: photo.fileBytes,
+                        isUsed: placedBytes
+                            .any((b) => identical(b, photo.fileBytes)),
                         onTap: () {
                           final placed =
                               _placePhotoInNextEmptyFrame(ref, photo.fileBytes);
