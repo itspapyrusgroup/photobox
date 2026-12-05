@@ -13,6 +13,7 @@ import 'package:papyrusphotobox/features/editing/viewmodel/editing_viewmodel.dar
 import 'package:papyrusphotobox/features/order/viewmodel/order_viewmodel.dart';
 import 'package:papyrusphotobox/features/order_editing_addons/viewmodel/order_editing_addons_viewmodel.dart';
 import 'package:papyrusphotobox/features/order_print_addons/viewmodel/order_print_addons_viewmodel.dart';
+import 'package:papyrusphotobox/features/photos_capture/viewmodel/cloud_capture_upload.dart';
 import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture_viewmodel.dart';
 
 class ThankCustomerPage extends ConsumerStatefulWidget {
@@ -52,6 +53,13 @@ class _ThankCustomerPageState extends ConsumerState<ThankCustomerPage> {
   Future<void> _onTimeIsUp() async {
     _timer?.cancel();
 
+    // Jangan mereset sesi selagi foto masih diunggah ke cloud; bila akhirnya gagal, tetap di layar ini
+    // dan tampilkan tombol "Coba lagi" agar foto pelanggan tidak hilang diam-diam.
+    final pending = pendingCloudUpload;
+    if (pending != null) await pending;
+    if (!mounted) return;
+    if (ref.read(cloudUploadFailureProvider) != null) return;
+
     // Invalidate viewmodels
     ref.invalidate(orderViewmodelProvider);
     ref.invalidate(orderEditingAddonsViewmodelProvider);
@@ -72,6 +80,8 @@ class _ThankCustomerPageState extends ConsumerState<ThankCustomerPage> {
   Widget build(BuildContext context) {
     final customerName = ref.watch(photoboothWorkflowViewmodelProvider
         .select((v) => v.transaction.customerName));
+
+    final uploadFailure = ref.watch(cloudUploadFailureProvider);
 
     return PageWrapper(
       padding: const EdgeInsets.all(85).h,
@@ -101,10 +111,41 @@ class _ThankCustomerPageState extends ConsumerState<ThankCustomerPage> {
               shadows: textShadow,
             ),
           ),
-          ThemedButton.primary(
-            onPressed: _onTimeIsUp,
-            title: 'OK ($_seconds)',
-          ),
+          if (uploadFailure != null) ...[
+            Text(
+              'Photos could not be uploaded: ${uploadFailure.message}\nPlease call the operator.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.red.shade700,
+                fontSize: 24.h,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            ThemedButton.primary(
+              onPressed: () {
+                unawaited(startBackgroundCloudUpload(
+                  ProviderScope.containerOf(context, listen: false),
+                  transactionCode: uploadFailure.transactionCode,
+                  transactionId: uploadFailure.transactionId,
+                  localPaths: uploadFailure.localPaths,
+                ));
+                _onTimeIsUp();
+              },
+              title: 'TRY AGAIN',
+            ),
+            // Jalan keluar bila tetap gagal: foto tetap ada di PC ini dan status transaksi tidak diubah.
+            ThemedButton.secondary(
+              onPressed: () {
+                ref.read(cloudUploadFailureProvider.notifier).state = null;
+                _onTimeIsUp();
+              },
+              title: 'CLOSE',
+            ),
+          ] else
+            ThemedButton.primary(
+              onPressed: _onTimeIsUp,
+              title: 'OK ($_seconds)',
+            ),
         ],
       ),
     );
