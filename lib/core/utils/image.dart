@@ -156,6 +156,86 @@ Future<Uint8List?> rotateImage(Uint8List imageBytes, int degrees) async {
   }
 }
 
+/// Applies the configured quarter-turn rotation and ensures the saved image
+/// has portrait dimensions. Some cameras return a portrait frame even when
+/// the configured rotation is 90 or 270 degrees, so blindly rotating those
+/// bytes would turn the result back into landscape.
+Future<Uint8List?> rotateImageToPortrait(
+  Uint8List imageBytes,
+  int degrees, {
+  String? sourceExtension,
+}) async {
+  if (imageBytes.isEmpty || !const [90, 270].contains(degrees)) return null;
+  final dimensions = _readEncodedImageDimensions(imageBytes);
+  if (dimensions != null && dimensions[0] <= dimensions[1]) return imageBytes;
+
+  try {
+    return await compute(_rotateToPortraitIsolate, {
+      'bytes': imageBytes,
+      'degrees': degrees,
+      'sourceExtension': sourceExtension?.toLowerCase(),
+    });
+  } catch (error) {
+    debugPrint('Error ensuring portrait camera image: $error');
+    return null;
+  }
+}
+
+/// Reads dimensions from PNG and JPEG headers without decoding the full image.
+List<int>? _readEncodedImageDimensions(Uint8List bytes) {
+  if (bytes.length >= 24 &&
+      bytes[0] == 0x89 &&
+      bytes[1] == 0x50 &&
+      bytes[2] == 0x4e &&
+      bytes[3] == 0x47) {
+    int readUint32(int offset) =>
+        (bytes[offset] << 24) |
+        (bytes[offset + 1] << 16) |
+        (bytes[offset + 2] << 8) |
+        bytes[offset + 3];
+    return [readUint32(16), readUint32(20)];
+  }
+
+  if (bytes.length < 4 || bytes[0] != 0xff || bytes[1] != 0xd8) return null;
+  const frameHeaders = {
+    0xc0,
+    0xc1,
+    0xc2,
+    0xc3,
+    0xc5,
+    0xc6,
+    0xc7,
+    0xc9,
+    0xca,
+    0xcb,
+    0xcd,
+    0xce,
+    0xcf,
+  };
+  var offset = 2;
+  while (offset + 3 < bytes.length) {
+    if (bytes[offset] != 0xff) return null;
+    while (offset < bytes.length && bytes[offset] == 0xff) {
+      offset++;
+    }
+    if (offset >= bytes.length) return null;
+    final marker = bytes[offset++];
+    if (marker == 0xda || marker == 0xd9) return null;
+    if (marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 1 >= bytes.length) return null;
+
+    final segmentLength = (bytes[offset] << 8) | bytes[offset + 1];
+    if (segmentLength < 2 || offset + segmentLength > bytes.length) return null;
+    if (frameHeaders.contains(marker) && segmentLength >= 7) {
+      final height = (bytes[offset + 3] << 8) | bytes[offset + 4];
+      final width = (bytes[offset + 5] << 8) | bytes[offset + 6];
+      return [width, height];
+    }
+    offset += segmentLength;
+  }
+  return null;
+}
+
 // --- Isolate Function ---
 // This function runs in a separate isolate.
 // It must be a top-level function or a static method.
@@ -189,6 +269,28 @@ Uint8List? _rotateIsolate(Map<String, dynamic> data) {
   } catch (e) {
     // Catch potential errors during decode/rotate/encode
     debugPrint('Isolate Error during image processing: $e');
+    return null;
+  }
+}
+
+Uint8List? _rotateToPortraitIsolate(Map<String, dynamic> data) {
+  final Uint8List bytes = data['bytes'] as Uint8List;
+  final int degrees = data['degrees'] as int;
+  final String? sourceExtension = data['sourceExtension'] as String?;
+  try {
+    final decodedImage = img.decodeImage(bytes);
+    if (decodedImage == null) return null;
+
+    if (decodedImage.width <= decodedImage.height) return bytes;
+
+    final portraitImage =
+        img.copyRotate(decodedImage, angle: degrees.toDouble());
+    if (sourceExtension == 'jpg' || sourceExtension == 'jpeg') {
+      return Uint8List.fromList(img.encodeJpg(portraitImage, quality: 95));
+    }
+    return Uint8List.fromList(img.encodePng(portraitImage));
+  } catch (error) {
+    debugPrint('Isolate error ensuring portrait image: $error');
     return null;
   }
 }

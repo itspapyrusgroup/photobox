@@ -39,6 +39,7 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
   final _audio = AudioPlayer();
 
   bool _scannerActive = false;
+  String? _scanError;
 
   @override
   void initState() {
@@ -53,7 +54,10 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
   }
 
   Future<void> _getTransaction(String value) async {
-    setState(() => _scannerActive = false);
+    setState(() {
+      _scannerActive = false;
+      _scanError = null;
+    });
 
     try {
       final res = await ref
@@ -66,7 +70,11 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
       res.fold(
         (error) {
           debugPrint('Failed to get transaction: $error');
-          setState(() => _scannerActive = true);
+          if (!mounted) return;
+          setState(() {
+            _scannerActive = true;
+            _scanError = error.message;
+          });
         },
         (transaction) {
           widget.onTransactionStatusFound?.call(transaction);
@@ -76,7 +84,12 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
     } catch (e, stack) {
       debugPrint('Exception during getTransaction: $e');
       debugPrint('Stack trace: $stack');
-      setState(() => _scannerActive = true);
+      if (!mounted) return;
+      setState(() {
+        _scannerActive = true;
+        _scanError =
+            'Tidak dapat memeriksa kode transaksi. Periksa koneksi internet lalu coba lagi.';
+      });
     }
   }
 
@@ -170,6 +183,18 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
                     color: MyColors.mineSharft,
                     fontWeight: FontWeight.w400,
                     fontSize: 20.h,
+                  ),
+                ),
+              ],
+              if (_scanError != null) ...[
+                SizedBox(height: 12.h),
+                Text(
+                  _scanError!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: const Color(0xFFf48395),
+                    fontSize: 18.h,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],

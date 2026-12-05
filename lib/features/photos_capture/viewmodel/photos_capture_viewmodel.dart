@@ -21,6 +21,8 @@ import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
 import 'package:papyrusphotobox/features/editing/repositories/cloud_photo_repository.dart';
 import 'package:papyrusphotobox/features/photos_capture/model/photos_capture_viewmodel_state_model.dart';
+import 'package:papyrusphotobox/features/system_status/repository/system_status_repository.dart';
+import 'package:papyrusphotobox/features/system_status/viewmodel/system_status_viewmodel.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'photos_capture_viewmodel.g.dart';
@@ -232,7 +234,8 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
           pathImage: photosPath,
           sequence: state.capturedPhotoPaths.length,
           rotation: _cameraRotation,
-          resize: true,
+          // Keep the camera original for editing and final canvas export.
+          resize: false,
         );
 
     // Proposal to handle camera disconnected in the middle of photos capture session.
@@ -290,13 +293,19 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
 
     var bytes = image.bytes;
     if (_cameraRotation.degrees != 0) {
-      final rotated =
-          await image_utils.rotateImage(bytes, _cameraRotation.degrees);
+      final rotated = _cameraRotation.degrees == 90 ||
+              _cameraRotation.degrees == 270
+          ? await image_utils.rotateImageToPortrait(
+              bytes,
+              _cameraRotation.degrees,
+              sourceExtension: extension,
+            )
+          : await image_utils.rotateImage(bytes, _cameraRotation.degrees);
       if (rotated == null) {
         throw StateError('Could not rotate the captured camera image.');
       }
       bytes = rotated;
-      extension = 'png';
+      if (_cameraRotation.degrees == 180) extension = 'png';
     }
 
     final result =
@@ -320,13 +329,19 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
 
     var bytes = image.bytes;
     if (_cameraRotation.degrees != 0) {
-      final rotated =
-          await image_utils.rotateImage(bytes, _cameraRotation.degrees);
+      final rotated = _cameraRotation.degrees == 90 ||
+              _cameraRotation.degrees == 270
+          ? await image_utils.rotateImageToPortrait(
+              bytes,
+              _cameraRotation.degrees,
+              sourceExtension: extension,
+            )
+          : await image_utils.rotateImage(bytes, _cameraRotation.degrees);
       if (rotated == null) {
         throw StateError('Could not rotate the captured camera image.');
       }
       bytes = rotated;
-      extension = 'png';
+      if (_cameraRotation.degrees == 180) extension = 'png';
     }
 
     final photosPath =
@@ -351,6 +366,11 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
   Future<void> capture() async {
     if (!state.isSessionActive) return;
     if (state.isPhotosQuotaReached) return;
+    if (!_isInternetConnected) {
+      throw StateError(
+        'Internet terputus. Sambungkan internet sebelum mengambil foto.',
+      );
+    }
 
     _captureToPreviewStopwatch = Stopwatch()..start();
     _captureTimingPhotoPath = null;
@@ -396,6 +416,11 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     if (!state.isSessionActive) return;
     if (state.isCaptureCountdownRunning) return;
     if (state.isPhotosQuotaReached) return;
+    if (!_isInternetConnected) {
+      ref.read(captureErrorProvider.notifier).state =
+          'Internet terputus. Sambungkan internet sebelum mengambil foto.';
+      return;
+    }
 
     ref.read(captureErrorProvider.notifier).state = null;
     _currentCaptureTimerSeconds = state.captureTimerSeconds;
@@ -431,6 +456,13 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
       }
     });
   }
+
+  bool get _isInternetConnected =>
+      ref
+              .read(networkStatusViewmodelProvider(NetworkType.internet))
+              .valueOrNull
+              ?.isConnected ==
+          true;
 
   void recaptureLastPhoto() {
     if (!state.isSessionActive) return;

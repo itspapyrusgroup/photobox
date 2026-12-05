@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -21,6 +22,100 @@
 #include <vector>
 
 namespace {
+
+struct CameraSetting {
+  std::string name;
+  std::string label;
+  std::string value;
+  std::vector<std::string> choices;
+  bool is_range = false;
+  float range_min = 0;
+  float range_max = 0;
+  float range_step = 0;
+  float range_value = 0;
+};
+
+bool camera_setting_name_matches(const std::string& name,
+                                 const std::string& label) {
+  std::string text = name + " " + label;
+  std::transform(text.begin(), text.end(), text.begin(),
+                 [](unsigned char character) {
+                   return static_cast<char>(std::tolower(character));
+                 });
+  constexpr const char* terms[] = {"iso", "aperture", "f-number", "shutter",
+                                    "exposure", "whitebalance", "white balance",
+                                    "metering", "imagequality", "image quality",
+                                    "quality", "resolution", "sensitivity",
+                                    "image format", "imageformat", "file format",
+                                    "filetype", "capture format", "captureformat"};
+  for (const char* term : terms) {
+    if (text.find(term) != std::string::npos) return true;
+  }
+  return false;
+}
+
+void collect_camera_settings(CameraWidget* parent,
+                             std::vector<CameraSetting>* settings) {
+  CameraWidgetType type;
+  const char* name = nullptr;
+  const char* label = nullptr;
+  if (gp_widget_get_type(parent, &type) >= GP_OK &&
+      gp_widget_get_name(parent, &name) >= GP_OK && name != nullptr &&
+      gp_widget_get_label(parent, &label) >= GP_OK && label != nullptr &&
+      (type == GP_WIDGET_RADIO || type == GP_WIDGET_MENU ||
+       type == GP_WIDGET_RANGE) &&
+      camera_setting_name_matches(name, label)) {
+    CameraSetting setting;
+    setting.name = name;
+    setting.label = label;
+    if (type == GP_WIDGET_RANGE) {
+      setting.is_range = true;
+      gp_widget_get_range(parent, &setting.range_min, &setting.range_max,
+                          &setting.range_step);
+      gp_widget_get_value(parent, &setting.range_value);
+    } else {
+      const char* value = nullptr;
+      if (gp_widget_get_value(parent, &value) >= GP_OK && value != nullptr) {
+        setting.value = value;
+      }
+      const int choice_count = gp_widget_count_choices(parent);
+      for (int index = 0; index < choice_count; ++index) {
+        const char* choice = nullptr;
+        if (gp_widget_get_choice(parent, index, &choice) >= GP_OK &&
+            choice != nullptr) {
+          setting.choices.emplace_back(choice);
+        }
+      }
+    }
+    if (setting.is_range || !setting.choices.empty()) {
+      settings->push_back(std::move(setting));
+    }
+  }
+
+  const int child_count = gp_widget_count_children(parent);
+  for (int index = 0; index < child_count; ++index) {
+    CameraWidget* child = nullptr;
+    if (gp_widget_get_child(parent, index, &child) >= GP_OK && child != nullptr) {
+      collect_camera_settings(child, settings);
+    }
+  }
+}
+
+CameraWidget* find_camera_setting(CameraWidget* parent, const std::string& name) {
+  const char* widget_name = nullptr;
+  if (gp_widget_get_name(parent, &widget_name) >= GP_OK && widget_name != nullptr &&
+      name == widget_name) {
+    return parent;
+  }
+  const int child_count = gp_widget_count_children(parent);
+  for (int index = 0; index < child_count; ++index) {
+    CameraWidget* child = nullptr;
+    if (gp_widget_get_child(parent, index, &child) >= GP_OK && child != nullptr) {
+      if (CameraWidget* found = find_camera_setting(child, name)) return found;
+    }
+  }
+  return nullptr;
+}
 
 class GPhoto2Session {
  public:
@@ -59,6 +154,77 @@ class GPhoto2Session {
       return false;
     }
     *model = abilities.model;
+    return true;
+  }
+
+  bool get_camera_settings(std::vector<CameraSetting>* settings,
+                           std::string* error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    bool available = false;
+    if (!ensure_camera(&available, error)) return false;
+    if (!available) {
+      *error = "No libgphoto2 camera is connected.";
+      return false;
+    }
+    CameraWidget* raw_config = nullptr;
+    const int result = gp_camera_get_config(camera_, &raw_config, context_);
+    if (result < GP_OK || raw_config == nullptr) {
+      set_gphoto_error("Could not read camera settings", result, error);
+      return false;
+    }
+    std::unique_ptr<CameraWidget, decltype(&gp_widget_free)> config(raw_config,
+                                                                    gp_widget_free);
+    collect_camera_settings(config.get(), settings);
+    return true;
+  }
+
+  bool set_camera_setting(const std::string& name,
+                          const std::string& value,
+                          std::string* error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    bool available = false;
+    if (!ensure_camera(&available, error)) return false;
+    if (!available) {
+      *error = "No libgphoto2 camera is connected.";
+      return false;
+    }
+    CameraWidget* raw_config = nullptr;
+    int result = gp_camera_get_config(camera_, &raw_config, context_);
+    if (result < GP_OK || raw_config == nullptr) {
+      set_gphoto_error("Could not read camera settings", result, error);
+      return false;
+    }
+    std::unique_ptr<CameraWidget, decltype(&gp_widget_free)> config(raw_config,
+                                                                    gp_widget_free);
+    CameraWidget* setting = find_camera_setting(config.get(), name);
+    if (setting == nullptr) {
+      *error = "Camera does not support the selected setting.";
+      return false;
+    }
+    CameraWidgetType type;
+    if (gp_widget_get_type(setting, &type) < GP_OK) {
+      *error = "Could not read the selected camera setting type.";
+      return false;
+    }
+    int set_result = GP_ERROR_BAD_PARAMETERS;
+    if (type == GP_WIDGET_RANGE) {
+      char* end = nullptr;
+      const float numeric_value = std::strtof(value.c_str(), &end);
+      if (end != value.c_str() && *end == '\0') {
+        set_result = gp_widget_set_value(setting, &numeric_value);
+      }
+    } else {
+      set_result = gp_widget_set_value(setting, value.c_str());
+    }
+    if (set_result < GP_OK) {
+      *error = "Camera rejected the selected setting value.";
+      return false;
+    }
+    result = gp_camera_set_config(camera_, config.get(), context_);
+    if (result < GP_OK) {
+      set_gphoto_error("Could not apply camera setting", result, error);
+      return false;
+    }
     return true;
   }
 
@@ -671,6 +837,8 @@ struct MethodCallData {
   std::string method;
   std::string directory;
   std::string filename;
+  std::string setting_name;
+  std::string setting_value;
 };
 
 struct MethodResult {
@@ -679,6 +847,7 @@ struct MethodResult {
   std::string filename;
   std::string file_path;
   std::string camera_model;
+  std::vector<CameraSetting> camera_settings;
 };
 
 static void destroy_method_call_data(gpointer data) {
@@ -707,6 +876,12 @@ static void camera_operation_thread(GTask* task,
   } else if (call_data->method == "getCameraModel") {
     succeeded =
         plugin->session->get_camera_model(&result->camera_model, &error);
+  } else if (call_data->method == "getCameraSettings") {
+    succeeded = plugin->session->get_camera_settings(
+        &result->camera_settings, &error);
+  } else if (call_data->method == "setCameraSetting") {
+    succeeded = plugin->session->set_camera_setting(
+        call_data->setting_name, call_data->setting_value, &error);
   } else if (call_data->method == "capturePreview") {
     succeeded = plugin->session->capture_preview(&result->bytes, &error);
   } else if (call_data->method == "capturePhoto") {
@@ -755,6 +930,33 @@ static void camera_operation_finished(GObject* source_object,
     value = fl_value_new_bool(result->available);
   } else if (call_data->method == "getCameraModel") {
     value = fl_value_new_string(result->camera_model.c_str());
+  } else if (call_data->method == "getCameraSettings") {
+    value = fl_value_new_list();
+    for (const auto& setting : result->camera_settings) {
+      FlValue* item = fl_value_new_map();
+      fl_value_set_string_take(item, "name",
+                               fl_value_new_string(setting.name.c_str()));
+      fl_value_set_string_take(item, "label",
+                               fl_value_new_string(setting.label.c_str()));
+      fl_value_set_string_take(item, "value",
+                               fl_value_new_string(setting.value.c_str()));
+      fl_value_set_string_take(item, "isRange",
+                               fl_value_new_bool(setting.is_range));
+      fl_value_set_string_take(item, "rangeMin",
+                               fl_value_new_float(setting.range_min));
+      fl_value_set_string_take(item, "rangeMax",
+                               fl_value_new_float(setting.range_max));
+      fl_value_set_string_take(item, "rangeStep",
+                               fl_value_new_float(setting.range_step));
+      fl_value_set_string_take(item, "rangeValue",
+                               fl_value_new_float(setting.range_value));
+      FlValue* choices = fl_value_new_list();
+      for (const auto& choice : setting.choices) {
+        fl_value_append_take(choices, fl_value_new_string(choice.c_str()));
+      }
+      fl_value_set_string_take(item, "choices", choices);
+      fl_value_append_take(value, item);
+    }
   } else if (call_data->method == "capturePreview") {
     value = fl_value_new_uint8_list(result->bytes.data(), result->bytes.size());
   } else if (call_data->method == "capturePhoto") {
@@ -780,6 +982,8 @@ static void gphoto2_camera_plugin_handle_method_call(
   const gchar* method = fl_method_call_get_name(method_call);
   if (g_strcmp0(method, "isAvailable") != 0 &&
       g_strcmp0(method, "getCameraModel") != 0 &&
+      g_strcmp0(method, "getCameraSettings") != 0 &&
+      g_strcmp0(method, "setCameraSetting") != 0 &&
       g_strcmp0(method, "capturePreview") != 0 &&
       g_strcmp0(method, "capturePhoto") != 0 &&
       g_strcmp0(method, "capturePhotoToFile") != 0 &&
@@ -792,6 +996,8 @@ static void gphoto2_camera_plugin_handle_method_call(
 
   std::string directory;
   std::string filename;
+  std::string setting_name;
+  std::string setting_value;
   if (g_strcmp0(method, "capturePhotoToFile") == 0) {
     FlValue* args = fl_method_call_get_args(method_call);
     if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
@@ -822,8 +1028,31 @@ static void gphoto2_camera_plugin_handle_method_call(
     }
   }
 
+  if (g_strcmp0(method, "setCameraSetting") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    FlValue* name_value =
+        args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP
+            ? fl_value_lookup_string(args, "name")
+            : nullptr;
+    FlValue* value_value =
+        args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP
+            ? fl_value_lookup_string(args, "value")
+            : nullptr;
+    if (name_value == nullptr || value_value == nullptr ||
+        fl_value_get_type(name_value) != FL_VALUE_TYPE_STRING ||
+        fl_value_get_type(value_value) != FL_VALUE_TYPE_STRING) {
+      fl_method_call_respond_error(method_call, "invalid_arguments",
+                                   "name and value are required.", nullptr,
+                                   nullptr);
+      return;
+    }
+    setting_name = fl_value_get_string(name_value);
+    setting_value = fl_value_get_string(value_value);
+  }
+
   auto* call_data = new MethodCallData{
-      FL_METHOD_CALL(g_object_ref(method_call)), method, directory, filename};
+      FL_METHOD_CALL(g_object_ref(method_call)), method, directory, filename,
+      setting_name, setting_value};
   GTask* task = g_task_new(G_OBJECT(plugin), nullptr,
                            camera_operation_finished, nullptr);
   g_task_set_task_data(task, call_data, destroy_method_call_data);

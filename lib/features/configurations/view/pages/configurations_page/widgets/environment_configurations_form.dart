@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
+import 'package:papyrusphotobox/core/repositories/photobooth_workflow_repository.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/widgets/confirmation_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/my_text_field.dart';
@@ -10,6 +12,8 @@ import 'package:papyrusphotobox/core/widgets/themed_button.dart';
 import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/configurations/model/environment_model.dart';
 import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
+import 'package:papyrusphotobox/features/photos_capture/viewmodel/cloud_capture_upload.dart';
+import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture_viewmodel.dart';
 
 class EnvironmentConfigurationsForm extends ConsumerStatefulWidget {
   const EnvironmentConfigurationsForm({super.key});
@@ -29,6 +33,7 @@ class _EnvironmentConfigurationsFormState
   late final _cameraApiKeyController = TextEditingController();
   late final _photosPathController = TextEditingController();
   bool _cloudPhotos = false;
+  bool _isRetryingCloudUpload = false;
 
   @override
   void initState() {
@@ -92,6 +97,81 @@ class _EnvironmentConfigurationsFormState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not select local folder: $error')),
       );
+    }
+  }
+
+  Future<void> _retryCloudUpload() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!container
+        .read(configurationsNotifierProvider)
+        .environment
+        .cloudPhotos) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Simpan konfigurasi cloud terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
+    final capturedPhotos = container
+        .read(photosCaptureViewmodelProvider)
+        .capturedPhotoPaths
+        .where((photo) => photo.filePath.trim().isNotEmpty)
+        .toList();
+    if (capturedPhotos.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tidak ada foto sesi yang bisa diunggah ulang.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isRetryingCloudUpload = true);
+    try {
+      await pendingCloudUpload;
+      final result = await uploadCapturedPhotosToCloud(container);
+      if (!mounted) return;
+      final failure = result.fold((failure) => failure, (_) => null);
+      if (failure != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Upload ulang ke S3 gagal: ${failure.message}')),
+        );
+        return;
+      }
+
+      final transactionCode = container
+          .read(photosCaptureViewmodelProvider)
+          .transaction
+          .transactionCode;
+      final statusUpdate = await container
+          .read(photoboothWorkflowRepositoryProvider)
+          .updateNextStatus(
+            transactionCode: transactionCode,
+            nextStatus: NextStatus.editPhoto,
+          );
+      if (!mounted) return;
+      statusUpdate.fold(
+        (failure) => ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Foto sudah diunggah, tetapi status admin gagal diperbarui: ${failure.message}',
+            ),
+          ),
+        ),
+        (_) => ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Upload S3 berhasil. Status transaksi diperbarui.'),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Upload ulang ke S3 gagal: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isRetryingCloudUpload = false);
     }
   }
 
@@ -223,6 +303,12 @@ class _EnvironmentConfigurationsFormState
           onPressed: !isSaving ? _onSave : null,
           title: isSaving ? 'SAVING...' : 'SAVE',
         ),
+        if (_cloudPhotos)
+          ThemedButton.secondary(
+            onPressed: _isRetryingCloudUpload ? null : _retryCloudUpload,
+            title:
+                _isRetryingCloudUpload ? 'UPLOADING...' : 'UPLOAD ULANG KE S3',
+          ),
       ],
     );
   }

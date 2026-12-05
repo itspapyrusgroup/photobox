@@ -731,6 +731,19 @@ class PhotoSubmissionViewmodel extends _$PhotoSubmissionViewmodel {
         return uploaded.map((r) => MapEntry(photo.filePath, r.filePath));
       }));
 
+      // Simpan hasil parsial supaya saat retry hanya foto yang gagal yang diunggah lagi.
+      final succeededUploads = uploads
+          .map((result) => result.fold((_) => null, (entry) => entry))
+          .whereType<MapEntry<String, String>>();
+      if (succeededUploads.isNotEmpty) {
+        ref.read(cloudPhotoPathsProvider.notifier).update(
+              (paths) => {
+                ...paths,
+                for (final entry in succeededUploads) entry.key: entry.value,
+              },
+            );
+      }
+
       final failed = uploads.firstWhereOrNull((e) => e.isLeft());
       if (failed != null) {
         final Failure failure =
@@ -842,11 +855,10 @@ class PhotoDownloadViewmodel extends _$PhotoDownloadViewmodel {
         final res = await (env.cloudPhotos && e.startsWith(cloudPrefix)
             ? ref.read(cloudPhotoRepositoryProvider).fetch(
                 transactionId: transaction.transactionId,
-                photoUrl: e,
-                resizeTo: 480)
+                photoUrl: e)
             : ref
                 .read(dedicatedCameraRepositoryProvider)
-                .preview(pathImage: e, resizeTo: 480));
+                .preview(pathImage: e));
         final p = progress.state;
         progress.state = (done: p.done + 1, total: p.total);
         return res;
@@ -973,7 +985,9 @@ class CanvasUploadAndSubmissionViewmodel
       }
 
       // Capture the image
-      final maxDim = 2000;
+      // Export at print-ready resolution. The 2000 px cap made images look
+      // pixelated on larger print layouts even when source photos were full size.
+      const maxDim = 4000;
       final calculatedPixelRatio =
           maxDim / max(boundary.size.width, boundary.size.height);
       final ui.Image image =
