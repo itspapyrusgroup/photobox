@@ -1,14 +1,23 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:collection/collection.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
+import 'package:papyrusphotobox/core/model/transaction_model.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
+import 'package:papyrusphotobox/core/providers/device_configurations_notifier.dart';
+import 'package:papyrusphotobox/core/providers/device_notifier.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/repositories/photobooth_workflow_repository.dart';
+import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:papyrusphotobox/features/camera/repositories/dedicated_camera_repository.dart';
 import 'package:papyrusphotobox/features/editing/model/photos_submit_request_model.dart';
 import 'package:papyrusphotobox/features/editing/repositories/cloud_photo_repository.dart';
 import 'package:papyrusphotobox/features/editing/repositories/editing_repository.dart';
+import 'package:papyrusphotobox/features/transaction_scan/repositories/transaction_scan_repository.dart';
+import 'package:path/path.dart' as p;
 import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture_viewmodel.dart';
 
 /// Mode cloud: unggah semua foto hasil pengambilan ke BFF (S3) lalu daftarkan ke server
@@ -86,6 +95,166 @@ Future<Either<Failure, int>> uploadCapturedPhotosToCloud(
       );
   debugPrint('[cloud] photos/submit: ${submitted.fold((l) => 'GAGAL ${l.message}', (_) => 'OK')}');
   return submitted.map((_) => localPaths.length);
+}
+
+/// Unggah ulang semua foto JPEG/PNG yang ada di folder foto transaksi aktif.
+/// Ini berguna saat proses upload sesi sebelumnya gagal atau aplikasi ditutup.
+Future<Either<Failure, int>> uploadLocalTransactionPhotosToCloud(
+  ProviderContainer ref, {
+  required String folderPath,
+}) async {
+  if (!isLinuxPlatform) {
+    return Left(AppFailure('Upload folder lokal hanya tersedia di Linux.'));
+  }
+
+  final env = ref.read(configurationsNotifierProvider).environment;
+  if (!env.cloudPhotos) {
+    return Left(AppFailure('Aktifkan dan simpan mode foto cloud terlebih dahulu.'));
+  }
+
+  try {
+    final selectedFolder = Directory(folderPath);
+    if (!await selectedFolder.exists()) {
+      return Left(AppFailure('Folder yang dipilih tidak ditemukan: $folderPath'));
+    }
+    final activeCode = ref
+        .read(photoboothWorkflowViewmodelProvider)
+        .transaction
+        .transactionCode
+        .trim();
+    final candidates = await _transactionPhotoFolders(selectedFolder);
+    final matching = activeCode.isEmpty
+        ? candidates
+        : candidates
+            .where((folder) => p.basename(p.normalize(folder.path)) == activeCode)
+            .toList();
+    if (matching.length != 1) {
+      return Left(AppFailure(
+        activeCode.isEmpty
+            ? 'Folder transaksi tidak dapat ditentukan. Pilih folder foto yang bernama kode transaksi.'
+            : 'Folder dengan kode transaksi $activeCode tidak ditemukan di folder yang dipilih.',
+      ));
+    }
+    final folder = matching.single;
+    final transactionCode = p.basename(p.normalize(folder.path));
+
+    // Muat transaksi dari server memakai kode pada nama folder. State lokal bisa
+    // kosong saat halaman konfigurasi dibuka, walau transaksi masih TAKE_PICTURE.
+    final device = ref.read(deviceNotifierProvider);
+    if (device == null) {
+      return Left(AppFailure('Konfigurasi perangkat belum tersedia.'));
+    }
+    final deviceConfig = ref.read(deviceConfigurationsNotifierProvider);
+    final serviceTypeName = deviceConfig.serviceType?.serviceTypeName;
+    final boothName = deviceConfig.boothName;
+    if (boothName == null || serviceTypeName == null) {
+      return Left(AppFailure('Konfigurasi photobox atau jenis layanan belum tersedia.'));
+    }
+    final lookup = await ref.read(transactionScanRepositoryProvider).getTransaction(
+          branchId: device.branchId,
+          deviceId: device.deviceId,
+          transactionCode: transactionCode,
+          boothName: boothName,
+          serviceType: serviceTypeName,
+          currentProcess: TransactionStatus.takePicture,
+        );
+    if (lookup.isLeft()) {
+      return Left(lookup.fold((failure) => failure, (_) => AppFailure('Transaksi tidak ditemukan.')));
+    }
+    final transaction = lookup.getOrElse((failure) => throw failure);
+    if (transaction.transactionCode != transactionCode ||
+        transaction.transactionStatus != TransactionStatus.takePicture) {
+      return Left(AppFailure(
+        'Kode transaksi pada folder tidak cocok dengan transaksi berstatus Take Picture.',
+      ));
+    }
+    ref.read(photoboothWorkflowViewmodelProvider.notifier).setTransaction(transaction);
+    final transactionId = transaction.transactionId;
+
+    final files = await folder
+        .list(followLinks: false)
+        .where((entity) => entity is File)
+        .cast<File>()
+        .where((file) => const {'.jpg', '.jpeg', '.png'}
+            .contains(p.extension(file.path).toLowerCase()))
+        .toList();
+    files.sort((a, b) => a.path.compareTo(b.path));
+    if (files.isEmpty) return Left(AppFailure('Tidak ada foto JPEG/PNG di folder transaksi.'));
+
+    final cloud = ref.read(cloudPhotoRepositoryProvider);
+    final existingPaths = ref.read(cloudPhotoPathsProvider);
+    final uploads = await Future.wait(files.map((file) async {
+      final cached = existingPaths[file.path];
+      if (cached != null) return Right<Failure, MapEntry<String, String>>(MapEntry(file.path, cached));
+      final uploaded = await cloud.upload(
+        transactionId: transactionId,
+        bytes: await file.readAsBytes(),
+      );
+      return uploaded.map((photo) => MapEntry(file.path, photo.filePath));
+    }));
+
+    final succeeded = uploads
+        .map((result) => result.fold((_) => null, (entry) => entry))
+        .whereType<MapEntry<String, String>>();
+    if (succeeded.isNotEmpty) {
+      ref.read(cloudPhotoPathsProvider.notifier).update(
+            (paths) => {...paths, for (final entry in succeeded) entry.key: entry.value},
+          );
+    }
+    final failed = uploads.firstWhereOrNull((result) => result.isLeft());
+    if (failed != null) return Left(failed.fold((failure) => failure, (_) => AppFailure('Photo upload failed')));
+
+    final cloudPaths = ref.read(cloudPhotoPathsProvider);
+    final submitted = await ref.read(editingRepositoryProvider).submitPhotos(
+          PhotosSubmitRequestModel(
+            transactionId: transactionId,
+            photos: files
+                .map((file) => PhotoModel(
+                      photoUrl: cloudPaths[file.path]!,
+                      isSelected: false,
+                      isEdited: false,
+                      isUploaded: true,
+                    ))
+                .toList(),
+          ),
+        );
+    return submitted.map((_) => files.length);
+  } catch (error) {
+    return Left(AppFailure('Gagal membaca folder foto lokal: $error'));
+  }
+}
+
+/// Folder foto mengikuti pola `<Photos Path>/<tanggal>/<kode transaksi>`.
+/// Pemilih folder boleh diarahkan langsung ke folder transaksi, folder tanggal,
+/// atau akar Photos Path.
+Future<List<Directory>> _transactionPhotoFolders(Directory selectedFolder) async {
+  if (await _hasPhotos(selectedFolder)) return [selectedFolder];
+
+  final candidates = <Directory>[];
+  final firstLevel = <Directory>[];
+  await for (final entity in selectedFolder.list(followLinks: false)) {
+    if (entity is Directory) firstLevel.add(entity);
+  }
+  for (final directory in firstLevel) {
+    if (await _hasPhotos(directory)) {
+      candidates.add(directory);
+      continue;
+    }
+    await for (final child in directory.list(followLinks: false)) {
+      if (child is Directory && await _hasPhotos(child)) candidates.add(child);
+    }
+  }
+  return candidates;
+}
+
+Future<bool> _hasPhotos(Directory directory) async {
+  await for (final entity in directory.list(followLinks: false)) {
+    if (entity is File && const {'.jpg', '.jpeg', '.png'}
+        .contains(p.extension(entity.path).toLowerCase())) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// Unggahan latar belakang yang sedang berjalan (null bila tidak ada). Layar pengedit menunggunya
