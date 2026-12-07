@@ -1,15 +1,21 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
+import 'package:papyrusphotobox/core/repositories/photobooth_workflow_repository.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
+import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:papyrusphotobox/core/widgets/confirmation_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/my_text_field.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
 import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/configurations/model/environment_model.dart';
 import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
+import 'package:papyrusphotobox/features/photos_capture/viewmodel/cloud_capture_upload.dart';
 
 class EnvironmentConfigurationsForm extends ConsumerStatefulWidget {
   const EnvironmentConfigurationsForm({super.key});
@@ -29,6 +35,7 @@ class _EnvironmentConfigurationsFormState
   late final _cameraApiKeyController = TextEditingController();
   late final _photosPathController = TextEditingController();
   bool _cloudPhotos = false;
+  bool _isRetryingCloudUpload = false;
 
   @override
   void initState() {
@@ -93,6 +100,115 @@ class _EnvironmentConfigurationsFormState
         SnackBar(content: Text('Could not select local folder: $error')),
       );
     }
+  }
+
+  Future<void> _retryCloudUpload() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!container
+        .read(configurationsNotifierProvider)
+        .environment
+        .cloudPhotos) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Simpan konfigurasi cloud terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
+
+    final folderPath = await _chooseLocalPhotosFolder();
+    if (!mounted || folderPath == null) return;
+
+    setState(() => _isRetryingCloudUpload = true);
+    try {
+      await pendingCloudUpload;
+      final result = await uploadLocalTransactionPhotosToCloud(
+        container,
+        folderPath: folderPath,
+      );
+      if (!mounted) return;
+      var uploadedCount = 0;
+      final failure = result.fold((failure) => failure, (count) {
+        uploadedCount = count;
+        return null;
+      });
+      if (failure != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Upload ulang ke S3 gagal: ${failure.message}')),
+        );
+        return;
+      }
+
+      final transactionCode = container
+          .read(photoboothWorkflowViewmodelProvider)
+          .transaction
+          .transactionCode;
+      final statusUpdate = await container
+          .read(photoboothWorkflowRepositoryProvider)
+          .updateNextStatus(
+            transactionCode: transactionCode,
+            nextStatus: NextStatus.editPhoto,
+          );
+      if (!mounted) return;
+      statusUpdate.fold(
+        (failure) => ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Foto sudah diunggah, tetapi status admin gagal diperbarui: ${failure.message}',
+            ),
+          ),
+        ),
+        (_) => ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Upload S3 berhasil untuk $uploadedCount foto. Status transaksi diperbarui.',
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Upload ulang ke S3 gagal: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isRetryingCloudUpload = false);
+    }
+  }
+
+  Future<String?> _chooseLocalPhotosFolder() async {
+    if (!isLinuxPlatform) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih folder lokal hanya tersedia di Linux.')),
+      );
+      return null;
+    }
+
+    for (final command in [
+      ('zenity', ['--file-selection', '--directory', '--title=Pilih folder foto']),
+      ('kdialog', ['--getexistingdirectory', '.', 'Pilih folder foto']),
+    ]) {
+      try {
+        final result = await Process.run(command.$1, command.$2);
+        if (result.exitCode == 0) {
+          final path = (result.stdout as String).trim();
+          return path.isEmpty ? null : path;
+        }
+        // Kode 1 berarti dialog dibatalkan. Kode lain mencoba pemilih berikutnya.
+        if (result.exitCode == 1) return null;
+      } on ProcessException {
+        // Coba pemilih folder lain yang mungkin terpasang.
+      }
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pemilih folder tidak tersedia (pasang zenity atau kdialog).'),
+        ),
+      );
+    }
+    return null;
   }
 
   Widget _photosPathField() {
@@ -223,6 +339,12 @@ class _EnvironmentConfigurationsFormState
           onPressed: !isSaving ? _onSave : null,
           title: isSaving ? 'SAVING...' : 'SAVE',
         ),
+        if (_cloudPhotos)
+          ThemedButton.secondary(
+            onPressed: _isRetryingCloudUpload ? null : _retryCloudUpload,
+            title:
+                _isRetryingCloudUpload ? 'UPLOADING...' : 'UPLOAD ULANG KE S3',
+          ),
       ],
     );
   }

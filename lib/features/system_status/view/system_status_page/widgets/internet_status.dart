@@ -14,7 +14,7 @@ class InternetStatus extends ConsumerWidget {
             name: 'Internet',
             status: data.isConnected
                 ? 'Connected (${data.latency}ms)'
-                : 'Disconnected',
+                : 'Disconnected — Check your internet connection',
             statusStyle: TextStyle(
               color: data.isConnected ? null : const Color(0xFFf48395),
             ),
@@ -25,7 +25,8 @@ class InternetStatus extends ConsumerWidget {
           ),
           error: (error, stackTrace) => SystemStatusRow(
             name: 'Internet',
-            status: error.toString(),
+            status: 'Unable to check internet connection',
+            statusStyle: const TextStyle(color: Color(0xFFf48395)),
           ),
         );
   }

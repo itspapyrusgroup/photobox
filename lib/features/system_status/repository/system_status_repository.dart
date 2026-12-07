@@ -120,15 +120,24 @@ class SystemStatusRepository {
   Future<NetworkStatusModel> getNetworkStatus(NetworkType type) async {
     final url = type == NetworkType.wifi
         ? 'http://192.168.1.1'
-        : 'http://www.google.com';
+        : 'https://connectivitycheck.gstatic.com/generate_204';
     final start = DateTime.now();
     bool isConnected = false;
 
     try {
-      final res =
-          await http.head(Uri.parse(url)).timeout(const Duration(seconds: 5));
-      isConnected = res.statusCode == 200;
-    } catch (_) {}
+      final res = type == NetworkType.internet
+          ? await http
+              .get(Uri.parse(url))
+              .timeout(const Duration(seconds: 5))
+          : await http
+              .head(Uri.parse(url))
+              .timeout(const Duration(seconds: 5));
+      isConnected = type == NetworkType.internet
+          ? res.statusCode == 204
+          : res.statusCode == 200;
+    } catch (error) {
+      debugPrint('[NetworkStatus] $type connectivity check failed: $error');
+    }
 
     return NetworkStatusModel(
       isConnected: isConnected,

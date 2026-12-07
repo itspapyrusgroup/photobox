@@ -8,6 +8,7 @@ import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
 import 'package:papyrusphotobox/features/camera/viewmodel/camera_viewmodel.dart';
 import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/configurations/view/pages/configurations_page/widgets/camera_disconnected_message.dart';
+import 'package:papyrusphotobox/features/configurations/view/pages/configurations_page/widgets/camera_exposure_settings.dart';
 import 'package:papyrusphotobox/features/configurations/view/pages/configurations_page/widgets/camera_rotation_setting.dart';
 import 'package:papyrusphotobox/features/configurations/view/pages/configurations_page/widgets/section.dart';
 import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture_viewmodel.dart';
@@ -61,6 +62,11 @@ class CameraConfigurationsBody extends ConsumerWidget {
           title: 'Camera Rotation',
           child: CameraRotationSetting(),
         ),
+        if (isLinuxPlatform)
+          const Section(
+            title: 'Camera Image & Exposure Settings',
+            child: CameraExposureSettings(),
+          ),
       ],
     );
   }

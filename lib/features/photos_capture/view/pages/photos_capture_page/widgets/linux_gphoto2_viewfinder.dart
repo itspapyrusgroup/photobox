@@ -9,6 +9,7 @@ import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator.dart'
 import 'package:papyrusphotobox/features/camera/linux_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/camera/linux_gphoto2_http_server.dart';
 import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
+import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture_viewmodel.dart';
 
 class LinuxGPhoto2Viewfinder extends ConsumerStatefulWidget {
   const LinuxGPhoto2Viewfinder({super.key});
@@ -42,6 +43,12 @@ class _LinuxGPhoto2ViewfinderState
 
   @override
   Widget build(BuildContext context) {
+    final isCapturing = ref.watch(
+      photosCaptureViewmodelProvider.select((state) => state.isCapturing),
+    );
+    final isPreviewing = ref.watch(
+      photosCaptureViewmodelProvider.select((state) => state.isPreviewing),
+    );
     final rotationDegrees = ref.watch(
       configurationsViewmodelProvider.select(
         (state) => state.cameraRotation.degrees,
@@ -53,7 +60,10 @@ class _LinuxGPhoto2ViewfinderState
         angle: rotationDegrees * (pi / 180),
         child: Mjpeg(
           stream: 'http://127.0.0.1:${LinuxGPhoto2HttpServer.port}/stream',
-          isLive: true,
+          cacheWidth: 960,
+          // Keep libgphoto2 idle while the captured photo is being decoded
+          // and shown; liveview frames would compete for USB and CPU time.
+          isLive: !isCapturing && !isPreviewing,
           fit: BoxFit.contain,
           loading: (_) => const FullscreenProgressIndicator(
             text: 'Preparing camera preview...',

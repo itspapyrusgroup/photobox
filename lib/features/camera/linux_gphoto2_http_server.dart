@@ -19,6 +19,8 @@ class LinuxGPhoto2HttpServer {
   // panggilan USB (gp_camera_get_summary) tidak berebut kunci dengan
   // capture_preview dan membuat preview berhenti sesaat tiap polling.
   static int _activePreviewStreams = 0;
+  static int _previewGeneration = 0;
+  static HttpResponse? _activePreviewResponse;
   static Map<String, Object?>? _cachedStatusBody;
 
   static Future<void> start() async {
@@ -54,26 +56,26 @@ class LinuxGPhoto2HttpServer {
         final available = await _isAvailable();
         final cameraModel = available ? await _cameraModel() : '';
         final statusBody = <String, Object?>{
-            'data': {
-              'connected': available,
-              'camera': {
-                'storage_devices_summary': '',
-                'device_property_summary': '',
-                'vendor_extension_id': '',
-                'display_formats': '',
-                'serial_number': '',
-                'version': '',
-                'vendor_extension_description': '',
-                'manufacturer': '',
-                'device_capabilities': '',
-                'model': cameraModel,
-                'capture_formats': '',
-              },
+          'data': {
+            'connected': available,
+            'camera': {
+              'storage_devices_summary': '',
+              'device_property_summary': '',
+              'vendor_extension_id': '',
+              'display_formats': '',
+              'serial_number': '',
+              'version': '',
+              'vendor_extension_description': '',
+              'manufacturer': '',
+              'device_capabilities': '',
+              'model': cameraModel,
+              'capture_formats': '',
             },
-            'message': 'success',
-            'status': HttpStatus.ok,
-          };
-        if (available) _cachedStatusBody = statusBody;
+          },
+          'message': 'success',
+          'status': HttpStatus.ok,
+        };
+        _cachedStatusBody = available ? statusBody : null;
         await _sendJson(request.response, HttpStatus.ok, statusBody);
         return;
       }
@@ -350,8 +352,14 @@ class LinuxGPhoto2HttpServer {
       return;
     }
 
+    final cachedData = _cachedStatusBody?['data'];
+    final cameraWasRecentlyAvailable =
+        cachedData is Map && cachedData['connected'] == true;
     try {
-      if (!await _isAvailable()) {
+      // The status provider has already checked the camera before the
+      // viewfinder opens. Reusing that result avoids a second USB round-trip
+      // before the first frame (and after every shutter pause).
+      if (!cameraWasRecentlyAvailable && !await _isAvailable()) {
         await _sendJson(request.response, HttpStatus.serviceUnavailable, {
           'message': 'No libgphoto2 camera is connected.',
           'status': HttpStatus.serviceUnavailable,
@@ -375,16 +383,29 @@ class LinuxGPhoto2HttpServer {
     );
     response.headers.set('Cache-Control', 'no-store');
 
+    final streamGeneration = ++_previewGeneration;
     _activePreviewStreams++;
+    final previousResponse = _activePreviewResponse;
+    if (previousResponse != null) {
+      // A new viewer replaces any stale MJPEG client. Without this, a client
+      // that disconnects during capturePreview can keep competing for the
+      // camera and make the stream progressively slower after each shot.
+      unawaited(_closePreviewResponse(previousResponse));
+    }
+    _activePreviewResponse = response;
     var frames = 0;
     final fpsWatch = Stopwatch()..start();
+    const frameInterval = Duration(milliseconds: 33);
     try {
       while (true) {
+        if (streamGeneration != _previewGeneration) break;
+        final frameWatch = Stopwatch()..start();
         var bytes = await _capturePreview();
+        if (streamGeneration != _previewGeneration) break;
         if (kDebugMode && ++frames % 100 == 0) {
           final fps = 100000 / fpsWatch.elapsedMilliseconds;
           debugPrint('[libgphoto2 HTTP] Preview ${fps.toStringAsFixed(1)} FPS, '
-              'last frame ${bytes.length} bytes');
+              'streams=$_activePreviewStreams, last frame ${bytes.length} bytes');
           fpsWatch.reset();
         }
         if (rotation != 0) {
@@ -402,6 +423,12 @@ class LinuxGPhoto2HttpServer {
         response.add(bytes);
         response.write('\r\n');
         await response.flush();
+        // Pace the stream at up to 30 FPS without adding a full extra frame
+        // delay when capture or transfer already took most of the interval.
+        final remainingFrameTime = frameInterval - frameWatch.elapsed;
+        if (remainingFrameTime > Duration.zero) {
+          await Future<void>.delayed(remainingFrameTime);
+        }
       }
     } on PlatformException catch (error) {
       debugPrint('[libgphoto2 HTTP] Preview stream stopped: ${error.message}');
@@ -409,11 +436,17 @@ class LinuxGPhoto2HttpServer {
       debugPrint('[libgphoto2 HTTP] Preview client disconnected.');
     } on SocketException {
       debugPrint('[libgphoto2 HTTP] Preview client disconnected.');
+    } on StateError {
+      // Closing/replacing an MJPEG response can race with the next frame write.
+      debugPrint('[libgphoto2 HTTP] Preview client disconnected.');
     } on FormatException catch (error) {
       debugPrint('[libgphoto2 HTTP] Preview stream stopped: ${error.message}');
     } finally {
       _activePreviewStreams--;
-      await response.close();
+      if (identical(_activePreviewResponse, response)) {
+        _activePreviewResponse = null;
+      }
+      await _closePreviewResponse(response);
     }
   }
 
@@ -441,6 +474,14 @@ class LinuxGPhoto2HttpServer {
       );
     }
     return bytes;
+  }
+
+  static Future<void> _closePreviewResponse(HttpResponse response) async {
+    try {
+      await response.close();
+    } catch (_) {
+      // It may already be closed by the client or its stream cleanup.
+    }
   }
 
   static Future<({Uint8List bytes, String filename})> _capturePhoto() async {
