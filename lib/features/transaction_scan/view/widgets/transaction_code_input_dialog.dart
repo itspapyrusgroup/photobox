@@ -82,6 +82,7 @@ class _TransactionCodeInputDialogState
     extends State<TransactionCodeInputDialog> {
   static const _prefix = 'CR';
   final TextEditingController _controller = TextEditingController();
+  String? _inputError;
 
   @override
   void dispose() {
@@ -125,6 +126,16 @@ class _TransactionCodeInputDialogState
                       : null,
                   onFieldSubmitted: (_) => _submitCode(),
                 ),
+                if (_inputError != null) ...[
+                  SizedBox(height: 8.h),
+                  Text(
+                    _inputError!,
+                    style: TextStyle(
+                      color: const Color(0xFFf48395),
+                      fontSize: 14.h,
+                    ),
+                  ),
+                ],
                 if (isDesktopPlatform) ...[
                   SizedBox(height: 16.h),
                   OnScreenKeypad(
@@ -162,7 +173,10 @@ class _TransactionCodeInputDialogState
 
   void _submitCode() {
     final text = _controller.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty) {
+      setState(() => _inputError = 'Masukkan kode transaksi terlebih dahulu.');
+      return;
+    }
     // Desktop: field hanya berisi angka; kode lengkap = "CR" + angka (mis. CR075840, tanpa tanda minus).
     Navigator.of(context).pop(isDesktopPlatform ? '$_prefix$text' : text);
   }

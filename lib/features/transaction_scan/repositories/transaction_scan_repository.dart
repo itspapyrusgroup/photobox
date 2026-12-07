@@ -53,9 +53,9 @@ class TransactionScanRepository {
           return Left(
             AppFailure(switch (currentProcess) {
               TransactionStatus.takePicture =>
-                'It looks like something went wrong! Please double-check that you have ordered a service package, then try again.',
+                'Kode transaksi tidak ditemukan atau belum tersedia untuk photobox ini. Periksa kembali kode dan photobox, lalu coba lagi.',
               TransactionStatus.editPhoto =>
-                'Looks like your photo gallery is empty! Capture some moments before you start editing.'
+                'Transaksi tidak ditemukan atau belum memiliki foto untuk diedit. Periksa kode transaksi dan pastikan sesi foto sudah selesai.'
             }),
           );
         }

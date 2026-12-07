@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,18 +54,10 @@ class PackageCard extends ConsumerWidget {
               spacing: 30.h,
               mainAxisSize: MainAxisSize.min,
               children: [
-                FractionallySizedBox(
-                  heightFactor: 1,
-                  child: Image.memory(
-                    convertBase64ImageToBytes(package.image) ?? Uint8List(0),
-                    width: 396.h,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Image.asset(
-                      ImageAssets.placeholder,
-                      width: 396.h,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
+                SizedBox(
+                  width: 396.h,
+                  height: 456.h,
+                  child: _buildPackageImage(),
                 ),
                 SizedBox(
                   width: 430.h,
@@ -152,6 +142,36 @@ class PackageCard extends ConsumerWidget {
 
     return card;
   }
+
+  Widget _buildPackageImage() {
+    final image = package.image?.trim();
+    if (image == null || image.isEmpty) return _packagePlaceholder();
+
+    final uri = Uri.tryParse(image);
+    if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+      return Image.network(
+        image,
+        width: 396.h,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _packagePlaceholder(),
+      );
+    }
+
+    final bytes = convertBase64ImageToBytes(image);
+    if (bytes == null || bytes.isEmpty) return _packagePlaceholder();
+    return Image.memory(
+      bytes,
+      width: 396.h,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => _packagePlaceholder(),
+    );
+  }
+
+  Widget _packagePlaceholder() => Image.asset(
+        ImageAssets.placeholder,
+        width: 396.h,
+        fit: BoxFit.cover,
+      );
 
   Positioned _buildDiscountIndicator() {
     return Positioned(

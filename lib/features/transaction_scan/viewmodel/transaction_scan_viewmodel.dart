@@ -34,10 +34,10 @@ class TransactionGetterViewmodel extends _$TransactionGetterViewmodel {
               currentProcess: transactionStatus,
             );
 
-    res.fold(
-      (l) => state = AsyncValue.error(l, StackTrace.current),
-      (r) => state = const AsyncValue.data(null),
-    );
+    // Invalid codes and booth mismatches are handled inline by the scanner.
+    // Keep this provider in data state so its error widget does not replace
+    // the scanner and prevent another attempt.
+    state = const AsyncValue.data(null);
 
     return res;
   }

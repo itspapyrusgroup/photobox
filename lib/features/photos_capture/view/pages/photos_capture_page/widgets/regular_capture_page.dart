@@ -121,6 +121,18 @@ class _ImageForPortrait extends ConsumerWidget {
               data!.fileBytes,
               height: 785.h,
               fit: BoxFit.contain,
+              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                if (frame != null) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (context.mounted) {
+                      ref
+                          .read(photosCaptureViewmodelProvider.notifier)
+                          .onPreviewImageRendered(lastPhotoPath);
+                    }
+                  });
+                }
+                return child;
+              },
               errorBuilder: (context, error, stackTrace) => Image.asset(
                 ImageAssets.placeholder,
                 height: 785.h,
@@ -153,6 +165,18 @@ class _ImageForLandscape extends ConsumerWidget {
                 data!.fileBytes,
                 height: 785.h,
                 fit: BoxFit.contain,
+                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                  if (frame != null) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) {
+                        ref
+                            .read(photosCaptureViewmodelProvider.notifier)
+                            .onPreviewImageRendered(lastPhotoPath);
+                      }
+                    });
+                  }
+                  return child;
+                },
                 errorBuilder: (context, error, stackTrace) => Image.asset(
                   ImageAssets.placeholder,
                   height: 785.h,

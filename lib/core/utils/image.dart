@@ -77,69 +77,36 @@ Future<Uint8List> scaleDownImage(
   Uint8List imageBytes,
   int? maxDimension,
 ) async {
-  // 1. Handle edge case: No target dimension provided
-  if (maxDimension == null) {
-    debugPrint(
-        "Scale down requested with no dimension. Returning original image.");
-    return imageBytes;
-  }
+  if (maxDimension == null) return imageBytes;
 
-  // 2. Decode the image
-  img.Image? originalImage = img.decodeImage(imageBytes);
+  // Decode and resize off the UI isolate so capture previews stay responsive.
+  return compute(_scaleDownImage, {
+    'imageBytes': imageBytes,
+    'maxDimension': maxDimension,
+  });
+}
 
+Uint8List _scaleDownImage(Map<String, Object> arguments) {
+  final imageBytes = arguments['imageBytes']! as Uint8List;
+  final maxDimension = arguments['maxDimension']! as int;
+  final originalImage = img.decodeImage(imageBytes);
   if (originalImage == null) {
     throw ArgumentError(
-        "Could not decode image bytes. Input might be corrupted or not a supported format.");
+      'Could not decode image bytes. Input might be corrupted or unsupported.',
+    );
   }
 
-  final int currentWidth = originalImage.width;
-  final int currentHeight = originalImage.height;
+  final largerDimension = max(originalImage.width, originalImage.height);
+  if (largerDimension <= maxDimension) return imageBytes;
 
-  // 3. Determine if downscaling is needed
-  // Resize is needed ONLY if the larger dimension exceeds maxDimension
-  int largerDimension = max(currentWidth, currentHeight);
-  bool needsScaleDown = largerDimension > maxDimension;
-
-  // If no scaling down is needed, return original
-  if (!needsScaleDown) {
-    debugPrint(
-        "Image dimensions (${currentWidth}x$currentHeight) are already within target bound ($maxDimension) for downscaling. Returning original image.");
-    return imageBytes;
-  }
-
-  // 4. Calculate target dimensions for downscaling while maintaining aspect ratio
-  debugPrint(
-      "Downscaling needed for image (${currentWidth}x$currentHeight) to fit within target dimension ($maxDimension). Preserving aspect ratio.");
-
-  // Calculate the scaling factor based on the larger dimension
-  double finalScale = maxDimension / largerDimension;
-
-  // Calculate final dimensions based on the chosen scale factor
-  int targetWidth = (currentWidth * finalScale).round();
-  int targetHeight = (currentHeight * finalScale).round();
-
-  // Ensure target dimensions are at least 1 pixel (important for very small scales)
-  targetWidth = max(1, targetWidth);
-  targetHeight = max(1, targetHeight);
-
-  debugPrint(
-      "Calculated target size for downscaling: ${targetWidth}x$targetHeight based on minimum scale $finalScale");
-
-  // 5. Perform resizing using the calculated dimensions
-  img.Image resizedImage = img.copyResize(
+  final scale = maxDimension / largerDimension;
+  final resizedImage = img.copyResize(
     originalImage,
-    width: targetWidth,
-    height: targetHeight,
-    interpolation:
-        img.Interpolation.average, // 'average' is often good for downscaling
+    width: max(1, (originalImage.width * scale).round()),
+    height: max(1, (originalImage.height * scale).round()),
+    interpolation: img.Interpolation.average,
   );
-
-  // 6. Encode the resized image back to Uint8List (JPG)
-  List<int> encodedBytes = img.encodeJpg(resizedImage);
-
-  debugPrint(
-      "Image successfully scaled down to ${resizedImage.width}x${resizedImage.height}.");
-  return Uint8List.fromList(encodedBytes);
+  return Uint8List.fromList(img.encodeJpg(resizedImage));
 }
 
 /// Rotates an image represented by [imageBytes].
@@ -189,6 +156,86 @@ Future<Uint8List?> rotateImage(Uint8List imageBytes, int degrees) async {
   }
 }
 
+/// Applies the configured quarter-turn rotation and ensures the saved image
+/// has portrait dimensions. Some cameras return a portrait frame even when
+/// the configured rotation is 90 or 270 degrees, so blindly rotating those
+/// bytes would turn the result back into landscape.
+Future<Uint8List?> rotateImageToPortrait(
+  Uint8List imageBytes,
+  int degrees, {
+  String? sourceExtension,
+}) async {
+  if (imageBytes.isEmpty || !const [90, 270].contains(degrees)) return null;
+  final dimensions = _readEncodedImageDimensions(imageBytes);
+  if (dimensions != null && dimensions[0] <= dimensions[1]) return imageBytes;
+
+  try {
+    return await compute(_rotateToPortraitIsolate, {
+      'bytes': imageBytes,
+      'degrees': degrees,
+      'sourceExtension': sourceExtension?.toLowerCase(),
+    });
+  } catch (error) {
+    debugPrint('Error ensuring portrait camera image: $error');
+    return null;
+  }
+}
+
+/// Reads dimensions from PNG and JPEG headers without decoding the full image.
+List<int>? _readEncodedImageDimensions(Uint8List bytes) {
+  if (bytes.length >= 24 &&
+      bytes[0] == 0x89 &&
+      bytes[1] == 0x50 &&
+      bytes[2] == 0x4e &&
+      bytes[3] == 0x47) {
+    int readUint32(int offset) =>
+        (bytes[offset] << 24) |
+        (bytes[offset + 1] << 16) |
+        (bytes[offset + 2] << 8) |
+        bytes[offset + 3];
+    return [readUint32(16), readUint32(20)];
+  }
+
+  if (bytes.length < 4 || bytes[0] != 0xff || bytes[1] != 0xd8) return null;
+  const frameHeaders = {
+    0xc0,
+    0xc1,
+    0xc2,
+    0xc3,
+    0xc5,
+    0xc6,
+    0xc7,
+    0xc9,
+    0xca,
+    0xcb,
+    0xcd,
+    0xce,
+    0xcf,
+  };
+  var offset = 2;
+  while (offset + 3 < bytes.length) {
+    if (bytes[offset] != 0xff) return null;
+    while (offset < bytes.length && bytes[offset] == 0xff) {
+      offset++;
+    }
+    if (offset >= bytes.length) return null;
+    final marker = bytes[offset++];
+    if (marker == 0xda || marker == 0xd9) return null;
+    if (marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 1 >= bytes.length) return null;
+
+    final segmentLength = (bytes[offset] << 8) | bytes[offset + 1];
+    if (segmentLength < 2 || offset + segmentLength > bytes.length) return null;
+    if (frameHeaders.contains(marker) && segmentLength >= 7) {
+      final height = (bytes[offset + 3] << 8) | bytes[offset + 4];
+      final width = (bytes[offset + 5] << 8) | bytes[offset + 6];
+      return [width, height];
+    }
+    offset += segmentLength;
+  }
+  return null;
+}
+
 // --- Isolate Function ---
 // This function runs in a separate isolate.
 // It must be a top-level function or a static method.
@@ -222,6 +269,68 @@ Uint8List? _rotateIsolate(Map<String, dynamic> data) {
   } catch (e) {
     // Catch potential errors during decode/rotate/encode
     debugPrint('Isolate Error during image processing: $e');
+    return null;
+  }
+}
+
+/// Memperkecil foto untuk diunggah bila ukurannya melebihi [maxBytes] (mis. PNG hasil rotasi yang bisa
+/// puluhan MB): sisi terpanjang dibatasi [maxDimension] lalu dikodekan JPEG kualitas 88. Foto yang sudah
+/// kecil dikembalikan apa adanya; bila gagal diproses, foto asli dikembalikan. Dikerjakan di isolate lain
+/// agar UI tidak membeku.
+Future<Uint8List> shrinkImageForUpload(
+  Uint8List bytes, {
+  int maxBytes = 12 * 1024 * 1024,
+  int maxDimension = 5000,
+}) async {
+  if (bytes.length <= maxBytes) return bytes;
+  try {
+    final out = await compute(_shrinkImageSync, <Object>[bytes, maxDimension]);
+    debugPrint(
+        '[shrinkImageForUpload] ${bytes.length} -> ${out.length} byte');
+    return out.length < bytes.length ? out : bytes;
+  } catch (e) {
+    debugPrint('[shrinkImageForUpload] gagal, memakai foto asli: $e');
+    return bytes;
+  }
+}
+
+Uint8List _shrinkImageSync(List<Object> args) {
+  final bytes = args[0] as Uint8List;
+  final maxDimension = args[1] as int;
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) return bytes;
+  var image = decoded;
+  final longer = max(image.width, image.height);
+  if (longer > maxDimension) {
+    final scale = maxDimension / longer;
+    image = img.copyResize(
+      image,
+      width: max(1, (image.width * scale).round()),
+      height: max(1, (image.height * scale).round()),
+      interpolation: img.Interpolation.average,
+    );
+  }
+  return Uint8List.fromList(img.encodeJpg(image, quality: 88));
+}
+
+Uint8List? _rotateToPortraitIsolate(Map<String, dynamic> data) {
+  final Uint8List bytes = data['bytes'] as Uint8List;
+  final int degrees = data['degrees'] as int;
+  final String? sourceExtension = data['sourceExtension'] as String?;
+  try {
+    final decodedImage = img.decodeImage(bytes);
+    if (decodedImage == null) return null;
+
+    if (decodedImage.width <= decodedImage.height) return bytes;
+
+    final portraitImage =
+        img.copyRotate(decodedImage, angle: degrees.toDouble());
+    if (sourceExtension == 'jpg' || sourceExtension == 'jpeg') {
+      return Uint8List.fromList(img.encodeJpg(portraitImage, quality: 95));
+    }
+    return Uint8List.fromList(img.encodePng(portraitImage));
+  } catch (error) {
+    debugPrint('Isolate error ensuring portrait image: $error');
     return null;
   }
 }

@@ -15,6 +15,9 @@ cmake_policy(SET CMP0063 NEW)
 
 # Load bundled libraries from the lib/ directory relative to the binary.
 set(CMAKE_INSTALL_RPATH "$ORIGIN/lib")
+# Avoid a post-link RPATH rewrite that CMake cannot perform with Ninja on
+# some Linux toolchains. The bundled executable already uses this install RPATH.
+set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
 
 # Root filesystem for cross-building.
 if(FLUTTER_TARGET_PLATFORM_SYSROOT)

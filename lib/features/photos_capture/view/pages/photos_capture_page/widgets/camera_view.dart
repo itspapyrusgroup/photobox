@@ -13,12 +13,27 @@ import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_captur
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/camera_viewfinder.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/dedicated_camera_viewfinder.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/linux_gphoto2_viewfinder.dart';
+import 'package:papyrusphotobox/features/system_status/repository/system_status_repository.dart';
+import 'package:papyrusphotobox/features/system_status/viewmodel/system_status_viewmodel.dart';
 import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture_viewmodel.dart';
 
 class CameraView extends ConsumerWidget {
   const CameraView({super.key});
 
   Future<void> _capture(WidgetRef ref) async {
+    final internetConnected = ref
+            .read(networkStatusViewmodelProvider(NetworkType.internet))
+            .valueOrNull
+            ?.isConnected ==
+        true;
+    if (!internetConnected) {
+      ScaffoldMessenger.of(ref.context).showSnackBar(
+        const SnackBar(
+          content: Text('Internet tidak terhubung. Foto belum bisa diambil.'),
+        ),
+      );
+      return;
+    }
     ref.read(photosCaptureViewmodelProvider.notifier).startCaptureWithTimer();
   }
 
@@ -56,6 +71,10 @@ class CameraView extends ConsumerWidget {
         ref.watch(photosCaptureViewmodelProvider.select((v) => v.isCapturing));
     final isPreviewing =
         ref.watch(photosCaptureViewmodelProvider.select((v) => v.isPreviewing));
+    final internetStatus = ref.watch(
+      networkStatusViewmodelProvider(NetworkType.internet),
+    );
+    final isInternetConnected = internetStatus.valueOrNull?.isConnected == true;
 
     final isIntegratedCameraReady = ref.watch(photosCaptureViewmodelProvider
         .select((v) => v.camController?.value.isInitialized == true));
@@ -115,6 +134,7 @@ class CameraView extends ConsumerWidget {
                 : isIntegratedCameraReady));
     final showCaptureCountdown = canTakePhoto && isCaptureCountdownRunning;
     final showCaptureButton = isSessionActive &&
+        isInternetConnected &&
         canTakePhoto &&
         (capturedPhotosCount == 0 || !continuousCapturing) &&
         !isCaptureCountdownRunning &&
@@ -145,6 +165,26 @@ class CameraView extends ConsumerWidget {
                   onTap: () => _capture(ref),
                   startMode: capturedPhotosCount == 0,
                 ),
+              ),
+            ),
+          ),
+        if (!isInternetConnected)
+          Positioned(
+            left: 24.h,
+            right: 24.h,
+            bottom: 48.h,
+            child: Text(
+              internetStatus.isLoading
+                  ? 'Memeriksa koneksi internet...'
+                  : 'Internet terputus. Sambungkan internet untuk mengambil foto.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: MyColors.white,
+                fontSize: 20.h,
+                fontWeight: FontWeight.w600,
+                shadows: const [
+                  Shadow(color: Colors.black87, blurRadius: 8),
+                ],
               ),
             ),
           ),
