@@ -30,6 +30,8 @@ class CloudPhotoRepository {
   final Ref _ref;
 
   String _errorMessage(http.Response res) {
+    // 413 dijawab nginx dengan HTML, bukan JSON.
+    if (res.statusCode == 413) return 'Photo is too large for the server (HTTP 413)';
     try {
       final body = jsonDecode(res.body);
       if (body is Map<String, dynamic> && body['message'] is String) {
@@ -73,11 +75,17 @@ class CloudPhotoRepository {
     required Uint8List bytes,
     bool isLocked = false,
   }) async {
+    // Foto besar (mis. PNG hasil rotasi puluhan MB) diperkecil dulu agar tidak ditolak server (413).
+    bytes = await shrinkImageForUpload(bytes);
     await _acquireUploadSlot();
     try {
       var result = await _uploadOnce(
           transactionId: transactionId, bytes: bytes, isLocked: isLocked);
-      for (var i = 1; i <= _uploadRetries && result.isLeft(); i++) {
+      for (var i = 1;
+          i <= _uploadRetries &&
+              result.isLeft() &&
+              !result.fold((l) => l.message.contains('413'), (_) => false);
+          i++) {
         await Future.delayed(Duration(seconds: i));
         result = await _uploadOnce(
             transactionId: transactionId, bytes: bytes, isLocked: isLocked);

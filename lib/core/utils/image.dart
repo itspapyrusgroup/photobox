@@ -273,6 +273,46 @@ Uint8List? _rotateIsolate(Map<String, dynamic> data) {
   }
 }
 
+/// Memperkecil foto untuk diunggah bila ukurannya melebihi [maxBytes] (mis. PNG hasil rotasi yang bisa
+/// puluhan MB): sisi terpanjang dibatasi [maxDimension] lalu dikodekan JPEG kualitas 88. Foto yang sudah
+/// kecil dikembalikan apa adanya; bila gagal diproses, foto asli dikembalikan. Dikerjakan di isolate lain
+/// agar UI tidak membeku.
+Future<Uint8List> shrinkImageForUpload(
+  Uint8List bytes, {
+  int maxBytes = 12 * 1024 * 1024,
+  int maxDimension = 5000,
+}) async {
+  if (bytes.length <= maxBytes) return bytes;
+  try {
+    final out = await compute(_shrinkImageSync, <Object>[bytes, maxDimension]);
+    debugPrint(
+        '[shrinkImageForUpload] ${bytes.length} -> ${out.length} byte');
+    return out.length < bytes.length ? out : bytes;
+  } catch (e) {
+    debugPrint('[shrinkImageForUpload] gagal, memakai foto asli: $e');
+    return bytes;
+  }
+}
+
+Uint8List _shrinkImageSync(List<Object> args) {
+  final bytes = args[0] as Uint8List;
+  final maxDimension = args[1] as int;
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) return bytes;
+  var image = decoded;
+  final longer = max(image.width, image.height);
+  if (longer > maxDimension) {
+    final scale = maxDimension / longer;
+    image = img.copyResize(
+      image,
+      width: max(1, (image.width * scale).round()),
+      height: max(1, (image.height * scale).round()),
+      interpolation: img.Interpolation.average,
+    );
+  }
+  return Uint8List.fromList(img.encodeJpg(image, quality: 88));
+}
+
 Uint8List? _rotateToPortraitIsolate(Map<String, dynamic> data) {
   final Uint8List bytes = data['bytes'] as Uint8List;
   final int degrees = data['degrees'] as int;
