@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' show max;
 import 'dart:ui' as ui;
 
 import 'package:collection/collection.dart';
@@ -14,6 +13,7 @@ import 'package:papyrusphotobox/core/constants/env.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/model/photo_file_model.dart';
+import 'package:papyrusphotobox/core/model/photo_path_model.dart';
 import 'package:papyrusphotobox/core/model/transaction_model.dart';
 import 'package:papyrusphotobox/core/providers/branch_notifier.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
@@ -38,6 +38,7 @@ import 'package:papyrusphotobox/features/editing/model/photos_submit_request_mod
 import 'package:papyrusphotobox/features/editing/model/sticker_category_model.dart';
 import 'package:papyrusphotobox/features/editing/model/sticker_model.dart';
 import 'package:papyrusphotobox/features/editing/model/submitted_photo_model.dart';
+import 'package:papyrusphotobox/features/editing/viewmodel/canvas_export.dart';
 import 'package:papyrusphotobox/features/editing/repositories/cloud_photo_repository.dart';
 import 'package:papyrusphotobox/features/photos_capture/viewmodel/cloud_capture_upload.dart';
 import 'package:papyrusphotobox/features/editing/repositories/editing_repository.dart';
@@ -903,28 +904,39 @@ class CanvasUploadAndSubmissionViewmodel
     ref.read(isCanvasListVisibleProvider.notifier).setVisibility(true);
     await Future.delayed(const Duration(seconds: 1));
 
-    final canvasBytes = await Future.wait(canvases.map((canvas) {
-      return _saveImageToGallery(ref, canvas.id);
-    }));
-
-    ref.read(isCanvasListVisibleProvider.notifier).setVisibility(false);
-
     final cloudMode =
         ref.read(configurationsNotifierProvider).environment.cloudPhotos;
-    final uploadRes = cloudMode
-        ? await Future.wait(canvasBytes.map(
-            (bytes) => ref.read(cloudPhotoRepositoryProvider).upload(
-                transactionId: transaction.transactionId, bytes: bytes!),
-          ))
-        : await Future.wait(canvasBytes.mapIndexed(
-            (i, bytes) => ref
-                .read(dedicatedCameraRepositoryProvider)
-                .uploadImage(
-                    bytes: bytes!,
-                    filename: 'CANVAS_$i',
-                    path: ref.read(
-                        photosFolderProvider(transaction.transactionCode))),
-          ));
+
+    // Satu kanvas pada satu waktu: ambil gambar -> unggah -> lepas byte-nya, baru kanvas berikutnya. Sebelumnya semua kanvas
+    // diambil paralel (PNG belasan MB + gambar mentah puluhan MB masing-masing) sehingga tab kehabisan memori dan aplikasi
+    // dimatikan sistem tanpa pesan error.
+    final uploadRes = <Either<Failure, PhotoPathModel>>[];
+    try {
+      for (final (i, canvas) in canvases.indexed) {
+        final bytes = await _saveImageToGallery(ref, canvas.id);
+        if (bytes == null || bytes.isEmpty) {
+          uploadRes.add(Left(AppFailure('Gagal mengambil gambar kanvas ${i + 1}')));
+          break;
+        }
+        debugPrint('[canvas] ${i + 1}/${canvases.length} siap diunggah: ${bytes.length} byte');
+        final r = cloudMode
+            ? await ref
+                .read(cloudPhotoRepositoryProvider)
+                .upload(transactionId: transaction.transactionId, bytes: bytes)
+            : await ref.read(dedicatedCameraRepositoryProvider).uploadImage(
+                bytes: bytes,
+                filename: 'CANVAS_$i',
+                path: ref.read(
+                    photosFolderProvider(transaction.transactionCode)));
+        uploadRes.add(r);
+        if (r.isLeft()) break;
+      }
+    } catch (e, st) {
+      debugPrint('[canvas] gagal menyimpan hasil edit: $e\n$st');
+      uploadRes.add(Left(AppFailure('Gagal menyimpan hasil edit: $e')));
+    } finally {
+      ref.read(isCanvasListVisibleProvider.notifier).setVisibility(false);
+    }
 
     res = res.copyWith(upload: uploadRes);
 
@@ -984,18 +996,22 @@ class CanvasUploadAndSubmissionViewmodel
         return null;
       }
 
-      // Capture the image
-      // Export at print-ready resolution. The 2000 px cap made images look
-      // pixelated on larger print layouts even when source photos were full size.
-      const maxDim = 4000;
-      final calculatedPixelRatio =
-          maxDim / max(boundary.size.width, boundary.size.height);
-      final ui.Image image =
-          await boundary.toImage(pixelRatio: calculatedPixelRatio);
-
-      // Convert the image to byte data in PNG format
-      final ByteData? byteData =
-          await image.toByteData(format: ui.ImageByteFormat.png);
+      final maxDim = canvasExportMaxDim(
+          isAndroid: defaultTargetPlatform == TargetPlatform.android);
+      final pixelRatio = canvasExportPixelRatio(
+          boundary.size.width, boundary.size.height, maxDim);
+      if (pixelRatio == null) {
+        debugPrint("Error: invalid canvas size ${boundary.size}.");
+        return null;
+      }
+      final ui.Image image = await boundary.toImage(pixelRatio: pixelRatio);
+      final ByteData? byteData;
+      try {
+        // Convert the image to byte data in PNG format
+        byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      } finally {
+        image.dispose(); // lepaskan memori native segera, jangan menunggu GC
+      }
 
       if (byteData == null) {
         debugPrint("Error: Could not convert image to byte data.");
