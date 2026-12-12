@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image/image.dart' as img;
 import 'package:http/http.dart' as http;
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/providers/branch_notifier.dart';
@@ -20,15 +21,20 @@ final getDocumentThumbnailProvider =
     FutureProvider.family<Uint8List?, String?>((ref, objectPath) async {
   if (objectPath == null) return null;
 
-  final env = ref.read(configurationsNotifierProvider).environment;
-  final headers = await ref.read(requiredHttpHeadersProvider.future);
-  final branchId = ref.watch(branchNotifierProvider.select((v) => v?.branchId));
-  if (branchId == null) return null;
-
   // Akhiran ".w440" (bukan "?w=440"): "?" tidak valid di nama berkas Windows.
   final cacheKey = '$objectPath.w$documentThumbnailWidth';
   final cached = await getDocumentFromCache(cacheKey);
-  if (cached != null) return cached;
+  if (cached != null) {
+    if (img.decodeImage(cached) != null) return cached;
+    debugPrint('[doc] removing invalid cached thumbnail for $objectPath');
+    await removeDocumentFromCache(cacheKey);
+  }
+
+  final branchId = ref.watch(branchNotifierProvider.select((v) => v?.branchId));
+  if (branchId == null) return null;
+
+  final env = ref.read(configurationsNotifierProvider).environment;
+  final headers = await ref.read(requiredHttpHeadersProvider.future);
 
   final res = await http.get(
     Uri.parse('${env.bffApiUrl}/document').replace(
@@ -49,6 +55,9 @@ final getDocumentThumbnailProvider =
     );
   }
 
+  if (img.decodeImage(res.bodyBytes) == null) {
+    throw StateError('Invalid image data returned for background thumbnail.');
+  }
   await saveDocumentToCache(cacheKey, res.bodyBytes);
   return res.bodyBytes;
 });

@@ -11,3 +11,7 @@ Future<bool> saveDocumentToCache(String objectPath, Uint8List data) async {
   _documents[objectPath] = data;
   return true;
 }
+
+Future<void> removeDocumentFromCache(String objectPath) async {
+  _documents.remove(objectPath);
+}

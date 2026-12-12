@@ -2,7 +2,7 @@ name: papyrusphotobox
 description: "Papyrus Photobox Flutter project reconstructed from the 1.1.0 Android release and matching workspace source."
 publish_to: "none"
 
-version: 1.1.0+44
+version: 1.2.0+45
 
 environment:
   sdk: ^3.6.0

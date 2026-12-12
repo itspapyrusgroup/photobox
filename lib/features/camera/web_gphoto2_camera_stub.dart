@@ -1,5 +1,28 @@
 import 'dart:typed_data';
 
+class WebGPhoto2CameraSetting {
+  const WebGPhoto2CameraSetting({
+    required this.name,
+    required this.label,
+    required this.value,
+    required this.choices,
+    required this.isRange,
+    required this.rangeMin,
+    required this.rangeMax,
+    required this.rangeStep,
+    required this.rangeValue,
+  });
+  final String name;
+  final String label;
+  final String value;
+  final List<String> choices;
+  final bool isRange;
+  final double rangeMin;
+  final double rangeMax;
+  final double rangeStep;
+  final double rangeValue;
+}
+
 class WebGPhoto2Camera {
   const WebGPhoto2Camera();
 
@@ -18,6 +41,15 @@ class WebGPhoto2Camera {
   Future<Uint8List> capturePreview() async {
     throw UnsupportedError('Web-gPhoto2 is only available in a browser.');
   }
+
+  Future<List<WebGPhoto2CameraSetting>> getSettings() async =>
+      throw UnsupportedError(
+          'Camera settings are only available in a browser.');
+
+  Future<void> setSetting(
+          {required String name, required String value}) async =>
+      throw UnsupportedError(
+          'Camera settings are only available in a browser.');
 
   Future<String> choosePhotosDirectory() async {
     throw UnsupportedError(

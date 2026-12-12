@@ -11,3 +11,6 @@ Future<Uint8List?> getDocumentFromCache(String objectPath) =>
 
 Future<bool> saveDocumentToCache(String objectPath, Uint8List data) =>
     implementation.saveDocumentToCache(objectPath, data);
+
+Future<void> removeDocumentFromCache(String objectPath) =>
+    implementation.removeDocumentFromCache(objectPath);

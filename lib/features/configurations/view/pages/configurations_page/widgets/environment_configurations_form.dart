@@ -6,6 +6,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
+import 'package:papyrusphotobox/core/providers/photos_folder.dart';
 import 'package:papyrusphotobox/core/repositories/photobooth_workflow_repository.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
@@ -77,6 +78,7 @@ class _EnvironmentConfigurationsFormState
           photosPath: _photosPathController.text,
           cloudPhotos: _cloudPhotos,
         ));
+    if (!mounted) return;
 
     res.fold(
       (l) => debugPrint('Save error: $l'),
@@ -116,7 +118,9 @@ class _EnvironmentConfigurationsFormState
       return;
     }
 
-    final folderPath = await _chooseLocalPhotosFolder();
+    final folderPath = isWebPlatform
+        ? _webActiveTransactionPhotoFolder(container)
+        : await _chooseLocalPhotosFolder();
     if (!mounted || folderPath == null) return;
 
     setState(() => _isRetryingCloudUpload = true);
@@ -134,7 +138,8 @@ class _EnvironmentConfigurationsFormState
       });
       if (failure != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Upload ulang ke S3 gagal: ${failure.message}')),
+          SnackBar(
+              content: Text('Upload ulang ke S3 gagal: ${failure.message}')),
         );
         return;
       }
@@ -179,13 +184,17 @@ class _EnvironmentConfigurationsFormState
   Future<String?> _chooseLocalPhotosFolder() async {
     if (!isLinuxPlatform) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih folder lokal hanya tersedia di Linux.')),
+        const SnackBar(
+            content: Text('Pilih folder lokal hanya tersedia di Linux.')),
       );
       return null;
     }
 
     for (final command in [
-      ('zenity', ['--file-selection', '--directory', '--title=Pilih folder foto']),
+      (
+        'zenity',
+        ['--file-selection', '--directory', '--title=Pilih folder foto']
+      ),
       ('kdialog', ['--getexistingdirectory', '.', 'Pilih folder foto']),
     ]) {
       try {
@@ -204,11 +213,27 @@ class _EnvironmentConfigurationsFormState
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Pemilih folder tidak tersedia (pasang zenity atau kdialog).'),
+          content: Text(
+              'Pemilih folder tidak tersedia (pasang zenity atau kdialog).'),
         ),
       );
     }
     return null;
+  }
+
+  String? _webActiveTransactionPhotoFolder(ProviderContainer container) {
+    final transactionCode = container
+        .read(photoboothWorkflowViewmodelProvider)
+        .transaction
+        .transactionCode
+        .trim();
+    if (transactionCode.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Transaksi aktif tidak tersedia di Web.')),
+      );
+      return null;
+    }
+    return container.read(photosFolderProvider(transactionCode));
   }
 
   Widget _photosPathField() {

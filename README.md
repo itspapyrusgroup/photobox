@@ -98,10 +98,13 @@ fvm flutter run -d windows
 ## Web DSLR capture
 
 The web build uses [`web-gphoto2`](https://github.com/GoogleChromeLabs/web-gphoto2)
-to capture JPEG or PNG photos from supported DSLR cameras over USB. The camera
-connects directly to the browser with WebUSB. The Flutter development server
-adds the cross-origin isolation headers required by WebAssembly through
-`web_dev_config.yaml`; deployed web servers must provide the same headers. Port
+to capture JPEG or PNG photos from supported DSLR cameras over USB in browsers
+that support WebUSB and cross-origin isolation (such as Chrome and Edge). Other
+browsers use the standard browser camera permission (`getUserMedia`) to capture
+from an available webcam. DSLR controls such as ISO and shutter speed require
+the WebUSB path. Camera access requires HTTPS or localhost. The Flutter
+development server adds the cross-origin isolation headers required by
+WebAssembly through `web_dev_config.yaml`; deployed web servers must provide the same headers. Port
 8080 runs the local camera API for storing captured photos and can proxy the
 Flutter development server, but it is not required just to connect a DSLR.
 
@@ -142,9 +145,9 @@ Start `node server-web.mjs` in one terminal; it serves `build/web` on port
 `npm run serve:camera-api` (in PowerShell, first run
 `$env:FLUTTER_WEB_PORT = "8082"`). Open `http://127.0.0.1:8080`; this proxy
 provides the photo upload and preview APIs on the same origin as the web app.
-The Photos Path **Browse** button opens the browser's local folder picker; on
-supported browsers, captured images are saved there and also uploaded to the
-web photo API for the app workflow.
+The Photos Path **Browse** button optionally selects a browser-accessible local
+folder. Captures are stored through the web photo API for the app workflow;
+when browser folder access is available, the app also saves a local copy there.
 
 To create an optimized release build:
 

@@ -1,8 +1,9 @@
 import 'dart:math' show max;
 
-/// Sisi terpanjang hasil ekspor kanvas (px). Tab Android punya memori terbatas (sering terpakai >90%), jadi dibatasi
-/// 3000 px; desktop tetap 4000 px untuk cetak. Nilai 4000 px di Android membuat aplikasi dimatikan sistem saat simpan.
-const int kCanvasExportMaxDimAndroid = 3000;
+/// Sisi terpanjang hasil ekspor kanvas (px). Perangkat Android dengan RAM terbatas
+/// dapat kehabisan memori saat merender dan mengonversi PNG, jadi dibatasi 2048 px.
+/// Desktop tetap 4000 px untuk cetak.
+const int kCanvasExportMaxDimAndroid = 2048;
 const int kCanvasExportMaxDimDesktop = 4000;
 
 int canvasExportMaxDim({required bool isAndroid}) =>

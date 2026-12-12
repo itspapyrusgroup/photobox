@@ -25,9 +25,11 @@ class _FormState extends ConsumerState<BoothConfigurationForm> {
   void _onSave() async {
     if (!_formKey.currentState!.validate()) return;
 
+    FocusManager.instance.primaryFocus?.unfocus();
     final result = await ref
         .read(boothNameSubmissionViewmodelProvider.notifier)
         .saveBoothName(_boothNameController.text);
+    if (!mounted) return;
 
     result.fold(
       (l) => debugPrint('Save error: $l'),

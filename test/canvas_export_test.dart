@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:papyrusphotobox/features/editing/viewmodel/canvas_export.dart';
 
 void main() {
-  test('Android dibatasi 3000 px, desktop 4000 px', () {
-    expect(canvasExportMaxDim(isAndroid: true), 3000);
+  test('Android dibatasi 2048 px, desktop 4000 px', () {
+    expect(canvasExportMaxDim(isAndroid: true), 2048);
     expect(canvasExportMaxDim(isAndroid: false), 4000);
   });
 

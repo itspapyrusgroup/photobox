@@ -62,7 +62,8 @@ class CameraConfigurationsBody extends ConsumerWidget {
           title: 'Camera Rotation',
           child: CameraRotationSetting(),
         ),
-        if (isLinuxPlatform)
+        if (isLinuxPlatform ||
+            (isWebPlatform && ref.watch(webGPhoto2CameraConnectedProvider)))
           const Section(
             title: 'Camera Image & Exposure Settings',
             child: CameraExposureSettings(),
@@ -124,7 +125,7 @@ class _WebCameraConnectionStatusState
               height: 18.h,
               child: const CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.usb),
+          : const Icon(Icons.photo_camera),
       label: Text(
         _isUpdating
             ? 'Connecting...'

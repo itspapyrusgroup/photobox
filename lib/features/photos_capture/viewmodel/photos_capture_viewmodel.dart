@@ -329,14 +329,14 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
 
     var bytes = image.bytes;
     if (_cameraRotation.degrees != 0) {
-      final rotated = _cameraRotation.degrees == 90 ||
-              _cameraRotation.degrees == 270
-          ? await image_utils.rotateImageToPortrait(
-              bytes,
-              _cameraRotation.degrees,
-              sourceExtension: extension,
-            )
-          : await image_utils.rotateImage(bytes, _cameraRotation.degrees);
+      final rotated =
+          _cameraRotation.degrees == 90 || _cameraRotation.degrees == 270
+              ? await image_utils.rotateImageToPortrait(
+                  bytes,
+                  _cameraRotation.degrees,
+                  sourceExtension: extension,
+                )
+              : await image_utils.rotateImage(bytes, _cameraRotation.degrees);
       if (rotated == null) {
         throw StateError('Could not rotate the captured camera image.');
       }
@@ -348,11 +348,6 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
         ref.read(photosFolderProvider(state.transaction.transactionCode));
     final filename =
         '${state.transaction.transactionCode}_${state.capturedPhotoPaths.length}';
-    await const WebGPhoto2Camera().savePhotoLocally(
-      path: photosPath,
-      filename: '$filename.$extension',
-      bytes: bytes,
-    );
     final result =
         await ref.read(dedicatedCameraRepositoryProvider).uploadImage(
               path: photosPath,
@@ -360,7 +355,21 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
               bytes: bytes,
               fileExtension: extension,
             );
-    return result.fold((failure) => throw failure, (photo) => photo);
+    final photo = result.fold((failure) => throw failure, (photo) => photo);
+
+    // The same-origin Camera API is the Web equivalent of Linux's configured
+    // photo folder and is required for preview and the later S3 upload. A
+    // browser-selected folder is only an optional extra copy.
+    try {
+      await const WebGPhoto2Camera().savePhotoLocally(
+        path: photosPath,
+        filename: '$filename.$extension',
+        bytes: bytes,
+      );
+    } catch (error) {
+      debugPrint('[Web camera] Optional local copy was skipped: $error');
+    }
+    return photo;
   }
 
   Future<void> capture() async {

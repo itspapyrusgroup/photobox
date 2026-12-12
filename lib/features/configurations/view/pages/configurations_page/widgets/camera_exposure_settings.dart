@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/features/camera/linux_gphoto2_camera.dart';
+import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
 
 class CameraExposureSettings extends StatefulWidget {
   const CameraExposureSettings({super.key});
 
   @override
-  State<CameraExposureSettings> createState() =>
-      _CameraExposureSettingsState();
+  State<CameraExposureSettings> createState() => _CameraExposureSettingsState();
 }
 
 class _CameraExposureSettingsState extends State<CameraExposureSettings> {
   final _camera = const LinuxGPhoto2Camera();
-  List<LinuxGPhoto2CameraSetting> _settings = const [];
+  List<_CameraSetting> _settings = const [];
   bool _isLoading = true;
   String? _error;
   String? _updating;
@@ -31,7 +32,33 @@ class _CameraExposureSettingsState extends State<CameraExposureSettings> {
       _error = null;
     });
     try {
-      final settings = await _camera.getSettings();
+      final settings = isWebPlatform
+          ? (await const WebGPhoto2Camera().getSettings())
+              .map((setting) => _CameraSetting(
+                    name: setting.name,
+                    label: setting.label,
+                    value: setting.value,
+                    choices: setting.choices,
+                    isRange: setting.isRange,
+                    rangeMin: setting.rangeMin,
+                    rangeMax: setting.rangeMax,
+                    rangeStep: setting.rangeStep,
+                    rangeValue: setting.rangeValue,
+                  ))
+              .toList()
+          : (await _camera.getSettings())
+              .map((setting) => _CameraSetting(
+                    name: setting.name,
+                    label: setting.label,
+                    value: setting.value,
+                    choices: setting.choices,
+                    isRange: setting.isRange,
+                    rangeMin: setting.rangeMin,
+                    rangeMax: setting.rangeMax,
+                    rangeStep: setting.rangeStep,
+                    rangeValue: setting.rangeValue,
+                  ))
+              .toList();
       if (!mounted) return;
       setState(() {
         _settings = settings;
@@ -50,12 +77,17 @@ class _CameraExposureSettingsState extends State<CameraExposureSettings> {
   }
 
   Future<void> _setSetting(
-    LinuxGPhoto2CameraSetting setting,
+    _CameraSetting setting,
     String value,
   ) async {
     setState(() => _updating = setting.name);
     try {
-      await _camera.setSetting(name: setting.name, value: value);
+      if (isWebPlatform) {
+        await const WebGPhoto2Camera()
+            .setSetting(name: setting.name, value: value);
+      } else {
+        await _camera.setSetting(name: setting.name, value: value);
+      }
       await _loadSettings();
     } catch (error) {
       if (!mounted) return;
@@ -84,7 +116,8 @@ class _CameraExposureSettingsState extends State<CameraExposureSettings> {
       return Row(
         children: [
           const Expanded(
-            child: Text('This camera does not expose ISO or exposure controls.'),
+            child:
+                Text('This camera does not expose ISO or exposure controls.'),
           ),
           IconButton(onPressed: _loadSettings, icon: const Icon(Icons.refresh)),
         ],
@@ -138,7 +171,7 @@ class _CameraExposureSettingsState extends State<CameraExposureSettings> {
     );
   }
 
-  Widget _rangeSetting(LinuxGPhoto2CameraSetting setting) {
+  Widget _rangeSetting(_CameraSetting setting) {
     final min = setting.rangeMin;
     final max = setting.rangeMax;
     if (max <= min) return const SizedBox.shrink();
@@ -169,6 +202,30 @@ class _CameraExposureSettingsState extends State<CameraExposureSettings> {
     );
   }
 
-  String _displayNumber(double value) =>
-      value == value.roundToDouble() ? value.toInt().toString() : value.toString();
+  String _displayNumber(double value) => value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toString();
+}
+
+class _CameraSetting {
+  const _CameraSetting({
+    required this.name,
+    required this.label,
+    required this.value,
+    required this.choices,
+    required this.isRange,
+    required this.rangeMin,
+    required this.rangeMax,
+    required this.rangeStep,
+    required this.rangeValue,
+  });
+  final String name;
+  final String label;
+  final String value;
+  final List<String> choices;
+  final bool isRange;
+  final double rangeMin;
+  final double rangeMax;
+  final double rangeStep;
+  final double rangeValue;
 }

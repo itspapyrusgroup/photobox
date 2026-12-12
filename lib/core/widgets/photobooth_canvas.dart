@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/utils/utils.dart';
@@ -71,8 +70,8 @@ class PhotoboothCanvas extends StatelessWidget {
                 backgroundImageByte: backgroundImageByte,
                 scaleFactor: scaleFactor,
               ),
-            ...sortedPhotos.mapIndexed(
-              (photoIndex, photo) => Positioned(
+            ...sortedPhotos.map(
+              (photo) => Positioned(
                 top: photo.top * scaleFactor,
                 left: photo.left * scaleFactor,
                 child: SizedBox(
@@ -117,7 +116,7 @@ class PhotoboothCanvas extends StatelessWidget {
                           onTap: photos?[photo.zIndex]?.imageByte == null ||
                                   onPhotoPressed == null
                               ? null
-                              : () => onPhotoPressed?.call(photoIndex, photo),
+                              : () => onPhotoPressed?.call(photo.zIndex, photo),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               border: selectedPhotoIndex == photo.zIndex

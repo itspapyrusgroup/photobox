@@ -36,7 +36,8 @@ Future<Either<Failure, int>> uploadCapturedPhotosToCloud(
   List<String>? localPaths,
 }) async {
   final env = ref.read(configurationsNotifierProvider).environment;
-  debugPrint('[cloud] akhir sesi foto: cloudPhotos=${env.cloudPhotos} bffApiUrl=${env.bffApiUrl}');
+  debugPrint(
+      '[cloud] akhir sesi foto: cloudPhotos=${env.cloudPhotos} bffApiUrl=${env.bffApiUrl}');
   if (!env.cloudPhotos) return const Right(0);
 
   final capture = ref.read(photosCaptureViewmodelProvider);
@@ -57,7 +58,8 @@ Future<Either<Failure, int>> uploadCapturedPhotosToCloud(
     // Foto yang sudah pernah diunggah (mis. percobaan sebelumnya) tidak diunggah ulang.
     final existing = known[local];
     if (existing != null) {
-      return Right<Failure, MapEntry<String, String>>(MapEntry(local, existing));
+      return Right<Failure, MapEntry<String, String>>(
+          MapEntry(local, existing));
     }
     // Utamakan file di disk: unggahan tidak boleh bergantung pada server kamera lokal (port 8080) yang bisa
     // sedang bermasalah. Server kamera hanya cadangan (mis. path bukan milik mesin ini).
@@ -87,7 +89,8 @@ Future<Either<Failure, int>> uploadCapturedPhotosToCloud(
         );
   }
 
-  debugPrint('[cloud] unggah selesai: ${uploads.where((e) => e.isRight()).length}/${uploads.length} berhasil');
+  debugPrint(
+      '[cloud] unggah selesai: ${uploads.where((e) => e.isRight()).length}/${uploads.length} berhasil');
   final failed = uploads.firstWhereOrNull((e) => e.isLeft());
   if (failed != null) {
     debugPrint('[cloud] gagal: ${failed.fold((l) => l.message, (_) => '')}');
@@ -139,19 +142,102 @@ Future<Either<Failure, int>> uploadLocalTransactionPhotosToCloud(
   ProviderContainer ref, {
   required String folderPath,
 }) async {
+  if (isWebPlatform) {
+    // Browser storage is served by the same-origin camera API, so enumerate and
+    // read the active transaction through its HTTP endpoints instead of dart:io.
+    final env = ref.read(configurationsNotifierProvider).environment;
+    if (!env.cloudPhotos) {
+      return Left(
+          AppFailure('Aktifkan dan simpan mode foto cloud terlebih dahulu.'));
+    }
+    final transaction =
+        ref.read(photoboothWorkflowViewmodelProvider).transaction;
+    if (transaction.transactionId.isEmpty ||
+        transaction.transactionCode.isEmpty) {
+      return Left(
+          AppFailure('Transaksi aktif tidak tersedia untuk upload ulang.'));
+    }
+    final listed = await ref.read(dedicatedCameraRepositoryProvider).imageList(
+          folderPath,
+        );
+    if (listed.isLeft()) {
+      return Left(listed.fold((failure) => failure,
+          (_) => AppFailure('Tidak dapat membaca foto web.')));
+    }
+    final paths = listed
+        .getOrElse((_) => const <String>[])
+        .where((path) => const {'.jpg', '.jpeg', '.png'}
+            .contains(p.extension(path).toLowerCase()))
+        .toList()
+      ..sort();
+    if (paths.isEmpty)
+      return Left(AppFailure('Tidak ada foto JPEG/PNG untuk transaksi ini.'));
+
+    final camera = ref.read(dedicatedCameraRepositoryProvider);
+    final cloud = ref.read(cloudPhotoRepositoryProvider);
+    final known = ref.read(cloudPhotoPathsProvider);
+    final uploads = await Future.wait(paths.map((path) async {
+      final cached = known[path];
+      if (cached != null) {
+        return Right<Failure, MapEntry<String, String>>(MapEntry(path, cached));
+      }
+      final photo = await camera.preview(pathImage: path);
+      return photo.fold(
+        (failure) async => Left<Failure, MapEntry<String, String>>(failure),
+        (image) async => (await cloud.upload(
+          transactionId: transaction.transactionId,
+          bytes: image.fileBytes,
+        ))
+            .map((uploaded) => MapEntry(path, uploaded.filePath)),
+      );
+    }));
+    final succeeded = uploads
+        .map((result) => result.fold((_) => null, (entry) => entry))
+        .whereType<MapEntry<String, String>>();
+    if (succeeded.isNotEmpty) {
+      ref.read(cloudPhotoPathsProvider.notifier).update(
+            (map) =>
+                {...map, for (final entry in succeeded) entry.key: entry.value},
+          );
+    }
+    final failed = uploads.firstWhereOrNull((result) => result.isLeft());
+    if (failed != null) {
+      return Left(failed.fold(
+          (failure) => failure, (_) => AppFailure('Photo upload failed')));
+    }
+    final cloudPaths = ref.read(cloudPhotoPathsProvider);
+    final submitted = await ref.read(editingRepositoryProvider).submitPhotos(
+          PhotosSubmitRequestModel(
+            transactionId: transaction.transactionId,
+            photos: paths
+                .map((path) => PhotoModel(
+                      photoUrl: cloudPaths[path]!,
+                      isSelected: false,
+                      isEdited: false,
+                      isUploaded: true,
+                    ))
+                .toList(),
+          ),
+        );
+    return submitted.map((_) => paths.length);
+  }
+
   if (!isLinuxPlatform) {
-    return Left(AppFailure('Upload folder lokal hanya tersedia di Linux.'));
+    return Left(
+        AppFailure('Upload folder lokal hanya tersedia di Linux dan Web.'));
   }
 
   final env = ref.read(configurationsNotifierProvider).environment;
   if (!env.cloudPhotos) {
-    return Left(AppFailure('Aktifkan dan simpan mode foto cloud terlebih dahulu.'));
+    return Left(
+        AppFailure('Aktifkan dan simpan mode foto cloud terlebih dahulu.'));
   }
 
   try {
     final selectedFolder = Directory(folderPath);
     if (!await selectedFolder.exists()) {
-      return Left(AppFailure('Folder yang dipilih tidak ditemukan: $folderPath'));
+      return Left(
+          AppFailure('Folder yang dipilih tidak ditemukan: $folderPath'));
     }
     final activeCode = ref
         .read(photoboothWorkflowViewmodelProvider)
@@ -162,7 +248,8 @@ Future<Either<Failure, int>> uploadLocalTransactionPhotosToCloud(
     final matching = activeCode.isEmpty
         ? candidates
         : candidates
-            .where((folder) => p.basename(p.normalize(folder.path)) == activeCode)
+            .where(
+                (folder) => p.basename(p.normalize(folder.path)) == activeCode)
             .toList();
     if (matching.length != 1) {
       return Left(AppFailure(
@@ -184,18 +271,21 @@ Future<Either<Failure, int>> uploadLocalTransactionPhotosToCloud(
     final serviceTypeName = deviceConfig.serviceType?.serviceTypeName;
     final boothName = deviceConfig.boothName;
     if (boothName == null || serviceTypeName == null) {
-      return Left(AppFailure('Konfigurasi photobox atau jenis layanan belum tersedia.'));
+      return Left(AppFailure(
+          'Konfigurasi photobox atau jenis layanan belum tersedia.'));
     }
-    final lookup = await ref.read(transactionScanRepositoryProvider).getTransaction(
-          branchId: device.branchId,
-          deviceId: device.deviceId,
-          transactionCode: transactionCode,
-          boothName: boothName,
-          serviceType: serviceTypeName,
-          currentProcess: TransactionStatus.takePicture,
-        );
+    final lookup =
+        await ref.read(transactionScanRepositoryProvider).getTransaction(
+              branchId: device.branchId,
+              deviceId: device.deviceId,
+              transactionCode: transactionCode,
+              boothName: boothName,
+              serviceType: serviceTypeName,
+              currentProcess: TransactionStatus.takePicture,
+            );
     if (lookup.isLeft()) {
-      return Left(lookup.fold((failure) => failure, (_) => AppFailure('Transaksi tidak ditemukan.')));
+      return Left(lookup.fold((failure) => failure,
+          (_) => AppFailure('Transaksi tidak ditemukan.')));
     }
     final transaction = lookup.getOrElse((failure) => throw failure);
     if (transaction.transactionCode != transactionCode ||
@@ -204,7 +294,9 @@ Future<Either<Failure, int>> uploadLocalTransactionPhotosToCloud(
         'Kode transaksi pada folder tidak cocok dengan transaksi berstatus Take Picture.',
       ));
     }
-    ref.read(photoboothWorkflowViewmodelProvider.notifier).setTransaction(transaction);
+    ref
+        .read(photoboothWorkflowViewmodelProvider.notifier)
+        .setTransaction(transaction);
     final transactionId = transaction.transactionId;
 
     final files = await folder
@@ -215,13 +307,16 @@ Future<Either<Failure, int>> uploadLocalTransactionPhotosToCloud(
             .contains(p.extension(file.path).toLowerCase()))
         .toList();
     files.sort((a, b) => a.path.compareTo(b.path));
-    if (files.isEmpty) return Left(AppFailure('Tidak ada foto JPEG/PNG di folder transaksi.'));
+    if (files.isEmpty)
+      return Left(AppFailure('Tidak ada foto JPEG/PNG di folder transaksi.'));
 
     final cloud = ref.read(cloudPhotoRepositoryProvider);
     final existingPaths = ref.read(cloudPhotoPathsProvider);
     final uploads = await Future.wait(files.map((file) async {
       final cached = existingPaths[file.path];
-      if (cached != null) return Right<Failure, MapEntry<String, String>>(MapEntry(file.path, cached));
+      if (cached != null)
+        return Right<Failure, MapEntry<String, String>>(
+            MapEntry(file.path, cached));
       final uploaded = await cloud.upload(
         transactionId: transactionId,
         bytes: await file.readAsBytes(),
@@ -234,11 +329,16 @@ Future<Either<Failure, int>> uploadLocalTransactionPhotosToCloud(
         .whereType<MapEntry<String, String>>();
     if (succeeded.isNotEmpty) {
       ref.read(cloudPhotoPathsProvider.notifier).update(
-            (paths) => {...paths, for (final entry in succeeded) entry.key: entry.value},
+            (paths) => {
+              ...paths,
+              for (final entry in succeeded) entry.key: entry.value
+            },
           );
     }
     final failed = uploads.firstWhereOrNull((result) => result.isLeft());
-    if (failed != null) return Left(failed.fold((failure) => failure, (_) => AppFailure('Photo upload failed')));
+    if (failed != null)
+      return Left(failed.fold(
+          (failure) => failure, (_) => AppFailure('Photo upload failed')));
 
     final cloudPaths = ref.read(cloudPhotoPathsProvider);
     final submitted = await ref.read(editingRepositoryProvider).submitPhotos(
@@ -263,7 +363,8 @@ Future<Either<Failure, int>> uploadLocalTransactionPhotosToCloud(
 /// Folder foto mengikuti pola `<Photos Path>/<tanggal>/<kode transaksi>`.
 /// Pemilih folder boleh diarahkan langsung ke folder transaksi, folder tanggal,
 /// atau akar Photos Path.
-Future<List<Directory>> _transactionPhotoFolders(Directory selectedFolder) async {
+Future<List<Directory>> _transactionPhotoFolders(
+    Directory selectedFolder) async {
   if (await _hasPhotos(selectedFolder)) return [selectedFolder];
 
   final candidates = <Directory>[];
@@ -285,8 +386,9 @@ Future<List<Directory>> _transactionPhotoFolders(Directory selectedFolder) async
 
 Future<bool> _hasPhotos(Directory directory) async {
   await for (final entity in directory.list(followLinks: false)) {
-    if (entity is File && const {'.jpg', '.jpeg', '.png'}
-        .contains(p.extension(entity.path).toLowerCase())) {
+    if (entity is File &&
+        const {'.jpg', '.jpeg', '.png'}
+            .contains(p.extension(entity.path).toLowerCase())) {
       return true;
     }
   }

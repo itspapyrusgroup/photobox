@@ -11,7 +11,7 @@ Future<String> getCacheDirectoryPath() async {
 Future<Uint8List?> getDocumentFromCache(String objectPath) async {
   try {
     final file = File('${await getCacheDirectoryPath()}/$objectPath');
-    if (await file.exists()) return file.readAsBytes();
+    if (await file.exists()) return await file.readAsBytes();
   } catch (_) {}
   return null;
 }
@@ -25,4 +25,11 @@ Future<bool> saveDocumentToCache(String objectPath, Uint8List data) async {
   } catch (_) {
     return false;
   }
+}
+
+Future<void> removeDocumentFromCache(String objectPath) async {
+  try {
+    final file = File('${await getCacheDirectoryPath()}/$objectPath');
+    if (await file.exists()) await file.delete();
+  } catch (_) {}
 }

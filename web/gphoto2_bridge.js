@@ -2,6 +2,82 @@ import { Camera } from './gphoto2/build/camera.js';
 
 let camera;
 let photosDirectoryHandle;
+let mediaStream;
+let mediaVideo;
+
+const cameraSettingTerms = [
+  'iso', 'aperture', 'f-number', 'shutter', 'exposure', 'whitebalance',
+  'white balance', 'metering', 'imagequality', 'image quality', 'quality',
+  'resolution', 'sensitivity', 'image format', 'imageformat', 'file format',
+  'filetype', 'capture format', 'captureformat',
+];
+
+function getCameraSettings(config) {
+  const settings = [];
+  const visit = (node) => {
+    if (!node) return;
+    const identity = `${node.name ?? ''} ${node.label ?? ''}`.toLowerCase();
+    const relevant = cameraSettingTerms.some((term) => identity.includes(term));
+    if (!node.readonly && relevant && ['range', 'radio', 'menu'].includes(node.type)) {
+      settings.push({
+        name: node.name,
+        label: node.label || node.name,
+        value: String(node.value ?? ''),
+        choices: node.choices ?? [],
+        isRange: node.type === 'range',
+        rangeMin: node.min ?? 0,
+        rangeMax: node.max ?? 0,
+        rangeStep: node.step ?? 0,
+        rangeValue: node.type === 'range' ? node.value : 0,
+      });
+    }
+    for (const child of Object.values(node.children ?? {})) visit(child);
+  };
+  visit(config);
+  return settings;
+}
+
+async function connectBrowserCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error('This browser does not support camera access. Use a current browser over HTTPS or localhost.');
+  }
+  mediaStream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+  });
+  mediaVideo = document.createElement('video');
+  mediaVideo.muted = true;
+  mediaVideo.playsInline = true;
+  mediaVideo.srcObject = mediaStream;
+  await mediaVideo.play();
+}
+
+async function captureBrowserCameraImage() {
+  if (!mediaVideo) throw new Error('Connect to a camera before capturing.');
+  if (!mediaVideo.videoWidth || !mediaVideo.videoHeight) {
+    await new Promise((resolve) => mediaVideo.addEventListener('loadeddata', resolve, { once: true }));
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = mediaVideo.videoWidth;
+  canvas.height = mediaVideo.videoHeight;
+  canvas.getContext('2d').drawImage(mediaVideo, 0, 0);
+  const blob = await new Promise((resolve, reject) => canvas.toBlob(
+    (result) => result ? resolve(result) : reject(new Error('Could not capture a frame from the camera.')),
+    'image/jpeg',
+    0.95,
+  ));
+  return new File([blob], `browser-camera-${Date.now()}.jpg`, { type: 'image/jpeg' });
+}
+
+async function blobToBase64(image) {
+  const bytes = new Uint8Array(await image.arrayBuffer());
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
 
 function openPhotosHandleDatabase() {
   return new Promise((resolve, reject) => {
@@ -79,29 +155,18 @@ async function getPhotoDestinationDirectory(path) {
   return directory;
 }
 
-async function blobToBase64(image) {
-  const bytes = new Uint8Array(await image.arrayBuffer());
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
-  }
-  return btoa(binary);
-}
-
 window.webGPhoto2 = {
   async connect() {
-    if (!navigator.usb) {
-      throw new Error('WebUSB is unavailable. Use Chrome or Edge in a secure context (HTTPS or localhost).');
+    if (!navigator.usb || !globalThis.crossOriginIsolated) {
+      await connectBrowserCamera();
+      return { mode: 'browser' };
     }
-    if (!globalThis.crossOriginIsolated) {
-      throw new Error('This site must enable cross-origin isolation (COOP and COEP headers) for the web-gphoto2 runtime.');
-    }
-    await Camera.showPicker();
-    const selectedCamera = new Camera();
     try {
+      await Camera.showPicker();
+      const selectedCamera = new Camera();
       await selectedCamera.connect();
       camera = selectedCamera;
+      return { mode: 'webusb' };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (/access denied|securityerror/i.test(message)) {
@@ -119,13 +184,24 @@ window.webGPhoto2 = {
     }
   },
   async captureImage() {
-    if (!camera) throw new Error('Connect a camera before capturing.');
-    const image = await camera.captureImageAsFile();
+    const image = camera
+      ? await camera.captureImageAsFile()
+      : await captureBrowserCameraImage();
     return { base64: await blobToBase64(image), filename: image.name };
   },
   async capturePreview() {
-    if (!camera) throw new Error('Connect a camera before requesting preview.');
-    return { base64: await blobToBase64(await camera.capturePreviewAsBlob()) };
+    const image = camera
+      ? await camera.capturePreviewAsBlob()
+      : await captureBrowserCameraImage();
+    return { base64: await blobToBase64(image) };
+  },
+  async getCameraSettings() {
+    if (!camera) return JSON.stringify([]);
+    return JSON.stringify(getCameraSettings(await camera.getConfig()));
+  },
+  async setCameraSetting(name, value) {
+    if (!camera) throw new Error('Camera settings require a WebUSB connected DSLR.');
+    await camera.setConfigValue(name, value);
   },
   async choosePhotosDirectory() {
     if (typeof window.showDirectoryPicker !== 'function') {
@@ -160,5 +236,8 @@ window.webGPhoto2 = {
   async disconnect() {
     await camera?.disconnect();
     camera = undefined;
+    mediaStream?.getTracks().forEach((track) => track.stop());
+    mediaStream = undefined;
+    mediaVideo = undefined;
   },
 };

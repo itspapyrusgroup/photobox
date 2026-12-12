@@ -35,10 +35,12 @@ class _BranchAuthFormFormState extends ConsumerState<BranchAuthForm> {
   void _onPressed() async {
     if (!_formKey.currentState!.validate()) return;
 
+    FocusManager.instance.primaryFocus?.unfocus();
     final res = await ref.read(authViewmodelProvider.notifier).activateDevice(
           branchCode: int.parse(_branchCodeController.text),
           verificationCode: int.parse(_verificationCodeController.text),
         );
+    if (!mounted) return;
 
     res.fold(
       (l) => showConfirmationDialog(

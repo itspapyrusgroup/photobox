@@ -88,6 +88,7 @@ class _PaginatedBackgroundListState
   int? _totalPages;
   bool _isLoading = false;
   bool _hasMore = true;
+  String? _applyingBackgroundId;
   String? _error;
 
   @override
@@ -136,12 +137,24 @@ class _PaginatedBackgroundListState
     }
   }
 
-  void _selectBackground(LayoutBackgroundModel background) {
+  Future<void> _selectBackground(LayoutBackgroundModel background) async {
+    if (_applyingBackgroundId != null) return;
+    setState(() => _applyingBackgroundId = background.layoutBackgroundId);
     final canvasIndex = ref
         .read(editingViewmodelProvider.select((v) => v.ui.selectedCanvasIndex));
-    ref
-        .read(editingViewmodelProvider.notifier)
-        .setCanvasBackground(canvasIndex, background);
+    try {
+      await ref
+          .read(editingViewmodelProvider.notifier)
+          .setCanvasBackground(canvasIndex, background);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menerapkan background: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _applyingBackgroundId = null);
+    }
   }
 
   @override
@@ -162,13 +175,30 @@ class _PaginatedBackgroundListState
                     photos: _items
                         .map(
                           (background) => Pressable(
-                            onTap: () => _selectBackground(background),
+                            onTap: _applyingBackgroundId != null
+                                ? null
+                                : () => _selectBackground(background),
                             child: SelectableBox(
                               isSelected: background.layoutBackgroundId ==
                                   widget.selectedBackgroundId,
                               useBoxShadowOnSelected: true,
-                              child: BackgroundCard(
-                                imagePath: background.imageUrl,
+                              child: Stack(
+                                children: [
+                                  BackgroundCard(
+                                      imagePath: background.imageUrl),
+                                  if (_applyingBackgroundId ==
+                                      background.layoutBackgroundId)
+                                    const Positioned.fill(
+                                      child: ColoredBox(
+                                        color: Colors.black38,
+                                        child: Center(
+                                          child: CircularProgressIndicator(
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                           ),

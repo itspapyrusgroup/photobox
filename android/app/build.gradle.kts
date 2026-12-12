@@ -45,7 +45,7 @@ kotlin {
 }
 
 flutter {
-    source = "../.."
+    source = rootProject.projectDir.parentFile.absolutePath
 }
 
 dependencies {

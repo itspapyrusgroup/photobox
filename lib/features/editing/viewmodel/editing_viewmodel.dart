@@ -113,22 +113,22 @@ Future<List<FilterModel>> getFilters(Ref ref, int categoryId) async {
 // TODO: Move fetching to repository
 @Riverpod(keepAlive: true)
 Future<Uint8List?> getDocument(Ref ref, String? objectPath) async {
-  final env = ref.read(configurationsNotifierProvider).environment;
-  final headers = await ref.read(requiredHttpHeadersProvider.future);
-
-  final branchId = ref.watch(branchNotifierProvider.select((v) => v?.branchId));
-
-  debugPrint('[doc] getDocument objectPath=$objectPath branchId=$branchId');
-  if (objectPath == null || branchId == null) {
-    debugPrint('[doc] dilewati: objectPath atau branchId null (branch belum aktif di perangkat ini?)');
-    return null;
-  }
+  if (objectPath == null) return null;
 
   final cachedDocument = await getDocumentFromCache(objectPath);
   if (cachedDocument != null) {
     debugPrint('[doc] cache hit ${cachedDocument.length} byte');
     return cachedDocument;
   }
+
+  final branchId = ref.watch(branchNotifierProvider.select((v) => v?.branchId));
+  if (branchId == null) {
+    debugPrint('[doc] cache miss: branch belum aktif untuk $objectPath');
+    return null;
+  }
+
+  final env = ref.read(configurationsNotifierProvider).environment;
+  final headers = await ref.read(requiredHttpHeadersProvider.future);
 
   final res = await http.get(
     Uri.parse('${env.bffApiUrl}/document').replace(
@@ -140,7 +140,8 @@ Future<Uint8List?> getDocument(Ref ref, String? objectPath) async {
     headers: {'accept': '*/*', ...headers},
   );
 
-  debugPrint('[doc] HTTP ${res.statusCode} ${res.bodyBytes.length} byte untuk $objectPath');
+  debugPrint(
+      '[doc] HTTP ${res.statusCode} ${res.bodyBytes.length} byte untuk $objectPath');
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw StateError(
       'Failed to load document (HTTP ${res.statusCode}): ${res.body}',
@@ -162,6 +163,8 @@ Future<List<Uint8List>> getPhotosWithFilterApplied(
   final filteredPhotos = await compute(_applyLutToImagesIsolate, {
     'lutBytes': lutBytes,
     'imageBytesList': imageBytesList,
+    // Keep filter processing responsive on high-resolution camera originals.
+    'maxDimension': 1400,
   });
 
   return filteredPhotos;
@@ -474,19 +477,19 @@ class EditingViewmodel extends _$EditingViewmodel {
       state = state.copyWith(filteredSelectedPhotos: [...state.selectedPhotos]);
     }
 
-    final photoBytes = state.selectedPhotos.map((e) => e.fileBytes).toList();
+    final selectedPhotos = state.selectedPhotos;
+    final photoBytes = selectedPhotos.map((e) => e.fileBytes).toList();
     final filteredPhotoBytes = await ref.read(
       getPhotosWithFilterAppliedProvider(
         lutBytes: filter,
         imageBytesList: photoBytes,
       ).future,
     );
-
     state = state.copyWith(
       selectedFilter: filter,
       filteredSelectedPhotos: filteredPhotoBytes
           .mapIndexed((i, e) => PhotoFileModel(
-                filePath: state.selectedPhotos[i].filePath,
+                filePath: selectedPhotos[i].filePath,
                 fileBytes: e,
               ))
           .toList(),
@@ -538,6 +541,22 @@ class EditingViewmodel extends _$EditingViewmodel {
         }
         return c;
       }).toList(),
+    );
+  }
+
+  void removeCanvasPhoto(int canvasIndex, int photoIndex) {
+    if (canvasIndex < 0 || canvasIndex >= state.canvases.length) return;
+
+    state = state.copyWith(
+      canvases: state.canvases.mapIndexed((i, canvas) {
+        if (i != canvasIndex || !canvas.photos.containsKey(photoIndex)) {
+          return canvas;
+        }
+        return canvas.copyWith(photos: {...canvas.photos}..remove(photoIndex));
+      }).toList(),
+      ui: state.ui.copyWith(
+        selectedCanvasPhoto: null,
+      ),
     );
   }
 
@@ -798,8 +817,8 @@ class PhotoDownloadViewmodel extends _$PhotoDownloadViewmodel {
 
     final env = ref.read(configurationsNotifierProvider).environment;
     final canGetPhotosFromCameraServer = env.bffApiUrl != env.cameraApiUrl;
-    final transaction = ref.read(
-        photoboothWorkflowViewmodelProvider.select((v) => v.transaction));
+    final transaction = ref
+        .read(photoboothWorkflowViewmodelProvider.select((v) => v.transaction));
     final transactionPhotoPaths = (transaction.photos ?? [])
         .map((photo) => photo.filePath)
         .where((path) => path.trim().isNotEmpty)
@@ -854,9 +873,9 @@ class PhotoDownloadViewmodel extends _$PhotoDownloadViewmodel {
       progress.state = (done: 0, total: filePaths.length);
       final photos = await Future.wait(filePaths.map((e) async {
         final res = await (env.cloudPhotos && e.startsWith(cloudPrefix)
-            ? ref.read(cloudPhotoRepositoryProvider).fetch(
-                transactionId: transaction.transactionId,
-                photoUrl: e)
+            ? ref
+                .read(cloudPhotoRepositoryProvider)
+                .fetch(transactionId: transaction.transactionId, photoUrl: e)
             : ref
                 .read(dedicatedCameraRepositoryProvider)
                 .preview(pathImage: e));
@@ -915,10 +934,12 @@ class CanvasUploadAndSubmissionViewmodel
       for (final (i, canvas) in canvases.indexed) {
         final bytes = await _saveImageToGallery(ref, canvas.id);
         if (bytes == null || bytes.isEmpty) {
-          uploadRes.add(Left(AppFailure('Gagal mengambil gambar kanvas ${i + 1}')));
+          uploadRes
+              .add(Left(AppFailure('Gagal mengambil gambar kanvas ${i + 1}')));
           break;
         }
-        debugPrint('[canvas] ${i + 1}/${canvases.length} siap diunggah: ${bytes.length} byte');
+        debugPrint(
+            '[canvas] ${i + 1}/${canvases.length} siap diunggah: ${bytes.length} byte');
         final r = cloudMode
             ? await ref
                 .read(cloudPhotoRepositoryProvider)
@@ -926,8 +947,8 @@ class CanvasUploadAndSubmissionViewmodel
             : await ref.read(dedicatedCameraRepositoryProvider).uploadImage(
                 bytes: bytes,
                 filename: 'CANVAS_$i',
-                path: ref.read(
-                    photosFolderProvider(transaction.transactionCode)));
+                path: ref
+                    .read(photosFolderProvider(transaction.transactionCode)));
         uploadRes.add(r);
         if (r.isLeft()) break;
       }

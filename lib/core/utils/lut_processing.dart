@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:image/image.dart' as img;
 
 /// Applies a .cube LUT without temporary files, so the same path works on web
@@ -8,9 +9,12 @@ import 'package:image/image.dart' as img;
 List<Uint8List> applyLutToImages(Map<String, Object> parameters) {
   final lutBytes = parameters['lutBytes']! as Uint8List;
   final imageBytes = parameters['imageBytesList']! as List<Uint8List>;
+  final maxDimension = parameters['maxDimension'] as int?;
   final lut = _parseLut(lutBytes);
 
-  return imageBytes.map((bytes) => _applyLut(lut, bytes)).toList();
+  return imageBytes
+      .map((bytes) => _applyLut(lut, bytes, maxDimension: maxDimension))
+      .toList();
 }
 
 class _CubeLut {
@@ -88,28 +92,56 @@ _CubeLut _parseCubeLut(Uint8List bytes) {
   return _CubeLut(size: size, values: values);
 }
 
-Uint8List _applyLut(_CubeLut lut, Uint8List bytes) {
-  final image = img.decodeImage(bytes);
+Uint8List _applyLut(_CubeLut lut, Uint8List bytes, {int? maxDimension}) {
+  final decodeTimer = Stopwatch()..start();
+  var image = img.decodeImage(bytes);
   if (image == null) throw const FormatException('Unsupported image data.');
+  if (maxDimension != null &&
+      (image.width > maxDimension || image.height > maxDimension)) {
+    final scale = maxDimension /
+        (image.width > image.height ? image.width : image.height);
+    image = img.copyResize(
+      image,
+      width: (image.width * scale).round(),
+      height: (image.height * scale).round(),
+      interpolation: img.Interpolation.linear,
+    );
+  }
+  decodeTimer.stop();
 
+  final filterTimer = Stopwatch()..start();
   final maximumIndex = lut.size - 1;
   final scale = maximumIndex / 255;
-  for (var y = 0; y < image.height; y++) {
-    for (var x = 0; x < image.width; x++) {
-      final pixel = image.getPixel(x, y);
-      final red = (pixel.r * scale).toInt();
-      final green = (pixel.g * scale).toInt();
-      final blue = (pixel.b * scale).toInt();
-      final lutIndex = ((blue * lut.size + green) * lut.size + red) * 3;
-      image.setPixelRgb(
-        x,
-        y,
-        lut.values[lutIndex],
-        lut.values[lutIndex + 1],
-        lut.values[lutIndex + 2],
-      );
-    }
+  // Work directly on a packed RGBA buffer instead of allocating Pixel objects
+  // for every read and write. This materially reduces filter time on large
+  // phone photos while keeping alpha unchanged.
+  final rgba = image.getBytes(order: img.ChannelOrder.rgba);
+  for (var i = 0; i < rgba.length; i += 4) {
+    final red = (rgba[i] * scale).toInt();
+    final green = (rgba[i + 1] * scale).toInt();
+    final blue = (rgba[i + 2] * scale).toInt();
+    final lutIndex = ((blue * lut.size + green) * lut.size + red) * 3;
+    rgba[i] = lut.values[lutIndex];
+    rgba[i + 1] = lut.values[lutIndex + 1];
+    rgba[i + 2] = lut.values[lutIndex + 2];
   }
+  filterTimer.stop();
 
-  return Uint8List.fromList(img.encodePng(image));
+  final filteredImage = img.Image.fromBytes(
+    width: image.width,
+    height: image.height,
+    bytes: rgba.buffer,
+    numChannels: 4,
+    order: img.ChannelOrder.rgba,
+  );
+  final encodeTimer = Stopwatch()..start();
+  final result = Uint8List.fromList(img.encodePng(filteredImage));
+  encodeTimer.stop();
+  debugPrint(
+    '[filter] decode+resize ${decodeTimer.elapsedMilliseconds}ms, '
+    'lut ${filterTimer.elapsedMilliseconds}ms, '
+    'png ${encodeTimer.elapsedMilliseconds}ms, '
+    '${image.width}x${image.height}, ${result.length} bytes',
+  );
+  return result;
 }

@@ -48,15 +48,21 @@ class AuthViewmodel extends _$AuthViewmodel {
       verificationCode: verificationCode,
     );
 
-    await res.fold(
-      (l) {
-        state = AsyncValue.error(AppFailure(l.message), StackTrace.current);
-      },
-      (r) async {
-        await _activationSuccess(r);
-        state = const AsyncValue.data(null);
-      },
-    );
+    if (res.isLeft()) {
+      final failure = res.fold(
+          (failure) => failure, (_) => AppFailure('Activation failed.'));
+      state = AsyncValue.error(AppFailure(failure.message), StackTrace.current);
+      return res;
+    }
+
+    final activated =
+        res.getOrElse((_) => throw StateError('Activation failed.'));
+    await _activationSuccess(activated);
+    // Finish the async notifier before changing providers watched by GoRouter.
+    // Those changes redirect away from the form and dispose its text fields.
+    state = const AsyncValue.data(null);
+    _branchNotifier.setBranch(activated.branch);
+    _deviceNotifier.setDevice(activated.device);
 
     return res;
   }
@@ -66,8 +72,6 @@ class AuthViewmodel extends _$AuthViewmodel {
       _authLocalRepository.saveCurrentBranchToStorage(result.branch),
       _authLocalRepository.saveCurrentDeviceToStorage(result.device),
     ]);
-    _branchNotifier.setBranch(result.branch);
-    _deviceNotifier.setDevice(result.device);
   }
 
   Future<void> logout() async {
