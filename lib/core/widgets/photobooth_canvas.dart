@@ -8,6 +8,7 @@ import 'package:papyrusphotobox/core/widgets/drag-n-drop-sticker/models/canvas_s
 import 'package:papyrusphotobox/core/widgets/drag-n-drop-sticker/widgets/stickers_layer.dart';
 import 'package:papyrusphotobox/core/widgets/image_drag_and_drop_destination.dart';
 import 'package:papyrusphotobox/core/widgets/pressable.dart';
+import 'package:papyrusphotobox/core/widgets/slot_remove_button.dart';
 import 'package:papyrusphotobox/features/editing/model/editing_viewmodel_state_model.dart';
 import 'package:papyrusphotobox/features/editing/model/layout_background_model.dart';
 import 'package:papyrusphotobox/features/editing/model/layout_model.dart';
@@ -26,6 +27,7 @@ class PhotoboothCanvas extends StatelessWidget {
     this.backgroundPosition = BackgroundPosition.front,
     this.stickers,
     this.onPhotoDropped,
+    this.onPhotoRemoved,
     this.onPhotoPressed,
     this.onPhotoSettingsUpdated,
     this.onStickersUpdated,
@@ -42,6 +44,9 @@ class PhotoboothCanvas extends StatelessWidget {
   final BackgroundPosition? backgroundPosition;
   final List<CanvasStickerModel>? stickers;
   final void Function(int zIndex, Uint8List imageByte)? onPhotoDropped;
+
+  /// Bila diisi, slot yang berisi foto menampilkan tombol X untuk mengeluarkan fotonya.
+  final void Function(int zIndex)? onPhotoRemoved;
   final void Function(int photoIndex, TemplatePhotoModel photo)? onPhotoPressed;
   final void Function(int photoIndex, CanvasPhotoSettingsModel settings)?
       onPhotoSettingsUpdated;
@@ -143,6 +148,14 @@ class PhotoboothCanvas extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (onPhotoRemoved != null &&
+                            showPhotos &&
+                            photos?[photo.zIndex]?.imageByte != null)
+                          SlotRemoveButton(
+                            slotWidth: photo.width * scaleFactor,
+                            slotHeight: photo.height * scaleFactor,
+                            onPressed: () => onPhotoRemoved!(photo.zIndex),
+                          ),
                       ],
                     ),
                   ),

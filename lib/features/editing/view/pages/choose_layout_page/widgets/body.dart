@@ -27,6 +27,7 @@ class Body extends ConsumerWidget {
             showPlaceholder: true,
             showStickers: false,
             enablePhotoSetting: true,
+            enablePhotoRemove: true,
           ),
         ),
         if (shouldShowCanvasPhotoSettings)

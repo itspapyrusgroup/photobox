@@ -541,6 +541,24 @@ class EditingViewmodel extends _$EditingViewmodel {
     );
   }
 
+  /// Mengeluarkan foto dari slot [zIndex] pada kanvas [canvasIndex] (slot kembali kosong). Bila slot itu sedang dipilih
+  /// untuk diatur (skala/rotasi), pilihannya dilepas juga.
+  void removeCanvasPhoto(int canvasIndex, int zIndex) {
+    final selected = state.ui.selectedCanvasPhoto;
+    final clearSelection = selected != null &&
+        selected.canvasIndex == canvasIndex &&
+        selected.photoIndex == zIndex;
+    state = state.copyWith(
+      canvases: state.canvases.mapIndexed((i, c) {
+        if (i != canvasIndex || !c.photos.containsKey(zIndex)) return c;
+        return c.copyWith(photos: {...c.photos}..remove(zIndex));
+      }).toList(),
+      ui: clearSelection
+          ? state.ui.copyWith(selectedCanvasPhoto: null)
+          : state.ui,
+    );
+  }
+
   Future<void> setCanvasBackground(
     int canvasIndex,
     LayoutBackgroundModel background,

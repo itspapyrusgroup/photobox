@@ -78,7 +78,7 @@ class PhotoList extends ConsumerWidget {
                 SizedBox(width: 5.h),
                 Expanded(
                   child: Text(
-                    'pick it up with a long press, then place it on the canvas',
+                    'tap a photo to place it, or long press and drag it; tap X on the canvas to remove',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

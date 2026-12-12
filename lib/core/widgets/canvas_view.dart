@@ -21,6 +21,7 @@ class CanvasView extends ConsumerWidget {
     this.showStickers = true,
     this.viewMode = false,
     this.enablePhotoSetting = false,
+    this.enablePhotoRemove = false,
   });
 
   final bool showBackground;
@@ -28,6 +29,9 @@ class CanvasView extends ConsumerWidget {
   final bool showPhotos;
   final bool showStickers;
   final bool enablePhotoSetting;
+
+  /// Tampilkan tombol X pada slot berisi foto untuk mengeluarkan foto dari layout (halaman pilih layout).
+  final bool enablePhotoRemove;
 
   /// Freezes elements to prevent moving elements by accident. Defaults to true.
   /// Enables widget capturing which is need when exporting the widget.
@@ -41,6 +45,12 @@ class CanvasView extends ConsumerWidget {
     ref.read(editingViewmodelProvider.notifier)
       ..setCanvasPhoto(canvasIndex, photo)
       ..setUiSelectedCanvasPhoto(null);
+  }
+
+  void _onPhotoRemoved(WidgetRef ref, int canvasIndex, int zIndex) {
+    ref
+        .read(editingViewmodelProvider.notifier)
+        .removeCanvasPhoto(canvasIndex, zIndex);
   }
 
   void _onCanvasPhotoPressed(
@@ -179,6 +189,10 @@ class CanvasView extends ConsumerWidget {
                               settings: const CanvasPhotoSettingsModel(),
                             ),
                           ),
+                          onPhotoRemoved: enablePhotoRemove
+                              ? (zIndex) => _onPhotoRemoved(
+                                  ref, selectedCanvasIndex, zIndex)
+                              : null,
                           onPhotoPressed: enablePhotoSetting
                               ? (photoIndex, photo) => _onCanvasPhotoPressed(
                                     ref,
