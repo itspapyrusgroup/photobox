@@ -544,9 +544,15 @@ class EditingViewmodel extends _$EditingViewmodel {
     );
   }
 
+  /// Mengeluarkan foto dari slot [photoIndex] pada kanvas [canvasIndex] (slot kembali kosong). Bila slot itu sedang
+  /// dipilih untuk diatur (skala/rotasi), pilihannya dilepas juga; slot lain yang sedang dipilih tidak terpengaruh.
   void removeCanvasPhoto(int canvasIndex, int photoIndex) {
     if (canvasIndex < 0 || canvasIndex >= state.canvases.length) return;
 
+    final selected = state.ui.selectedCanvasPhoto;
+    final clearSelection = selected != null &&
+        selected.canvasIndex == canvasIndex &&
+        selected.photoIndex == photoIndex;
     state = state.copyWith(
       canvases: state.canvases.mapIndexed((i, canvas) {
         if (i != canvasIndex || !canvas.photos.containsKey(photoIndex)) {
@@ -554,9 +560,9 @@ class EditingViewmodel extends _$EditingViewmodel {
         }
         return canvas.copyWith(photos: {...canvas.photos}..remove(photoIndex));
       }).toList(),
-      ui: state.ui.copyWith(
-        selectedCanvasPhoto: null,
-      ),
+      ui: clearSelection
+          ? state.ui.copyWith(selectedCanvasPhoto: null)
+          : state.ui,
     );
   }
 
