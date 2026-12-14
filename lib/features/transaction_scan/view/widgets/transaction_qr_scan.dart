@@ -34,7 +34,7 @@ class _TransactionQrScanState extends State<TransactionQrScan> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedMultiCrossFade(
+    final content = AnimatedMultiCrossFade(
       duration: const Duration(seconds: 1),
       currentIndex: _step.index,
       children: [
@@ -60,5 +60,7 @@ class _TransactionQrScanState extends State<TransactionQrScan> {
         ),
       ],
     );
+
+    return content;
   }
 }

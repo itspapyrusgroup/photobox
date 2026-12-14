@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:papyrusphotobox/core/widgets/rotating_gradient_background.dart';
 
 class PageWrapper extends StatelessWidget {
@@ -6,12 +7,20 @@ class PageWrapper extends StatelessWidget {
     super.key,
     required this.child,
     this.bodyDecoration,
+    this.backgroundColor,
+    this.gradientColor,
+    this.gradientRange = 0.65,
+    this.overlay,
     this.padding,
     this.safeArea = true,
   });
 
   final Widget child;
   final Decoration? bodyDecoration;
+  final Color? backgroundColor;
+  final Color? gradientColor;
+  final double gradientRange;
+  final Widget? overlay;
   final EdgeInsetsGeometry? padding;
   final bool? safeArea;
 
@@ -34,9 +43,32 @@ class PageWrapper extends StatelessWidget {
               bottom: null,
               child: SizedBox(
                 height: screenHeight,
-                child: const RotatingGradientBackground(),
+                child: backgroundColor == null
+                    ? const RotatingGradientBackground()
+                    : Transform.scale(
+                        scale: 2.3,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                backgroundColor!,
+                                gradientColor ?? const Color(0xFFDCEBF4),
+                              ],
+                              stops: [0, gradientRange.clamp(0.01, 1).toDouble()],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                          ),
+                        ),
+                      ).animate(
+                        onPlay: (controller) => controller.repeat(),
+                      ).rotate(
+                        alignment: Alignment.center,
+                        duration: const Duration(seconds: 16),
+                      ),
               ),
             ),
+            if (overlay != null) Positioned.fill(child: overlay!),
             safeArea == true ? SafeArea(child: body) : body,
           ],
         ),

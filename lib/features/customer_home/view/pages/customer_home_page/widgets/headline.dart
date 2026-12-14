@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/shadows.dart';
+import 'package:papyrusphotobox/features/customer_home/model/home_theme.dart';
 
 class Headline extends StatelessWidget {
-  const Headline({super.key});
+  const Headline({super.key, required this.theme});
+
+  final HomeTheme theme;
 
   @override
   Widget build(BuildContext context) {
@@ -14,19 +17,19 @@ class Headline extends StatelessWidget {
         height: 90 / 96,
         shadows: textShadow,
       ),
-      const TextSpan(
+      TextSpan(
         children: [
           TextSpan(
             text: 'Selfie. ',
-            style: TextStyle(color: Color(0xFFf48395)),
+            style: TextStyle(color: theme.headlineSelfie),
           ),
           TextSpan(
             text: 'Edit.\n',
-            style: TextStyle(color: Color(0xFFBA94DD)),
+            style: TextStyle(color: theme.headlineEdit),
           ),
           TextSpan(
             text: 'Publish.',
-            style: TextStyle(color: Color(0xFF46A0DF)),
+            style: TextStyle(color: theme.headlinePublish),
           ),
         ],
       ),
