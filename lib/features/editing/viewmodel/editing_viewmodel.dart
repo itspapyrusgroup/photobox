@@ -434,20 +434,32 @@ class EditingViewmodel extends _$EditingViewmodel {
   }
 
   void addCapturedPhotos(List<PhotoFileModel> photos) {
-    state = state.copyWith(capturedPhotos: [...photos]);
+    state = _withFilterReset(state.copyWith(capturedPhotos: [...photos]));
   }
 
   void addSelectedPhotoIndex(int index) {
-    state = state.copyWith(
+    state = _withFilterReset(state.copyWith(
       selectedPhotoIndexes: [...state.selectedPhotoIndexes, index],
-    );
+    ));
   }
 
   void removeSelectedPhotoIndex(int index) {
-    state = state.copyWith(
+    state = _withFilterReset(state.copyWith(
       selectedPhotoIndexes: state.selectedPhotoIndexes
           .where((element) => element != index)
           .toList(),
+    ));
+  }
+
+  /// Hasil filter (dan cache-nya) dihitung dari kumpulan foto terpilih saat itu. Bila foto terpilih berubah (mis. 5 foto
+  /// lalu kembali dan menambah 1 menjadi 6), hasil lama basi: cache per filter akan mengembalikan 5 foto lama. Maka semua
+  /// hasil filter dibuang dan tampilan kembali ke foto asli; filter dipilih ulang untuk foto yang baru.
+  EditingViewmodelStateModel _withFilterReset(EditingViewmodelStateModel next) {
+    return next.copyWith(
+      selectedFilter: null,
+      filteredSelectedPhotos: null,
+      cachedFilteredSelectedPhotos: const {},
+      ui: next.ui.copyWith(selectedFilterId: -1),
     );
   }
 
