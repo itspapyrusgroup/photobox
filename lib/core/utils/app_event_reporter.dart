@@ -63,12 +63,25 @@ class AppEventReporter {
 
   /// Dipanggil setelah konfigurasi termuat: kirim alasan berhenti sebelumnya dan event yang tertunda.
   Future<void> start() async {
+    var exitRecords = 'tidak didukung';
     try {
       await _restorePending();
-      await _queuePreviousExits();
+      exitRecords = '${await _queuePreviousExits()}';
     } catch (error) {
       debugPrint('[app-event] start gagal: $error');
+      exitRecords = 'gagal dibaca';
+      _enqueue({
+        'type': 'reporter_error',
+        'message': error.toString(),
+        'timestamp': DateTime.now().toUtc().toIso8601String(),
+      });
     }
+    // Satu event tiap aplikasi dibuka: bukti bahwa pelaporan berjalan (versi aplikasi, perangkat) walau tidak ada crash.
+    _enqueue({
+      'type': 'app_start',
+      'message': 'catatan_berhenti_sebelumnya=$exitRecords',
+      'timestamp': DateTime.now().toUtc().toIso8601String(),
+    });
     _scheduleFlush(Duration.zero);
   }
 
@@ -90,16 +103,18 @@ class AppEventReporter {
     });
   }
 
-  Future<void> _queuePreviousExits() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  /// Mengantrekan alasan berhenti yang belum dilaporkan; mengembalikan jumlah catatan yang dibaca dari Android
+  /// (0 di Android < 11), atau -1 bila bukan Android.
+  Future<int> _queuePreviousExits() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return -1;
     final raw = await _exitChannel.invokeListMethod<Map<Object?, Object?>>(
       'getExitReasons',
     );
-    if (raw == null || raw.isEmpty) return;
+    if (raw == null || raw.isEmpty) return 0;
     final prefs = await SharedPreferences.getInstance();
     final lastReported = prefs.getInt(_lastExitKey) ?? 0;
     final exits = newExitEvents(raw, lastReported);
-    if (exits.isEmpty) return;
+    if (exits.isEmpty) return raw.length;
     // Simpan penanda lebih dulu: lebih baik satu laporan hilang daripada laporan yang sama terkirim berulang.
     await prefs.setInt(
       _lastExitKey,
@@ -110,6 +125,7 @@ class AppEventReporter {
     for (final exit in exits) {
       _enqueue(exit..remove('exit_timestamp_ms'));
     }
+    return raw.length;
   }
 
   void _enqueue(Map<String, Object?> event) {
