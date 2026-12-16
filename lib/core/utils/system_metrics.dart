@@ -7,3 +7,5 @@ String getAppOperatingSystemVersion() =>
 Future<double> getSystemCpuUsage() => implementation.getCpuUsage();
 
 Future<double> getSystemMemoryUsage() => implementation.getMemoryUsage();
+
+Future<double> getSystemDiskUsage() => implementation.getDiskUsage();

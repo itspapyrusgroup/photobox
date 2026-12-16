@@ -166,18 +166,6 @@ class SystemStatusRepository {
 
   Future<double> getMemoryUsage() => getSystemMemoryUsage();
 
-  Future<double> getDiskSpace() async {
-    // Temporarily disabled
-    // try {
-    //   final free = await DiskSpace.getFreeDiskSpace;
-    //   final total = await DiskSpace.getTotalDiskSpace;
-    //   if (free != null && total != null) {
-    //     final usedGB = (total - free) / (1024 * 1024 * 1024);
-    //     return usedGB;
-    //   }
-    // } catch (e) {
-    //   debugPrint("[getDiskSpace] $e");
-    // }
-    return 0.0;
-  }
+  /// Pemakaian disk (%) partisi data aplikasi. Sebelumnya selalu 0 (dinonaktifkan), sehingga disk penuh tidak terlihat.
+  Future<double> getDiskSpace() => getSystemDiskUsage();
 }
