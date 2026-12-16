@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -28,6 +29,9 @@ PhotoFileModel _photo(int i) => PhotoFileModel(
     );
 
 void main() {
+  // EditingViewmodel membaca Env.APP_ENV (dotenv) saat dibuat; tanpa ini dotenv belum diinisialisasi di tes.
+  setUpAll(() => dotenv.testLoad(mergeWith: {'APP_ENV': 'production'}));
+
   // Bug: pilih 5 foto, pilih filter, kembali ke pemilihan foto, tambah 1 (jadi 6): daftar foto di halaman filter
   // masih 5 foto lama karena hasil filter di-cache per filter.
   test('mengubah foto terpilih membuang hasil filter lama', () async {
