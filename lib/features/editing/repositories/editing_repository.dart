@@ -76,7 +76,8 @@ class EditingRepository {
     }
   }
 
-  bool _persistCatalog = true;
+  // static: konstruktor repository bersifat const sehingga tidak boleh punya field yang berubah.
+  static bool _persistCatalog = true;
 
   /// Menjalankan [body] tanpa menulis cache katalog. Dipakai "Cek pembaruan": katalog server diambil hanya untuk
   /// dibandingkan, tanpa menimpa katalog lokal sebelum pengguna menjalankan Sync.
