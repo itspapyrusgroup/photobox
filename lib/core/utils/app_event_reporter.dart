@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -20,12 +21,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// - Di Android 11+, alasan proses berhenti sebelumnya (LOW_MEMORY, CRASH, ANR, ...) dibaca saat aplikasi
 ///   dibuka lagi, karena aplikasi tidak sempat melapor ketika dimatikan sistem.
 /// - Event yang gagal terkirim disimpan (maksimal [maxPending]) dan dicoba lagi pada kesempatan berikutnya.
+/// Instans global (diisi di `main()`), supaya bagian lain aplikasi (mis. kamera) bisa melaporkan kejadian penting.
+AppEventReporter? appEventReporter;
+
 class AppEventReporter {
   AppEventReporter(this._container);
 
   static const _exitChannel = MethodChannel('papyrusphotobox/app_exit');
   static const _lastExitKey = 'app_events.last_exit_timestamp';
   static const _pendingKey = 'app_events.pending';
+  static const _runningKey = 'app_events.running_since';
+  static const _lastAliveKey = 'app_events.last_alive';
+  static const _aliveInterval = Duration(minutes: 1);
   static const maxPending = 20;
   static const maxPerSession = 30;
   static const _flushDelay = Duration(seconds: 3);
@@ -37,6 +44,8 @@ class AppEventReporter {
   Timer? _flushTimer;
   bool _flushing = false;
   int _reportedThisSession = 0;
+  Timer? _aliveTimer;
+  AppLifecycleListener? _lifecycleListener;
 
   /// Memasang penangkap error global. Perilaku bawaan (mencetak error) tetap dijalankan.
   void installErrorHandlers() {
@@ -76,6 +85,11 @@ class AppEventReporter {
         'timestamp': DateTime.now().toUtc().toIso8601String(),
       });
     }
+    try {
+      await _checkUncleanExit();
+    } catch (error) {
+      debugPrint('[app-event] cek penutupan tidak wajar gagal: $error');
+    }
     // Satu event tiap aplikasi dibuka: bukti bahwa pelaporan berjalan (versi aplikasi, perangkat) walau tidak ada crash.
     _enqueue({
       'type': 'app_start',
@@ -83,6 +97,54 @@ class AppEventReporter {
       'timestamp': DateTime.now().toUtc().toIso8601String(),
     });
     _scheduleFlush(Duration.zero);
+  }
+
+  /// Desktop (Linux/Windows/macOS) tidak punya riwayat berhenti seperti Android. Penggantinya: penanda "sedang berjalan"
+  /// yang dihapus saat aplikasi ditutup dengan wajar. Bila saat dibuka penanda masih ada, aplikasi sebelumnya berhenti
+  /// tidak wajar (crash, dimatikan paksa, listrik/PC mati) dan dilaporkan beserta waktu terakhir masih hidup.
+  Future<void> _checkUncleanExit() async {
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS) {
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final runningSince = prefs.getString(_runningKey);
+    if (runningSince != null) {
+      _enqueue({
+        'type': 'unclean_exit',
+        'reason': 'PREVIOUS_RUN_NOT_CLOSED',
+        'message': 'Aplikasi sebelumnya (mulai $runningSince) tidak ditutup wajar; '
+            'terakhir hidup ${prefs.getString(_lastAliveKey) ?? "tidak diketahui"}. '
+            'Kemungkinan crash, dimatikan paksa, atau PC/listrik mati.',
+        'timestamp': DateTime.now().toUtc().toIso8601String(),
+      });
+    }
+    final now = DateTime.now().toUtc().toIso8601String();
+    await prefs.setString(_runningKey, now);
+    await prefs.setString(_lastAliveKey, now);
+    _aliveTimer?.cancel();
+    _aliveTimer = Timer.periodic(_aliveInterval, (_) async {
+      try {
+        await prefs.setString(
+            _lastAliveKey, DateTime.now().toUtc().toIso8601String());
+      } catch (_) {}
+    });
+    _lifecycleListener ??= AppLifecycleListener(
+      onExitRequested: () async {
+        await markCleanExit();
+        return AppExitResponse.exit;
+      },
+      onDetach: () => unawaited(markCleanExit()),
+    );
+  }
+
+  /// Menandai aplikasi ditutup dengan wajar (penanda "sedang berjalan" dihapus).
+  Future<void> markCleanExit() async {
+    _aliveTimer?.cancel();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_runningKey);
+    } catch (_) {}
   }
 
   void reportError({

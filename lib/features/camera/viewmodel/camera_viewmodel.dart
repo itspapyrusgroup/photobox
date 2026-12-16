@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:papyrusphotobox/core/constants/image.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
+import 'package:papyrusphotobox/core/utils/app_event_reporter.dart';
 import 'package:papyrusphotobox/core/model/photo_path_model.dart';
 import 'package:papyrusphotobox/features/camera/linux_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/camera/models/camera_status_model.dart';
@@ -36,6 +37,14 @@ Stream<CameraStatusModel> getCameraStatus(Ref ref) async* {
       yield last!;
       await Future.delayed(const Duration(seconds: 2));
     } else {
+      final failure = res.fold((failure) => failure, (_) => null);
+      if (failure != null) {
+        appEventReporter?.reportError(
+          type: 'camera_disconnected',
+          message: '${failure.runtimeType}: ${failure.message} '
+              '(setelah $failures pengecekan gagal berturut-turut)',
+        );
+      }
       yield res.fold((failure) => throw failure, (status) => status);
     }
   }

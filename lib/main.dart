@@ -38,6 +38,7 @@ Future<void> main() async {
   final container = ProviderContainer();
   // Pasang sedini mungkin agar error saat inisialisasi juga tercatat.
   final appEvents = AppEventReporter(container)..installErrorHandlers();
+  appEventReporter = appEvents;
   final app = ScreenUtilInit(
     designSize: const Size(1194, 834), // iPad Pro 11"
     rebuildFactor: (old, data) {
