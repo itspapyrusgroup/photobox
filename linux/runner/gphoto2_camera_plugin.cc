@@ -362,6 +362,15 @@ class GPhoto2Session {
       saved_path->clear();
       return false;
     }
+    // Foto sudah aman di disk: hapus dari kartu kamera agar kartu tidak penuh pelan-pelan (kartu penuh membuat jepret
+    // gagal). Kegagalan menghapus diabaikan (mis. kamera menyimpan ke RAM, bukan kartu).
+    const int delete_result = gp_camera_file_delete(
+        camera_, camera_path.folder, camera_path.name, context_);
+    if (delete_result < GP_OK && delete_result != GP_ERROR_NOT_SUPPORTED) {
+      g_warning("Could not delete %s/%s from the camera (%d, %s)",
+                camera_path.folder, camera_path.name, delete_result,
+                gp_result_as_string(delete_result));
+    }
     return true;
   }
 
@@ -675,6 +684,10 @@ class GPhoto2Session {
                                int result,
                                std::string* error) {
     *error = std::string(action) + ": " + gp_result_as_string(result);
+    if (result == GP_ERROR_IO_USB_CLAIM) {
+      // Penyebab tersering di Ubuntu: layanan desktop (gvfs) sudah lebih dulu "memegang" kamera.
+      *error += " (kamera dipakai proses lain; matikan gvfs-gphoto2-volume-monitor lalu cabut-pasang USB)";
+    }
     // Keep the real libgphoto2 error in the app log for diagnosis.
     g_warning("%s (%d): %s", action, result, gp_result_as_string(result));
   }
