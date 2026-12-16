@@ -9,6 +9,9 @@ Future<String> getCacheDirectoryPath() =>
 Future<Uint8List?> getDocumentFromCache(String objectPath) =>
     implementation.getDocumentFromCache(objectPath);
 
+Future<bool> hasDocumentInCache(String objectPath) =>
+    implementation.hasDocumentInCache(objectPath);
+
 Future<bool> saveDocumentToCache(String objectPath, Uint8List data) =>
     implementation.saveDocumentToCache(objectPath, data);
 
