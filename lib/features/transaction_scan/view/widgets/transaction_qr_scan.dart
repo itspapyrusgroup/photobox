@@ -57,6 +57,7 @@ class _TransactionQrScanState extends State<TransactionQrScan> {
         Greeting(
           customerName: customerName,
           onStartButtonPressed: widget.onStartSessionButtonPressed,
+          onBackButtonPressed: () => setState(() => _step = Step.scanner),
         ),
       ],
     );

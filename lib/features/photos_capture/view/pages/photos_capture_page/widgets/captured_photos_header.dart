@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/widgets/minutes_seconds_timer.dart';
+import 'package:papyrusphotobox/core/widgets/page_header_with_back_button.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/captured_photos_counter.dart';
 import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture_viewmodel.dart';
 
@@ -34,7 +35,14 @@ class CapturedPhotosHeader extends ConsumerWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const CapturedPhotosCounter(),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CapturedPhotosCounter(),
+                PageHeaderWithBackButton(),
+              ],
+            ),
             MinutesSecondsTimer(
               seconds: remainingSessionSeconds,
               color: MyColors.white,

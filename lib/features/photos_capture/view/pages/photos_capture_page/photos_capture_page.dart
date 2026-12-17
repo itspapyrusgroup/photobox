@@ -52,14 +52,14 @@ class _PhotosCapturePageState extends ConsumerState<PhotosCapturePage> {
         );
       }
       if (localCameraStatus.valueOrNull == true) {
-        return PageWrapper(child: capturePage);
+        return _capturePageWithBackButton(capturePage);
       }
     }
 
     // Web cameras connect directly through WebUSB and do not use the
     // dedicated camera API's /api/camera/status endpoint.
     if (isWebPlatform) {
-      return PageWrapper(child: capturePage);
+      return _capturePageWithBackButton(capturePage);
     }
 
     final provider = getCameraStatusProvider;
@@ -76,6 +76,10 @@ class _PhotosCapturePageState extends ConsumerState<PhotosCapturePage> {
         data: (data) => capturePage,
       ),
     );
+  }
+
+  Widget _capturePageWithBackButton(Widget capturePage) {
+    return PageWrapper(child: capturePage);
   }
 
   void _startListener(BuildContext context) {
