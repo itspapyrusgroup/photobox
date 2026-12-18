@@ -152,7 +152,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
                           ),
                         )
                       : const Icon(Icons.refresh_rounded),
-                  label: Text(value.isRefreshing ? 'TRYING AGAIN' : 'TRY AGAIN'),
+                  label: Text(value.isRefreshing ? 'Mencoba lagi...' : 'Coba lagi'),
                   style: FilledButton.styleFrom(
                     backgroundColor: MyColors.lightWisteria,
                     foregroundColor: Colors.white,
