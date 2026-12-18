@@ -9,6 +9,7 @@ import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:papyrusphotobox/core/widgets/page_header_with_back_button.dart';
 import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
+import 'package:papyrusphotobox/core/widgets/studio/motion.dart';
 import 'package:papyrusphotobox/core/widgets/web_configuration_access_button.dart';
 import 'package:papyrusphotobox/features/transaction_scan/view/widgets/transaction_qr_scan.dart';
 
@@ -37,23 +38,29 @@ class _PrePhotosCaptureQrCodeScanPageState
         Positioned.fill(
           child: PageWrapper(
             padding: const EdgeInsets.symmetric(vertical: 30).h,
-            child: Column(
-              spacing: 30.h,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Stack(
               children: [
-                if (directOrder) const PageHeaderWithBackButton(),
-                Expanded(
-                  child: Center(
-                    child: TransactionQrScan(
-                      transactionCode: widget.transactionCode,
-                      transactionStatus: TransactionStatus.takePicture,
-                      onTransactionStatusFound: (transaction) => ref
-                          .read(photoboothWorkflowViewmodelProvider.notifier)
-                          .setTransaction(transaction),
-                      onStartSessionButtonPressed: () =>
-                          context.goNamed(AppPaths.photosCapture.path),
+                // Potongan kertas yang melayang pelan di tepi layar (dekorasi layar awal booth).
+                const Positioned.fill(child: FloatingScraps()),
+                Column(
+                  spacing: 30.h,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (directOrder) const PageHeaderWithBackButton(),
+                    Expanded(
+                      child: Center(
+                        child: TransactionQrScan(
+                          transactionCode: widget.transactionCode,
+                          transactionStatus: TransactionStatus.takePicture,
+                          onTransactionStatusFound: (transaction) => ref
+                              .read(photoboothWorkflowViewmodelProvider.notifier)
+                              .setTransaction(transaction),
+                          onStartSessionButtonPressed: () =>
+                              context.goNamed(AppPaths.photosCapture.path),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),

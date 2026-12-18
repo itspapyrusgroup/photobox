@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-import 'package:papyrusphotobox/core/constants/build_info.dart';
 import 'package:papyrusphotobox/core/constants/env.dart';
 import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 import 'package:papyrusphotobox/core/providers/device_configurations_notifier.dart';
@@ -12,6 +10,7 @@ import 'package:papyrusphotobox/core/utils/fullscreen.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/widgets/menu_list_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/multi_gesture_button.dart';
+import 'package:papyrusphotobox/core/widgets/studio/build_label.dart';
 import 'package:papyrusphotobox/core/widgets/studio/motion.dart';
 import 'package:papyrusphotobox/core/widgets/studio/paper_logo.dart';
 import 'package:papyrusphotobox/core/widgets/studio/studio_text.dart';
@@ -121,29 +120,8 @@ class Content extends ConsumerWidget {
           ),
         ],
         SizedBox(height: 28.h),
-        const _BuildLabel(),
+        const BuildLabel(),
       ],
-    );
-  }
-}
-
-/// Versi + commit build di beranda, supaya mudah memastikan build mana yang sedang terpasang.
-class _BuildLabel extends StatelessWidget {
-  const _BuildLabel();
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<PackageInfo>(
-      future: PackageInfo.fromPlatform(),
-      builder: (context, snapshot) {
-        final info = snapshot.data;
-        final version =
-            info == null ? '' : 'Versi ${info.version}+${info.buildNumber} · ';
-        return Text(
-          '$version$buildGitSha',
-          style: StudioText.body(13.h, color: StudioColors.muted),
-        );
-      },
     );
   }
 }

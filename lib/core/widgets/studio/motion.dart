@@ -15,6 +15,9 @@ bool _reduceMotion(BuildContext context) =>
     isCustomerPlatform &&
     (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
+/// True bila animasi Studio Kertas akan berjalan di layar ini (dipakai label diagnostik di beranda).
+bool studioAnimationsEnabled(BuildContext context) => !_reduceMotion(context);
+
 /// Muncul sekali: memudar masuk sambil naik sedikit. [delay] untuk efek bergantian (stagger).
 class EntranceAnimation extends StatefulWidget {
   const EntranceAnimation({
@@ -396,6 +399,91 @@ class _SlowPanImageState extends State<SlowPanImage>
           ),
         );
       }),
+    );
+  }
+}
+
+/// Potongan kertas pastel yang melayang pelan di tepi layar (dekorasi layar awal booth). Tidak menangkap sentuhan.
+class FloatingScraps extends StatefulWidget {
+  const FloatingScraps({super.key});
+
+  @override
+  State<FloatingScraps> createState() => _FloatingScrapsState();
+}
+
+class _FloatingScrapsState extends State<FloatingScraps>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller =
+      AnimationController(vsync: this, duration: const Duration(seconds: 8))
+        ..repeat();
+
+  // Posisi pecahan (0..1) di tepi kiri/kanan agar tidak menimpa isi layar.
+  static const _scraps = <({
+    double x,
+    double y,
+    double w,
+    double h,
+    double angle,
+    Color color,
+    double phase
+  })>[
+    (x: 0.04, y: 0.14, w: 84, h: 108, angle: -0.26, color: StudioColors.pink, phase: 0.0),
+    (x: 0.10, y: 0.62, w: 64, h: 82, angle: 0.30, color: StudioColors.sky, phase: 0.25),
+    (x: 0.03, y: 0.84, w: 52, h: 66, angle: -0.12, color: StudioColors.butter, phase: 0.55),
+    (x: 0.90, y: 0.10, w: 72, h: 92, angle: 0.22, color: StudioColors.lilac, phase: 0.40),
+    (x: 0.86, y: 0.52, w: 88, h: 112, angle: -0.30, color: StudioColors.mint, phase: 0.70),
+    (x: 0.92, y: 0.82, w: 58, h: 74, angle: 0.18, color: StudioColors.rose, phase: 0.10),
+  ];
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = _reduceMotion(context);
+
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: LayoutBuilder(
+          builder: (context, constraints) => AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              final t = still ? 0.0 : _controller.value;
+              return Stack(
+                children: [
+                  for (final s in _scraps)
+                    Positioned(
+                      left: constraints.maxWidth * s.x,
+                      top: constraints.maxHeight * s.y +
+                          math.sin((t + s.phase) * 2 * math.pi) * 18,
+                      child: Transform.rotate(
+                        angle: s.angle +
+                            math.sin((t + s.phase) * 2 * math.pi) * 0.06,
+                        child: Container(
+                          width: s.w,
+                          height: s.h,
+                          decoration: BoxDecoration(
+                            color: s.color.withValues(alpha: 0.9),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.12),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }
