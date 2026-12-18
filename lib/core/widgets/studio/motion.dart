@@ -2,12 +2,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:papyrusphotobox/core/constants/studio_colors.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
 
-/// Animasi konsep "Studio Kertas". Semua animasi mati bila sistem meminta animasi dikurangi
+/// Animasi konsep "Studio Kertas". Di tab, semua animasi mati bila sistem meminta animasi dikurangi
 /// (`MediaQuery.disableAnimations`), dan animasi yang berulang dibungkus RepaintBoundary supaya hanya bagian kecil
 /// layar yang digambar ulang (PC booth tetap ringan).
+///
+/// Di Linux, Flutter mengambil tanda ini dari pengaturan GNOME `enable-animations`, yang sering mati di PC booth
+/// (mode hemat, remote desktop, atau setelan bawaan image) tanpa ada pengguna yang memintanya. Booth adalah kios,
+/// jadi di desktop tanda ini diabaikan; di tab (Android) pengaturan "hapus animasi" tetap dihormati.
 bool _reduceMotion(BuildContext context) =>
-    MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    isCustomerPlatform &&
+    (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
 /// Muncul sekali: memudar masuk sambil naik sedikit. [delay] untuk efek bergantian (stagger).
 class EntranceAnimation extends StatefulWidget {
