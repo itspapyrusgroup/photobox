@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:papyrusphotobox/core/utils/app_event_reporter.dart';
 import 'package:papyrusphotobox/core/utils/image.dart' as image_utils;
 import 'package:path/path.dart' as p;
 
@@ -22,6 +23,13 @@ class LinuxGPhoto2HttpServer {
   static int _previewGeneration = 0;
   static HttpResponse? _activePreviewResponse;
   static Map<String, Object?>? _cachedStatusBody;
+
+  /// Live view dibatasi ~15 FPS. 30 FPS terus-menerus membuat USB dan kamera sibuk tanpa henti (kamera panas, jepret
+  /// berebut dengan preview) padahal 15 FPS sudah cukup halus untuk bercermin.
+  static const _previewFrameInterval = Duration(milliseconds: 66);
+  static const _maxConsecutivePreviewErrors = 5;
+  static const _previewRetryDelay = Duration(milliseconds: 200);
+  static const _previewJpegQuality = 80;
 
   static Future<void> start() async {
     if (_server != null) return;
@@ -394,13 +402,27 @@ class LinuxGPhoto2HttpServer {
     }
     _activePreviewResponse = response;
     var frames = 0;
+    var consecutiveFrameErrors = 0;
     final fpsWatch = Stopwatch()..start();
-    const frameInterval = Duration(milliseconds: 33);
     try {
       while (true) {
         if (streamGeneration != _previewGeneration) break;
         final frameWatch = Stopwatch()..start();
-        var bytes = await _capturePreview();
+        Uint8List bytes;
+        try {
+          bytes = await _capturePreview();
+          consecutiveFrameErrors = 0;
+        } on PlatformException catch (error) {
+          // Satu frame gagal (kamera sibuk sesaat setelah jepret, USB tersendat) tidak boleh menghentikan live view
+          // untuk selamanya. Coba lagi beberapa kali dengan jeda; baru berhenti bila gagal terus.
+          consecutiveFrameErrors++;
+          if (consecutiveFrameErrors >= _maxConsecutivePreviewErrors) rethrow;
+          debugPrint('[libgphoto2 HTTP] Preview frame failed '
+              '($consecutiveFrameErrors/$_maxConsecutivePreviewErrors): '
+              '${error.message}');
+          await Future<void>.delayed(_previewRetryDelay * consecutiveFrameErrors);
+          continue;
+        }
         if (streamGeneration != _previewGeneration) break;
         if (kDebugMode && ++frames % 100 == 0) {
           final fps = 100000 / fpsWatch.elapsedMilliseconds;
@@ -409,29 +431,36 @@ class LinuxGPhoto2HttpServer {
           fpsWatch.reset();
         }
         if (rotation != 0) {
-          final rotated = await image_utils.rotateImage(bytes, rotation);
+          // JPEG, bukan PNG: mengodekan PNG tiap frame sangat berat di CPU dan frame-nya jauh lebih besar.
+          final rotated = await image_utils.rotateImage(
+            bytes,
+            rotation,
+            jpegQuality: _previewJpegQuality,
+          );
           if (rotated == null) {
             throw const FormatException('Could not rotate camera preview.');
           }
           bytes = rotated;
         }
         response.write('--frame\r\n');
-        response.write(
-          'Content-Type: ${rotation == 0 ? 'image/jpeg' : 'image/png'}\r\n',
-        );
+        response.write('Content-Type: image/jpeg\r\n');
         response.write('Content-Length: ${bytes.length}\r\n\r\n');
         response.add(bytes);
         response.write('\r\n');
         await response.flush();
         // Pace the stream at up to 30 FPS without adding a full extra frame
         // delay when capture or transfer already took most of the interval.
-        final remainingFrameTime = frameInterval - frameWatch.elapsed;
+        final remainingFrameTime = _previewFrameInterval - frameWatch.elapsed;
         if (remainingFrameTime > Duration.zero) {
           await Future<void>.delayed(remainingFrameTime);
         }
       }
     } on PlatformException catch (error) {
       debugPrint('[libgphoto2 HTTP] Preview stream stopped: ${error.message}');
+      appEventReporter?.reportError(
+        type: 'camera_preview_stopped',
+        message: error.message ?? error.code,
+      );
     } on HttpException {
       debugPrint('[libgphoto2 HTTP] Preview client disconnected.');
     } on SocketException {

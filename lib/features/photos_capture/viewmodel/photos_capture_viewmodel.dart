@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:camera/camera.dart';
+import 'package:papyrusphotobox/core/utils/app_event_reporter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -461,6 +462,11 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
           _captureTimingPhotoPath = null;
           ref.read(captureErrorProvider.notifier).state =
               'Photo capture failed: $error';
+          appEventReporter?.reportError(
+            type: 'camera_capture_failed',
+            message: '$error',
+            stack: '$stackTrace',
+          );
         }
       }
     });

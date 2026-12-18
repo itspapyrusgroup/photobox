@@ -11,10 +11,18 @@ void main() {
   });
 
   test('foto besar diperkecil menjadi JPEG yang lebih kecil dari aslinya', () async {
+    // Gambar berderau (noise) agar PNG-nya besar seperti foto asli. Pola teratur akan terkompresi PNG menjadi
+    // sangat kecil (puluhan KB), lebih kecil dari JPEG hasil perkecilan, sehingga foto asli dikembalikan.
     final image = img.Image(width: 1200, height: 800);
+    var seed = 12345;
+    int noise() {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return (seed >> 16) & 255;
+    }
+
     for (var y = 0; y < image.height; y++) {
       for (var x = 0; x < image.width; x++) {
-        image.setPixelRgb(x, y, (x * 7 + y * 13) % 256, (x * 3) % 256, (y * 5) % 256);
+        image.setPixelRgb(x, y, noise(), noise(), noise());
       }
     }
     final png = Uint8List.fromList(img.encodePng(image));

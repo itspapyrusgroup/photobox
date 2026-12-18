@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:papyrusphotobox/core/constants/image.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
+import 'package:papyrusphotobox/core/utils/app_event_reporter.dart';
 import 'package:papyrusphotobox/core/model/photo_path_model.dart';
 import 'package:papyrusphotobox/features/camera/linux_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/camera/models/camera_status_model.dart';
@@ -15,12 +16,51 @@ part 'camera_viewmodel.g.dart';
 
 @riverpod
 Stream<CameraStatusModel> getCameraStatus(Ref ref) async* {
+  CameraStatusModel? last;
+  var failures = 0;
   while (true) {
     final res = await ref.watch(dedicatedCameraRepositoryProvider).status();
-    yield res.fold((l) => throw l, (r) => r);
-    await Future.delayed(const Duration(seconds: 5));
+    final next = res.fold((_) => null, (status) => status);
+    if (next != null) {
+      last = next;
+      failures = 0;
+      yield next;
+      await Future.delayed(const Duration(seconds: 5));
+    } else if (shouldKeepCameraStatus(
+      hasPreviousStatus: last != null,
+      consecutiveFailures: ++failures,
+    )) {
+      // One slow or failed poll (the camera is often busy right after a shot)
+      // must not show the "camera disconnected" dialog. Keep the last good
+      // status and poll again soon.
+      debugPrint('[camera] status check failed ($failures); keeping state');
+      yield last!;
+      await Future.delayed(const Duration(seconds: 2));
+    } else {
+      final failure = res.fold((failure) => failure, (_) => null);
+      if (failure != null) {
+        appEventReporter?.reportError(
+          type: 'camera_disconnected',
+          message: '${failure.runtimeType}: ${failure.message} '
+              '(setelah $failures pengecekan gagal berturut-turut)',
+        );
+      }
+      yield res.fold((failure) => throw failure, (status) => status);
+    }
   }
 }
+
+/// Jumlah kegagalan beruntun pengecekan status sebelum kamera dianggap putus.
+const int kCameraStatusFailuresBeforeDisconnect = 3;
+
+/// True bila kegagalan pengecekan status masih boleh diabaikan (status baik
+/// sebelumnya dipertahankan); false bila sudah dianggap putus.
+bool shouldKeepCameraStatus({
+  required bool hasPreviousStatus,
+  required int consecutiveFailures,
+}) =>
+    hasPreviousStatus &&
+    consecutiveFailures < kCameraStatusFailuresBeforeDisconnect;
 
 final linuxGPhoto2CameraModelProvider =
     StreamProvider.autoDispose<String?>((ref) async* {

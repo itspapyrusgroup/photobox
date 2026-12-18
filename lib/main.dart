@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/app.dart';
+import 'package:papyrusphotobox/core/utils/app_event_reporter.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/providers/shared_prefs_notifier.dart';
 import 'package:papyrusphotobox/core/widgets/app_initialization_error.dart';
@@ -33,6 +36,9 @@ Future<void> main() async {
   }
 
   final container = ProviderContainer();
+  // Pasang sedini mungkin agar error saat inisialisasi juga tercatat.
+  final appEvents = AppEventReporter(container)..installErrorHandlers();
+  appEventReporter = appEvents;
   final app = ScreenUtilInit(
     designSize: const Size(1194, 834), // iPad Pro 11"
     rebuildFactor: (old, data) {
@@ -42,7 +48,7 @@ Future<void> main() async {
     },
     fontSizeResolver: FontSizeResolvers.height,
     child: AppInitializer(
-      silentFuture: () => _initSystemMonitoring(container),
+      silentFuture: () => _initSystemMonitoring(container, appEvents),
       future: () => _initialization(container),
       onLoading: (_) => const AppInitializationPending(),
       onError: (_, error, onRetry) => AppInitializationError(
@@ -59,10 +65,14 @@ Future<void> main() async {
   runApp(app);
 }
 
-Future<void> _initSystemMonitoring(ProviderContainer container) async {
-  if (kIsWeb) return;
+Future<void> _initSystemMonitoring(
+  ProviderContainer container,
+  AppEventReporter appEvents,
+) async {
   // Lets the app start before monitoring
   await Future.delayed(const Duration(seconds: 5));
+  unawaited(appEvents.start());
+  if (kIsWeb) return;
   return container
       .read(systemMonitoringViewmodelProvider.notifier)
       .startMonitoring();

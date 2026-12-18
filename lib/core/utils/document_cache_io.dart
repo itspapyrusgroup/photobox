@@ -16,6 +16,16 @@ Future<Uint8List?> getDocumentFromCache(String objectPath) async {
   return null;
 }
 
+/// Cek keberadaan berkas tanpa membaca isinya (sync mengecek ratusan aset; membaca semuanya boros memori).
+Future<bool> hasDocumentInCache(String objectPath) async {
+  try {
+    final file = File('${await getCacheDirectoryPath()}/$objectPath');
+    return await file.exists() && await file.length() > 0;
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<bool> saveDocumentToCache(String objectPath, Uint8List data) async {
   try {
     final file = File('${await getCacheDirectoryPath()}/$objectPath');

@@ -13,12 +13,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -127,9 +129,22 @@ class GPhoto2Session {
       CameraText summary = {};
       const int result = gp_camera_get_summary(camera_, &summary, context_);
       if (result == GP_OK || result == GP_ERROR_NOT_SUPPORTED) {
+        transient_status_failures_ = 0;
         *available = true;
         return true;
       }
+      // A busy or slow camera (for example while it writes a shot to the
+      // card) is not a disconnect. Keep the session and only reconnect after
+      // several consecutive failures.
+      if (is_transient_error(result) &&
+          ++transient_status_failures_ < kMaxTransientStatusFailures) {
+        g_warning("Camera status check was transient (%d, %s); keeping session",
+                  result, gp_result_as_string(result));
+        *available = true;
+        return true;
+      }
+      g_warning("Camera status check failed (%d, %s); reconnecting", result,
+                gp_result_as_string(result));
       close_locked();
     }
     return ensure_camera(available, error);
@@ -256,7 +271,9 @@ class GPhoto2Session {
     result = gp_camera_capture_preview(camera_, file.get(), context_);
     if (result < GP_OK) {
       set_gphoto_error("Could not capture a camera preview", result, error);
-      close_locked();
+      // A busy camera (e.g. right after a shot) only drops this preview frame;
+      // closing the session here would make the next status check fail.
+      if (!is_transient_error(result)) close_locked();
       return false;
     }
     return copy_file_data(file.get(), bytes, error);
@@ -276,29 +293,17 @@ class GPhoto2Session {
     }
 
     CameraFilePath path = {};
-    int result =
-        gp_camera_capture(camera_, GP_CAPTURE_IMAGE, &path, context_);
-    if (result < GP_OK) {
-      set_gphoto_error("Could not capture an image", result, error);
-      close_locked();
-      return false;
-    }
+    if (!capture_with_retry(&path, error)) return false;
 
     CameraFile* raw_file = nullptr;
-    result = gp_file_new(&raw_file);
+    int result = gp_file_new(&raw_file);
     if (result < GP_OK) {
       set_gphoto_error("Could not allocate an image buffer", result, error);
       return false;
     }
     std::unique_ptr<CameraFile, decltype(&gp_file_free)> file(raw_file,
                                                               gp_file_free);
-    result = gp_camera_file_get(camera_, path.folder, path.name,
-                                GP_FILE_TYPE_NORMAL, file.get(), context_);
-    if (result < GP_OK) {
-      set_gphoto_error("Could not download the captured image", result, error);
-      close_locked();
-      return false;
-    }
+    if (!download_with_retry(path, file.get(), error)) return false;
 
     *filename = path.name;
     return copy_file_data(file.get(), bytes, error);
@@ -317,13 +322,7 @@ class GPhoto2Session {
     }
 
     CameraFilePath camera_path = {};
-    int result =
-        gp_camera_capture(camera_, GP_CAPTURE_IMAGE, &camera_path, context_);
-    if (result < GP_OK) {
-      set_gphoto_error("Could not capture an image", result, error);
-      close_locked();
-      return false;
-    }
+    if (!capture_with_retry(&camera_path, error)) return false;
 
     const std::string camera_filename(camera_path.name);
     const size_t extension_separator = camera_filename.find_last_of('.');
@@ -343,20 +342,14 @@ class GPhoto2Session {
     }
 
     CameraFile* raw_file = nullptr;
-    result = gp_file_new(&raw_file);
+    int result = gp_file_new(&raw_file);
     if (result < GP_OK) {
       set_gphoto_error("Could not allocate an image buffer", result, error);
       return false;
     }
     std::unique_ptr<CameraFile, decltype(&gp_file_free)> file(raw_file,
                                                               gp_file_free);
-    result = gp_camera_file_get(camera_, camera_path.folder, camera_path.name,
-                                GP_FILE_TYPE_NORMAL, file.get(), context_);
-    if (result < GP_OK) {
-      set_gphoto_error("Could not download the captured image", result, error);
-      close_locked();
-      return false;
-    }
+    if (!download_with_retry(camera_path, file.get(), error)) return false;
 
     *saved_path = directory;
     if (!saved_path->empty() && saved_path->back() != '/') {
@@ -368,6 +361,15 @@ class GPhoto2Session {
       set_gphoto_error("Could not save the captured image", result, error);
       saved_path->clear();
       return false;
+    }
+    // Foto sudah aman di disk: hapus dari kartu kamera agar kartu tidak penuh pelan-pelan (kartu penuh membuat jepret
+    // gagal). Kegagalan menghapus diabaikan (mis. kamera menyimpan ke RAM, bukan kartu).
+    const int delete_result = gp_camera_file_delete(
+        camera_, camera_path.folder, camera_path.name, context_);
+    if (delete_result < GP_OK && delete_result != GP_ERROR_NOT_SUPPORTED) {
+      g_warning("Could not delete %s/%s from the camera (%d, %s)",
+                camera_path.folder, camera_path.name, delete_result,
+                gp_result_as_string(delete_result));
     }
     return true;
   }
@@ -619,11 +621,81 @@ class GPhoto2Session {
     supports_preview_ = false;
   }
 
+  static bool is_transient_error(int result) {
+    return result == GP_ERROR_CAMERA_BUSY || result == GP_ERROR_TIMEOUT;
+  }
+
+  static void pause_ms(int milliseconds) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
+  }
+
+  // Takes a photo; on failure tries again (up to kCaptureAttempts) so a single
+  // glitch does not end the customer's session. A busy camera is simply given
+  // time; any other error reopens the USB session first. Must hold mutex_.
+  bool capture_with_retry(CameraFilePath* path, std::string* error) {
+    int result = GP_ERROR;
+    for (int attempt = 1; attempt <= kCaptureAttempts; ++attempt) {
+      result = gp_camera_capture(camera_, GP_CAPTURE_IMAGE, path, context_);
+      if (result >= GP_OK) return true;
+      g_warning("Capture attempt %d/%d failed (%d, %s)", attempt,
+                kCaptureAttempts, result, gp_result_as_string(result));
+      if (attempt == kCaptureAttempts) break;
+      if (is_transient_error(result)) {
+        pause_ms(700 * attempt);
+        continue;
+      }
+      close_locked();
+      pause_ms(1000);
+      bool available = false;
+      std::string reopen_error;
+      if (!ensure_camera(&available, &reopen_error) || !available) {
+        g_warning("Could not reopen the camera after a failed capture: %s",
+                  reopen_error.c_str());
+        *error = "Could not capture an image: the camera did not reconnect. " +
+                 reopen_error;
+        return false;
+      }
+    }
+    set_gphoto_error("Could not capture an image", result, error);
+    close_locked();
+    return false;
+  }
+
+  // Downloads the captured file, retrying once so a transient hiccup does not
+  // lose a photo that the camera already took. Must hold mutex_.
+  bool download_with_retry(const CameraFilePath& path,
+                           CameraFile* file,
+                           std::string* error) {
+    int result = GP_ERROR;
+    for (int attempt = 1; attempt <= kDownloadAttempts; ++attempt) {
+      result = gp_camera_file_get(camera_, path.folder, path.name,
+                                  GP_FILE_TYPE_NORMAL, file, context_);
+      if (result >= GP_OK) return true;
+      g_warning("Download attempt %d/%d failed (%d, %s)", attempt,
+                kDownloadAttempts, result, gp_result_as_string(result));
+      if (attempt < kDownloadAttempts) pause_ms(700);
+    }
+    set_gphoto_error("Could not download the captured image", result, error);
+    close_locked();
+    return false;
+  }
+
   static void set_gphoto_error(const char* action,
                                int result,
                                std::string* error) {
     *error = std::string(action) + ": " + gp_result_as_string(result);
+    if (result == GP_ERROR_IO_USB_CLAIM) {
+      // Penyebab tersering di Ubuntu: layanan desktop (gvfs) sudah lebih dulu "memegang" kamera.
+      *error += " (kamera dipakai proses lain; matikan gvfs-gphoto2-volume-monitor lalu cabut-pasang USB)";
+    }
+    // Keep the real libgphoto2 error in the app log for diagnosis.
+    g_warning("%s (%d): %s", action, result, gp_result_as_string(result));
   }
+
+  static constexpr int kCaptureAttempts = 3;
+  static constexpr int kDownloadAttempts = 2;
+  static constexpr int kMaxTransientStatusFailures = 3;
+  int transient_status_failures_ = 0;
 
   Camera* camera_ = nullptr;
   GPContext* context_ = nullptr;

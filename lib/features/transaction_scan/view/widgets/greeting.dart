@@ -11,10 +11,12 @@ class Greeting extends ConsumerWidget {
     super.key,
     required this.customerName,
     required this.onStartButtonPressed,
+    required this.onBackButtonPressed,
   });
 
   final String customerName;
   final void Function()? onStartButtonPressed;
+  final VoidCallback onBackButtonPressed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -84,6 +86,12 @@ class Greeting extends ConsumerWidget {
           onPressed: onStartButtonPressed,
           overrideEnabledBackgroundColor: theme.button,
           overrideTextStyle: TextStyle(color: theme.buttonText),
+        ),
+        SizedBox(height: 16.h),
+        TextButton.icon(
+          onPressed: onBackButtonPressed,
+          icon: const Icon(Icons.arrow_back_rounded),
+          label: const Text('BACK'),
         ),
       ],
     );

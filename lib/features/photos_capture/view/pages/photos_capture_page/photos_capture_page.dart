@@ -64,14 +64,14 @@ class _PhotosCapturePageState extends ConsumerState<PhotosCapturePage> {
         );
       }
       if (localCameraStatus.valueOrNull == true) {
-        return _themedCapturePage(capturePage, theme);
+        return _capturePageWithBackButton(capturePage);
       }
     }
 
     // Web cameras connect directly through WebUSB and do not use the
     // dedicated camera API's /api/camera/status endpoint.
     if (isWebPlatform) {
-      return _themedCapturePage(capturePage, theme);
+      return _capturePageWithBackButton(capturePage);
     }
 
     final provider = getCameraStatusProvider;
@@ -94,13 +94,9 @@ class _PhotosCapturePageState extends ConsumerState<PhotosCapturePage> {
     );
   }
 
-  Widget _themedCapturePage(Widget child, ThemePageStyle theme) => PageWrapper(
-        backgroundColor: theme.background,
-        gradientColor: theme.backgroundGradientColor,
-        gradientRange: theme.backgroundGradientRange,
-        gradientAngle: 160,
-        child: child,
-      );
+  Widget _capturePageWithBackButton(Widget capturePage) {
+    return PageWrapper(child: capturePage);
+  }
 
   void _startListener(BuildContext context) {
     ref.listen(

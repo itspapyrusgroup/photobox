@@ -7,6 +7,9 @@ Future<String> getCacheDirectoryPath() async => 'memory://documents';
 Future<Uint8List?> getDocumentFromCache(String objectPath) async =>
     _documents[objectPath];
 
+Future<bool> hasDocumentInCache(String objectPath) async =>
+    (_documents[objectPath]?.isNotEmpty) ?? false;
+
 Future<bool> saveDocumentToCache(String objectPath, Uint8List data) async {
   _documents[objectPath] = data;
   return true;

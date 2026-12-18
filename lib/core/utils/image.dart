@@ -125,7 +125,11 @@ Uint8List _scaleDownImage(Map<String, Object> arguments) {
 ///   This function performs decoding, rotation, and encoding, which can be
 ///   CPU-intensive. It uses [compute] to run this work in a separate isolate,
 ///   preventing UI freezes. The output image is always encoded as PNG.
-Future<Uint8List?> rotateImage(Uint8List imageBytes, int degrees) async {
+Future<Uint8List?> rotateImage(
+  Uint8List imageBytes,
+  int degrees, {
+  int? jpegQuality,
+}) async {
   // --- Input Validation ---
   if (imageBytes.isEmpty) {
     debugPrint('Error: Input imageBytes is empty.');
@@ -147,6 +151,7 @@ Future<Uint8List?> rotateImage(Uint8List imageBytes, int degrees) async {
     final Map<String, dynamic> isolateData = {
       'bytes': imageBytes,
       'degrees': degrees,
+      'jpegQuality': jpegQuality,
     };
     // compute function requires a top-level or static function
     return await compute(_rotateIsolate, isolateData);
@@ -263,7 +268,11 @@ Uint8List? _rotateIsolate(Map<String, dynamic> data) {
     // You could potentially try to detect the original format and encode
     // back to that, but decodeImage doesn't easily expose the original format.
     // PNG is a safe default.
-    final Uint8List rotatedBytes = img.encodePng(rotatedImage);
+    // Default PNG (lossless). Live view meminta JPEG ([jpegQuality]) karena jauh lebih cepat dan kecil.
+    final jpegQuality = data['jpegQuality'] as int?;
+    final Uint8List rotatedBytes = jpegQuality == null
+        ? img.encodePng(rotatedImage)
+        : img.encodeJpg(rotatedImage, quality: jpegQuality);
 
     return rotatedBytes;
   } catch (e) {

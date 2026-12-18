@@ -76,7 +76,23 @@ class EditingRepository {
     }
   }
 
+  // static: konstruktor repository bersifat const sehingga tidak boleh punya field yang berubah.
+  static bool _persistCatalog = true;
+
+  /// Menjalankan [body] tanpa menulis cache katalog. Dipakai "Cek pembaruan": katalog server diambil hanya untuk
+  /// dibandingkan, tanpa menimpa katalog lokal sebelum pengguna menjalankan Sync.
+  Future<T> withoutCatalogPersistence<T>(Future<T> Function() body) async {
+    final previous = _persistCatalog;
+    _persistCatalog = false;
+    try {
+      return await body();
+    } finally {
+      _persistCatalog = previous;
+    }
+  }
+
   Future<void> _writeCatalogCache(String key, Object value) async {
+    if (!_persistCatalog) return;
     await saveDocumentToCache(
       'editing/catalog/$key.json',
       Uint8List.fromList(utf8.encode(jsonEncode(value))),
@@ -439,7 +455,12 @@ class EditingRepository {
       limit,
     );
     if (!forceRefresh) {
-      final cached = await _readCatalogCache(cacheKey);
+      // Hanya halaman "semua kategori" berukuran standar yang ditulis oleh Sync, jadi hanya itu yang boleh dibaca
+      // langsung. Halaman per kategori / ukuran lain disusun ulang dari katalog "semua kategori" setiap kali dan TIDAK
+      // disimpan: menyimpannya membuat isinya basi (background baru/terhapus tidak muncul setelah Sync berikutnya).
+      final cached = backgroundCategoryId == null && limit == backgroundPageSize
+          ? await _readCatalogCache(cacheKey)
+          : null;
       if (cached is Map) {
         try {
           final value = Map<String, dynamic>.from(cached);
@@ -470,11 +491,6 @@ class EditingRepository {
           totalCount: filtered.length,
           totalPages: filtered.isEmpty ? 0 : (filtered.length / limit).ceil(),
         );
-        await _writeCatalogCache(cacheKey, {
-          'items': page.items.map((item) => item.toMap()).toList(),
-          'totalCount': page.totalCount,
-          'totalPages': page.totalPages,
-        });
         return Right(page);
       }
       return Left(AppFailure(
