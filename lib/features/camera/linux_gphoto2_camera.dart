@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:flutter/services.dart';
 import 'package:papyrusphotobox/features/camera/linux_gphoto2_http_server.dart';
 
@@ -66,7 +67,7 @@ class LinuxGPhoto2Camera {
   }
 
   Future<LinuxGPhoto2CameraStatus> status() async {
-    final response = await http.get(_baseUri.resolve('/api/camera/status'));
+    final response = await appHttp.get(_baseUri.resolve('/api/camera/status'));
     _ensureSuccessful(response);
     final body = jsonDecode(response.body);
     if (body is! Map<String, dynamic> ||
@@ -92,7 +93,7 @@ class LinuxGPhoto2Camera {
   }
 
   Future<Uint8List> capturePreview() async {
-    final response = await http.get(_baseUri.resolve('/api/camera/preview'));
+    final response = await appHttp.get(_baseUri.resolve('/api/camera/preview'));
     _ensureSuccessful(response);
     if (response.bodyBytes.isEmpty) {
       throw StateError('libgphoto2 returned an empty camera preview.');
@@ -113,7 +114,7 @@ class LinuxGPhoto2Camera {
   }
 
   Future<LinuxGPhoto2Image> capturePhoto() async {
-    final response = await http.post(_baseUri.resolve('/api/camera/capture'));
+    final response = await appHttp.post(_baseUri.resolve('/api/camera/capture'));
     _ensureSuccessful(response);
     final filename = response.headers['x-camera-filename'];
     if (response.bodyBytes.isEmpty || filename == null || filename.isEmpty) {
@@ -169,7 +170,7 @@ class LinuxGPhoto2Camera {
   }
 
   Future<void> close() async {
-    final response = await http.post(_baseUri.resolve('/api/camera/close'));
+    final response = await appHttp.post(_baseUri.resolve('/api/camera/close'));
     _ensureSuccessful(response);
   }
 

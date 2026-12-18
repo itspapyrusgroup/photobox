@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:intl/intl.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
@@ -261,7 +262,7 @@ Future<ui.Size> getImageDimensions(Uint8List imageData) async {
 /// Example:
 /// ```dart
 /// await handleHttp(
-///   request: () => http.get(uri),
+///   request: () => appHttp.get(uri),
 ///   validate: (res) => res.statusCode != 200
 ///     ? Left(HttpFailure(res.statusCode))
 ///     : null,

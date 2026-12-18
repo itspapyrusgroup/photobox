@@ -4,7 +4,7 @@ import 'package:dart_mappable/dart_mappable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
-import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
@@ -43,7 +43,7 @@ class PhotoboothWorkflowRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     return handleHttp(
-      request: () async => await http.put(
+      request: () async => await appHttp.put(
         Uri.parse(
             '${env.bffApiUrl}/transaction/updateStatus?transaction_code=$transactionCode&next_status=${nextStatus.toValue()}'),
         headers: {'Content-Type': 'application/json', ...headers},

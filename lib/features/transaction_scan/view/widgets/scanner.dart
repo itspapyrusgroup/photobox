@@ -2,7 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/constants/shadows.dart';
 import 'package:papyrusphotobox/core/model/transaction_model.dart';
@@ -100,7 +100,7 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
       final uri = Uri.parse('$bffApiUrl/printer/audio').replace(
         queryParameters: {'text': 'welcome, $customerName'},
       );
-      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+      final response = await appHttp.get(uri).timeout(const Duration(seconds: 15));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         debugPrint(
           '[_playGreetingSound] Audio request failed with status '

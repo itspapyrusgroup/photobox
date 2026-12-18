@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
-import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
 import 'package:papyrusphotobox/core/utils/utils.dart';
@@ -24,7 +24,7 @@ class ConfigurationsRepository {
     final env = _ref.read(configurationsNotifierProvider).environment;
 
     return handleHttp(
-      request: () => http.get(
+      request: () => appHttp.get(
         Uri.parse('${env.cameraApiUrl}/api/camera/status'),
         headers: {'Accept': 'application/json'},
       ),
@@ -48,7 +48,7 @@ class ConfigurationsRepository {
     final env = _ref.read(configurationsNotifierProvider).environment;
 
     return handleHttp(
-      request: () => http.post(
+      request: () => appHttp.post(
         Uri.parse('${env.bffApiUrl}/printer/list'),
         headers: {'Accept': 'application/json'},
       ),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
@@ -38,7 +39,7 @@ class AuthRepository {
           ..fields['branch_code'] = branchCode.toString()
           ..fields['verification_code'] = verificationCode.toString();
 
-        final res = await request.send();
+        final res = await appHttp.send(request);
         final http.Response response = await http.Response.fromStream(res);
         return response;
       },

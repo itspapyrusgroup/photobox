@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
-import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
@@ -21,6 +21,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'system_status_repository.g.dart';
 
+/// `wifi` = server BFF terjangkau (nama lama dipertahankan agar provider tidak perlu digenerate ulang).
 enum NetworkType { wifi, internet }
 
 @riverpod
@@ -97,7 +98,7 @@ class SystemStatusRepository {
     debugPrint(systemStatusModel.toJson());
 
     return handleHttp(
-      request: () async => await http.post(
+      request: () async => await appHttp.post(
         Uri.parse('${env.bffApiUrl}/monitoring/devices'),
         headers: {
           'Accept': '*/*',
@@ -117,30 +118,35 @@ class SystemStatusRepository {
     );
   }
 
+  /// [NetworkType.wifi]: apakah server BFF (Local Server cabang atau VPS, sesuai `bffApiUrl`) terjangkau. Dulu ini
+  /// memeriksa `http://192.168.1.1` yang tidak ada di jaringan cabang (10.5.x.x), sehingga selalu "Disconnected" dan
+  /// koneksinya menggantung. [NetworkType.internet]: apakah internet terjangkau.
   Future<NetworkStatusModel> getNetworkStatus(NetworkType type) async {
-    final url = type == NetworkType.wifi
-        ? 'http://192.168.1.1'
-        : 'https://connectivitycheck.gstatic.com/generate_204';
     final start = DateTime.now();
     bool isConnected = false;
 
-    // Client dibuat per pengecekan dan SELALU ditutup. `Future.timeout` saja hanya berhenti menunggu; koneksi yang
-    // sedang tersambung (mis. ke 192.168.1.1 yang tidak ada di jaringan cabang 10.5.x.x, tertahan ±2 menit oleh OS)
-    // tetap terbuka. Dipanggil tiap 5 detik, koneksi menggantung menumpuk sampai "Too many open files" dan kamera
-    // dianggap putus. `client.close()` memaksa menutup koneksi yang masih menunggu.
-    final client = http.Client();
     try {
-      final uri = Uri.parse(url);
-      final res = type == NetworkType.internet
-          ? await client.get(uri).timeout(const Duration(seconds: 5))
-          : await client.head(uri).timeout(const Duration(seconds: 5));
-      isConnected = type == NetworkType.internet
-          ? res.statusCode == 204
-          : res.statusCode == 200;
+      if (type == NetworkType.internet) {
+        final res = await appHttp
+            .get(Uri.parse('https://connectivitycheck.gstatic.com/generate_204'))
+            .timeout(const Duration(seconds: 5));
+        isConnected = res.statusCode == 204;
+      } else {
+        final bffApiUrl =
+            _ref.read(configurationsNotifierProvider).environment.bffApiUrl;
+        if (bffApiUrl.isNotEmpty) {
+          // HEAD ke alamat dasar BFF tanpa kredensial: tidak memicu introspect/log AUTH-BYPASS di BFF. Respons HTTP
+          // apa pun di bawah 500 berarti server hidup dan terjangkau; 5xx (mis. 502 dari nginx) berarti BFF mati.
+          final res = await appHttp
+              .head(Uri.parse(bffApiUrl))
+              .timeout(const Duration(seconds: 5));
+          isConnected = res.statusCode < 500;
+        }
+      }
     } catch (error) {
+      // `appHttp` menutup socket yang gagal tersambung (batas waktu sambung di tingkat socket), jadi pengecekan yang
+      // gagal berulang kali tidak lagi menumpuk koneksi.
       debugPrint('[NetworkStatus] $type connectivity check failed: $error');
-    } finally {
-      client.close();
     }
 
     return NetworkStatusModel(

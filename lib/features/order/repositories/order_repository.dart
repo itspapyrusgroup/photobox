@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
-import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
@@ -97,7 +97,7 @@ class OrderRepository {
     debugPrint('[submitOrder()] Request body: $data');
 
     return handleHttp(
-      request: () async => await http.post(
+      request: () async => await appHttp.post(
         Uri.parse('${env.bffApiUrl}/payment/request/invoice'),
         headers: {'Content-Type': 'application/json', ...headers},
         body: data,

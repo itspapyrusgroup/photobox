@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:papyrusphotobox/core/constants/image.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
@@ -41,7 +42,7 @@ class DedicatedCameraRepository {
     final cameraApiUrl = _cameraApiUrl(env.cameraApiUrl);
 
     return handleHttp(
-      request: () => http.get(
+      request: () => appHttp.get(
         Uri.parse(
           '$cameraApiUrl/api/camera/capture?pathImage=$pathImage&sequence=$sequence&rotate=${rotation.degrees}&resize=$resize',
         ),
@@ -93,7 +94,7 @@ class DedicatedCameraRepository {
     final cameraApiUrl = _cameraApiUrl(env.cameraApiUrl);
 
     return handleHttp(
-      request: () => http.get(
+      request: () => appHttp.get(
         Uri.parse(
           '$cameraApiUrl/api/camera/image/preview?pathImage=$pathImage',
         ),
@@ -123,7 +124,7 @@ class DedicatedCameraRepository {
     final cameraApiUrl = _cameraApiUrl(env.cameraApiUrl);
 
     return handleHttp(
-      request: () => http.get(
+      request: () => appHttp.get(
         Uri.parse(
           '$cameraApiUrl/api/camera/image/list?pathImage=$pathImage',
         ),
@@ -180,7 +181,7 @@ class DedicatedCameraRepository {
             'filename': filename,
             'extension': extension,
           });
-          return http.post(
+          return appHttp.post(
             uri,
             headers: {
               'Accept': 'application/json',
@@ -206,7 +207,7 @@ class DedicatedCameraRepository {
 
         req.files.add(multipartFile);
 
-        final streamedRes = await req.send();
+        final streamedRes = await appHttp.send(req);
         final res = await http.Response.fromStream(streamedRes);
         return res;
       },
@@ -231,7 +232,7 @@ class DedicatedCameraRepository {
     final cameraApiUrl = _cameraApiUrl(env.cameraApiUrl);
 
     return handleHttp(
-      request: () => http.get(
+      request: () => appHttp.get(
         Uri.parse('$cameraApiUrl/api/camera/status'),
         headers: {
           'Accept': 'application/json',
@@ -274,7 +275,7 @@ class DedicatedCameraRepository {
     final cameraApiUrl = _cameraApiUrl(env.cameraApiUrl);
 
     return handleHttp(
-      request: () => http.post(
+      request: () => appHttp.post(
         Uri.parse('$cameraApiUrl/api/camera/first'),
         headers: {'Accept': 'application/json'},
       ),

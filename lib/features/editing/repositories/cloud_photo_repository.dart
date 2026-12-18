@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/model/photo_file_model.dart';
@@ -111,7 +112,7 @@ class CloudPhotoRepository {
     );
 
     return handleHttp(
-      request: () => http.post(
+      request: () => appHttp.post(
         uri,
         headers: {
           'Accept': 'application/json',
@@ -161,7 +162,7 @@ class CloudPhotoRepository {
     );
 
     return handleHttp(
-      request: () => http.get(uri, headers: {'Accept': '*/*', ...headers}),
+      request: () => appHttp.get(uri, headers: {'Accept': '*/*', ...headers}),
       validate: (res) {
         if (res.statusCode < 200 || res.statusCode >= 300) {
           return Left(ServerFailure(_errorMessage(res)));

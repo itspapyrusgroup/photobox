@@ -6,9 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
 import 'package:papyrusphotobox/core/providers/device_notifier.dart';
 import 'package:papyrusphotobox/core/utils/system_metrics.dart';
@@ -249,7 +249,7 @@ class AppEventReporter {
             {...event, if (memoryUsage >= 0) 'memory_usage': memoryUsage},
         ],
       });
-      final res = await http
+      final res = await appHttp
           .post(
             Uri.parse('${env.bffApiUrl}/monitoring/app-events'),
             headers: {'Content-Type': 'application/json', ...headers},

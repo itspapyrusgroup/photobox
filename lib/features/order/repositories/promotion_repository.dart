@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
-import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/providers/branch_notifier.dart';
@@ -27,7 +27,7 @@ class PromotionRepository {
     final branchId = _ref.read(branchNotifierProvider)?.branchId;
 
     return handleHttp(
-      request: () async => await http.post(
+      request: () async => await appHttp.post(
         Uri.parse('${env.bffApiUrl}/dynamic/list'),
         headers: {'Content-Type': 'application/json', ...headers},
         body: jsonEncode({
@@ -74,7 +74,7 @@ class PromotionRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     return handleHttp(
-      request: () async => await http.post(
+      request: () async => await appHttp.post(
         Uri.parse('${env.bffApiUrl}/product/voucherCode'),
         headers: {'Content-Type': 'application/json', ...headers},
         body: jsonEncode({

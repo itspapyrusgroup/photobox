@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
-import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/model/transaction_model.dart';
@@ -40,7 +40,7 @@ class TransactionScanRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     return handleHttp(
-      request: () async => await http.get(
+      request: () async => await appHttp.get(
         currentProcess == TransactionStatus.takePicture
             ? Uri.parse(
                 '${env.bffApiUrl}/transaction/scan?branch_id=$branchId&transaction_code=$transactionCode&device_id=$deviceId&booth_name=$boothName&service_type=$serviceType&current_process=${currentProcess.toValue()}')

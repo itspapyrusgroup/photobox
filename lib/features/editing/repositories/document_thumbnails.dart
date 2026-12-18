@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
-import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/providers/branch_notifier.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
@@ -36,7 +36,7 @@ final getDocumentThumbnailProvider =
   final env = ref.read(configurationsNotifierProvider).environment;
   final headers = await ref.read(requiredHttpHeadersProvider.future);
 
-  final res = await http.get(
+  final res = await appHttp.get(
     Uri.parse('${env.bffApiUrl}/document').replace(
       queryParameters: {
         'branch_id': '$branchId',

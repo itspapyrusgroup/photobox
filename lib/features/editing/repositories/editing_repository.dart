@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
-import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/providers/branch_notifier.dart';
@@ -144,7 +144,7 @@ class EditingRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     return handleHttp(
-      request: () async => await http.post(
+      request: () async => await appHttp.post(
         Uri.parse('${env.bffApiUrl}/transaction/photos/submit'),
         headers: {
           'Accept': '*/*',
@@ -190,7 +190,7 @@ class EditingRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     try {
-      final res = await http.post(
+      final res = await appHttp.post(
         Uri.parse('${env.bffApiUrl}/dynamic/list'),
         headers: {'Content-Type': 'application/json', ...headers},
         body: jsonEncode({
@@ -252,7 +252,7 @@ class EditingRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     try {
-      final res = await http.post(
+      final res = await appHttp.post(
         Uri.parse('${env.bffApiUrl}/dynamic/list'),
         headers: {'Content-Type': 'application/json', ...headers},
         body: jsonEncode({
@@ -305,7 +305,7 @@ class EditingRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     try {
-      final res = await http.post(
+      final res = await appHttp.post(
         Uri.parse('${env.bffApiUrl}/dynamic/list'),
         headers: {'Content-Type': 'application/json', ...headers},
         body: jsonEncode({
@@ -370,7 +370,7 @@ class EditingRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     try {
-      final res = await http.post(
+      final res = await appHttp.post(
         Uri.parse('${env.bffApiUrl}/dynamic/list'),
         headers: {'Content-Type': 'application/json', ...headers},
         body: jsonEncode({
@@ -510,7 +510,7 @@ class EditingRepository {
     }
 
     final Either<Failure, LayoutBackgroundPage> result = await handleHttp(
-      request: () async => await http.get(
+      request: () async => await appHttp.get(
         Uri.parse('${env.bffApiUrl}/configuration/layout/background').replace(
           queryParameters: queryParameters,
         ),
@@ -612,7 +612,7 @@ class EditingRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     final Either<Failure, List<StickerCategoryModel>> result = await handleHttp(
-      request: () async => await http.post(
+      request: () async => await appHttp.post(
         Uri.parse('${env.bffApiUrl}/dynamic/list'),
         headers: {
           'Accept': '*/*',
@@ -702,7 +702,7 @@ class EditingRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     final Either<Failure, StickerPage> result = await handleHttp(
-      request: () async => await http.post(
+      request: () async => await appHttp.post(
         Uri.parse('${env.bffApiUrl}/dynamic/list'),
         headers: {
           'Accept': '*/*',

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
-import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/model/printed_photo_model.dart';
@@ -27,7 +27,7 @@ class PrintingRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     return handleHttp(
-      request: () => http.post(
+      request: () => appHttp.post(
         Uri.parse('${env.bffApiUrl}/printer/list'),
         headers: {'Accept': 'application/json', ...headers},
       ),
@@ -58,7 +58,7 @@ class PrintingRepository {
     if (kDebugMode) await Future.delayed(const Duration(seconds: 3));
 
     return handleHttp(
-      request: () async => await http.post(
+      request: () async => await appHttp.post(
         Uri.parse('${env.bffApiUrl}/transaction/photos/print'),
         headers: {'Content-Type': 'application/json', ...headers},
         body: photosPrintRequest.toJson(),
@@ -91,7 +91,7 @@ class PrintingRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     return handleHttp(
-      request: () async => await http.post(
+      request: () async => await appHttp.post(
         Uri.parse('${env.bffApiUrl}/transaction/photos/print/complete'),
         headers: {'Content-Type': 'application/json', ...headers},
         body: jsonEncode({

@@ -11,7 +11,7 @@ class LocalNetworkStatus extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return ref.watch(networkStatusViewmodelProvider(NetworkType.wifi)).when(
           data: (data) => SystemStatusRow(
-            name: 'Local Network',
+            name: 'Server (BFF)',
             status: data.isConnected
                 ? 'Connected (${data.latency}ms)'
                 : 'Disconnected',
@@ -20,11 +20,11 @@ class LocalNetworkStatus extends ConsumerWidget {
             ),
           ),
           loading: () => const SystemStatusRow(
-            name: 'Local Network',
+            name: 'Server (BFF)',
             status: 'Loading...',
           ),
           error: (error, stackTrace) => SystemStatusRow(
-            name: 'Local Network',
+            name: 'Server (BFF)',
             status: error.toString(),
           ),
         );

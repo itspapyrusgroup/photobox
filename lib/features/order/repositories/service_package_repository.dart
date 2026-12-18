@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
-import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/constants/http.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/model/payment_status_model.dart';
@@ -30,7 +30,7 @@ class ServicePackageRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     return handleHttp(
-      request: () async => await http.get(
+      request: () async => await appHttp.get(
         Uri.parse(
           '${env.bffApiUrl}/product/servicePackages?branch_id=$branchId',
         ),
@@ -58,7 +58,7 @@ class ServicePackageRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     return handleHttp(
-      request: () async => await http.get(
+      request: () async => await appHttp.get(
         Uri.parse('${env.bffApiUrl}/payment/methods?branch_id=$branchId'),
         headers: {'Content-Type': 'application/json', ...headers},
       ),
@@ -85,7 +85,7 @@ class ServicePackageRepository {
     final headers = await _ref.read(requiredHttpHeadersProvider.future);
 
     return handleHttp(
-      request: () async => await http.get(
+      request: () async => await appHttp.get(
         Uri.parse(
           '${env.bffApiUrl}/payment/request/status?branch_id=$branchId&reference_id=$referenceId',
         ),
