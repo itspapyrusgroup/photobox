@@ -34,6 +34,7 @@ class AppEventReporter {
   static const _runningKey = 'app_events.running_since';
   static const _lastAliveKey = 'app_events.last_alive';
   static const _aliveInterval = Duration(minutes: 1);
+  static const _openFilesWarnThreshold = 600;
   static const maxPending = 20;
   static const maxPerSession = 30;
   static const _flushDelay = Duration(seconds: 3);
@@ -129,6 +130,7 @@ class AppEventReporter {
         await prefs.setString(
             _lastAliveKey, DateTime.now().toUtc().toIso8601String());
       } catch (_) {}
+      await _checkOpenFiles();
     });
     _lifecycleListener ??= AppLifecycleListener(
       onExitRequested: () async {
@@ -137,6 +139,28 @@ class AppEventReporter {
       },
       onDetach: () => unawaited(markCleanExit()),
     );
+  }
+
+  DateTime? _lastOpenFilesWarning;
+
+  /// Peringatan dini kebocoran file/socket: batas bawaan Linux 1024 file per proses. Bila terlampaui, semua koneksi baru
+  /// gagal ("Too many open files") dan kamera dianggap putus. Dilaporkan sebelum itu terjadi, lengkap dengan jenisnya.
+  Future<void> _checkOpenFiles() async {
+    try {
+      final summary = await getSystemOpenFileSummary();
+      if (summary == null || summary.total < _openFilesWarnThreshold) return;
+      final now = DateTime.now();
+      final last = _lastOpenFilesWarning;
+      if (last != null && now.difference(last) < const Duration(minutes: 30)) {
+        return;
+      }
+      _lastOpenFilesWarning = now;
+      _enqueue({
+        'type': 'open_files_high',
+        'message': '$summary',
+        'timestamp': now.toUtc().toIso8601String(),
+      });
+    } catch (_) {}
   }
 
   /// Menandai aplikasi ditutup dengan wajar (penanda "sedang berjalan" dihapus).

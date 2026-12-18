@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:papyrusphotobox/core/utils/open_file_summary.dart';
 import 'package:system_info2/system_info2.dart';
 
 String getOperatingSystemVersion() => Platform.operatingSystemVersion;
@@ -100,4 +101,31 @@ double? parseDfUsagePercent(String output) {
   if (lines.length < 2) return null;
   final match = RegExp(r'(\d+)%').firstMatch(lines.last);
   return match == null ? null : double.parse(match.group(1)!);
+}
+
+/// Jumlah file terbuka proses ini (Linux/Android). Bila di atas [classifyAbove], sekaligus dikelompokkan menurut jenis
+/// supaya sumber kebocoran (socket? pipe? kamera?) terlihat dari laporan.
+Future<OpenFileSummary?> getOpenFileSummary({int classifyAbove = 400}) async {
+  if (!Platform.isLinux && !Platform.isAndroid) return null;
+  try {
+    final entries = await Directory('/proc/self/fd').list(followLinks: false).toList();
+    final total = entries.length;
+    if (total <= classifyAbove) {
+      return OpenFileSummary(total: total, byType: const {});
+    }
+    final byType = <String, int>{};
+    for (final entry in entries) {
+      String target;
+      try {
+        target = await Link(entry.path).target();
+      } catch (_) {
+        target = '?';
+      }
+      final type = classifyFdTarget(target);
+      byType[type] = (byType[type] ?? 0) + 1;
+    }
+    return OpenFileSummary(total: total, byType: byType);
+  } catch (_) {
+    return null;
+  }
 }

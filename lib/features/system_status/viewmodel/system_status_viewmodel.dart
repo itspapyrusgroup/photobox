@@ -68,22 +68,33 @@ String getOperatingSystemVersion(Ref ref) {
 
 @riverpod
 class NetworkStatusViewmodel extends _$NetworkStatusViewmodel {
-  Timer? _timer;
-  late final SystemStatusRepository _service;
-
   @override
   Future<NetworkStatusModel> build(NetworkType type) async {
-    _service = ref.read(systemStatusRepositoryProvider);
-    final status = await _service.getNetworkStatus(type);
+    final service = ref.read(systemStatusRepositoryProvider);
+    var disposed = false;
+    var inFlight = false;
 
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) async {
-      final newStatus = await _service.getNetworkStatus(type);
-      state = AsyncValue.data(newStatus);
+    // Timer didaftarkan SEBELUM await apa pun. Sebelumnya timer dibuat setelah await dan onDispose didaftarkan
+    // sesudahnya: bila provider sudah dibuang selama menunggu, timer tidak pernah dibatalkan. Heartbeat membaca provider
+    // ini tiap 5 menit, sehingga timer yatim menumpuk (tiap 5 detik masing-masing membuka koneksi) sampai
+    // "Too many open files".
+    final timer = Timer.periodic(const Duration(seconds: 5), (_) async {
+      // Lewati bila pengecekan sebelumnya belum selesai (jangan menumpuk permintaan).
+      if (inFlight || disposed) return;
+      inFlight = true;
+      try {
+        final newStatus = await service.getNetworkStatus(type);
+        if (!disposed) state = AsyncValue.data(newStatus);
+      } finally {
+        inFlight = false;
+      }
+    });
+    ref.onDispose(() {
+      disposed = true;
+      timer.cancel();
     });
 
-    ref.onDispose(() => _timer?.cancel());
-
-    return status;
+    return service.getNetworkStatus(type);
   }
 }
 

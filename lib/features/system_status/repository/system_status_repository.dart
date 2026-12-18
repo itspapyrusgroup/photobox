@@ -124,19 +124,23 @@ class SystemStatusRepository {
     final start = DateTime.now();
     bool isConnected = false;
 
+    // Client dibuat per pengecekan dan SELALU ditutup. `Future.timeout` saja hanya berhenti menunggu; koneksi yang
+    // sedang tersambung (mis. ke 192.168.1.1 yang tidak ada di jaringan cabang 10.5.x.x, tertahan ±2 menit oleh OS)
+    // tetap terbuka. Dipanggil tiap 5 detik, koneksi menggantung menumpuk sampai "Too many open files" dan kamera
+    // dianggap putus. `client.close()` memaksa menutup koneksi yang masih menunggu.
+    final client = http.Client();
     try {
+      final uri = Uri.parse(url);
       final res = type == NetworkType.internet
-          ? await http
-              .get(Uri.parse(url))
-              .timeout(const Duration(seconds: 5))
-          : await http
-              .head(Uri.parse(url))
-              .timeout(const Duration(seconds: 5));
+          ? await client.get(uri).timeout(const Duration(seconds: 5))
+          : await client.head(uri).timeout(const Duration(seconds: 5));
       isConnected = type == NetworkType.internet
           ? res.statusCode == 204
           : res.statusCode == 200;
     } catch (error) {
       debugPrint('[NetworkStatus] $type connectivity check failed: $error');
+    } finally {
+      client.close();
     }
 
     return NetworkStatusModel(
