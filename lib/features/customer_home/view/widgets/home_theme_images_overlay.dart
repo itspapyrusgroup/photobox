@@ -38,35 +38,61 @@ class HomeThemeImagesOverlay extends ConsumerWidget {
           final width = constraints.maxWidth;
           final height = constraints.maxHeight;
           final defaultSize = math.min(width, height);
+          final imageSetKey = images
+              .map((image) =>
+                  '${image.url}:${image.x}:${image.y}:${image.scale}:${image.width}:${image.height}:${image.rotation}:${image.zIndex}')
+              .join('|');
 
-          return Stack(
-            children: images.map((image) {
-              final size = defaultSize * image.scale * .7;
-              return Positioned(
-                left: image.x * width,
-                top: image.y * height,
-                child: FractionalTranslation(
-                  translation: const Offset(-.5, -.5),
-                  child: Transform.rotate(
-                    angle: image.rotation * math.pi / 180,
-                    child: Image.network(
-                      image.url,
-                      width: image.width != null ? width * image.width! : size,
-                      height:
-                          image.height != null ? height * image.height! : size,
-                      fit: BoxFit.contain,
-                      headers: headers,
-                      errorBuilder: (_, error, stackTrace) {
-                        debugPrint(
-                          '[home-theme] image failed page=$page url=${image.url}: $error',
-                        );
-                        return const SizedBox.shrink();
-                      },
+          return AnimatedSwitcher(
+            duration: const Duration(milliseconds: 450),
+            switchInCurve: Curves.easeIn,
+            switchOutCurve: Curves.easeOut,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: child,
+            ),
+            child: SizedBox.expand(
+              key: ValueKey(imageSetKey),
+              child: Stack(
+                fit: StackFit.expand,
+                children: images.map((image) {
+                  final size = defaultSize * image.scale * .7;
+                  return Positioned(
+                    left: image.x * width,
+                    top: image.y * height,
+                    child: FractionalTranslation(
+                      translation: const Offset(-.5, -.5),
+                      child: Transform.rotate(
+                        angle: image.rotation * math.pi / 180,
+                        child: Image.network(
+                          image.url,
+                          width:
+                              image.width != null ? width * image.width! : size,
+                          height: image.height != null
+                              ? height * image.height!
+                              : size,
+                          fit: BoxFit.contain,
+                          headers: headers,
+                          frameBuilder: (context, child, frame, _) =>
+                              AnimatedOpacity(
+                            opacity: frame == null ? 0 : 1,
+                            duration: const Duration(milliseconds: 450),
+                            curve: Curves.easeIn,
+                            child: child,
+                          ),
+                          errorBuilder: (_, error, stackTrace) {
+                            debugPrint(
+                              '[home-theme] image failed page=$page url=${image.url}: $error',
+                            );
+                            return const SizedBox.shrink();
+                          },
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              );
-            }).toList(),
+                  );
+                }).toList(),
+              ),
+            ),
           );
         },
       ),
