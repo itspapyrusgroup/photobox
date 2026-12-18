@@ -1,0 +1,53 @@
+name: CI
+
+# Setiap push ke main / pull request: hanya analyze + test (±3-5 menit), TANPA build, agar kuota gratis
+# GitHub Actions (2.000 menit/bulan untuk repo privat) cukup. Build APK & desktop ada di release.yml.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "test/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "analysis_options.yaml"
+      - ".fvmrc"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Analyze & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versi Flutter dari .fvmrc
+        id: flutter
+        run: echo "version=$(jq -r '.flutter' .fvmrc)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter.outputs.version }}
+          channel: stable
+          cache: true
+
+      # .env wajib ada karena terdaftar sebagai asset (flutter_dotenv).
+      - name: Buat .env
+        run: echo "APP_ENV=production" > .env
+
+      - run: flutter pub get
+
+      - name: flutter analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: flutter test
+        run: flutter test

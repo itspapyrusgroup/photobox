@@ -1,5 +1,7 @@
 name: Windows Build
 
+# Hanya manual (Actions -> Windows Build -> Run workflow): menit runner Windows dihitung 2x kuota gratis.
+
 on:
   workflow_dispatch:
     inputs:
@@ -12,13 +14,6 @@ on:
           - development
           - staging
           - production
-  push:
-    branches: [main]
-    paths:
-      - "**.dart"
-      - "pubspec.yaml"
-      - "pubspec.lock"
-      - "windows/**"
 
 jobs:
   build:
