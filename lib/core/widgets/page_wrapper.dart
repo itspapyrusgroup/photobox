@@ -30,7 +30,12 @@ class PageWrapper extends StatelessWidget {
         child: DecoratedBox(
           decoration:
               bodyDecoration ?? const BoxDecoration(color: StudioColors.paper),
-          child: safeArea == true ? SafeArea(child: body) : body,
+          // Material transparan di atas latar: ListTile/InkWell di halaman tetap punya permukaan Material untuk
+          // efek sentuh (tanpa ini Flutter memberi peringatan "ListTile ... wrapped in a DecoratedBox").
+          child: Material(
+            type: MaterialType.transparency,
+            child: safeArea == true ? SafeArea(child: body) : body,
+          ),
         ),
       ),
     );

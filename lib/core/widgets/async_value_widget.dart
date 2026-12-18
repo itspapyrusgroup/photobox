@@ -64,28 +64,28 @@ class AsyncValueWidget<T> extends StatelessWidget {
   Widget _buildDefaultErrorWidget(Object error) {
     final (title, message, icon) = switch (error) {
       NetworkFailure() => (
-          'Connection problem',
-          'We could not connect to the service. Check your connection and try again.',
+          'Koneksi bermasalah',
+          'Tidak bisa terhubung ke server. Periksa internet/jaringan, lalu coba lagi.',
           Icons.wifi_off_rounded,
         ),
       ServerFailure() => (
-          'Service temporarily unavailable',
-          'Please wait a moment, then try again.',
+          'Layanan sedang tidak tersedia',
+          'Tunggu sebentar, lalu coba lagi.',
           Icons.cloud_off_rounded,
         ),
       ParsingFailure() => (
-          'Unable to load information',
-          'Something went wrong while loading this information. Please try again.',
+          'Informasi gagal dimuat',
+          'Ada kendala saat memuat informasi. Coba lagi ya.',
           Icons.sync_problem_rounded,
         ),
       AppFailure() => (
-          'Something went wrong',
-          'Please try again. If the problem continues, contact support.',
+          'Ada yang tidak beres',
+          'Coba lagi. Kalau masih terjadi, panggil petugas.',
           Icons.error_outline_rounded,
         ),
       _ => (
-          'Something went wrong',
-          'Please try again. If the problem continues, contact support.',
+          'Ada yang tidak beres',
+          'Coba lagi. Kalau masih terjadi, panggil petugas.',
           Icons.error_outline_rounded,
         ),
     };
