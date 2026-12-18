@@ -14,6 +14,7 @@ import 'package:papyrusphotobox/features/configurations/view/pages/environment_c
 import 'package:papyrusphotobox/features/customer_home/view/pages/customer_home_page/customer_home_page.dart';
 import 'package:papyrusphotobox/features/device_configurations/view/pages/booth_configuration_page/booth_configuration_page.dart';
 import 'package:papyrusphotobox/features/device_configurations/view/pages/service_type_configuration_page/service_type_configuration_page.dart';
+import 'package:papyrusphotobox/features/editing/view/pages/edit_studio_page/edit_studio_page.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_background_page/choose_background_page.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_filter_page/choose_filter_page.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_layout_page/choose_layout_page.dart';
@@ -189,6 +190,11 @@ GoRouter goRouter(Ref ref) {
                 name: AppPaths.choosePhotos.path,
                 builder: (_, __) => const ChoosePhotosPage(),
                 routes: [
+                  GoRoute(
+                    path: AppPaths.editStudio.goRoute,
+                    name: AppPaths.editStudio.path,
+                    builder: (_, __) => const EditStudioPage(),
+                  ),
                   GoRoute(
                     path: AppPaths.chooseFilter.goRoute,
                     name: AppPaths.chooseFilter.path,

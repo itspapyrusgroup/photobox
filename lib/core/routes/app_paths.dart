@@ -21,6 +21,7 @@ class AppPaths {
   static Path get chooseLayout => Path('choose-layout');
   static Path get chooseBackground => Path('choose-background');
   static Path get chooseStickers => Path('choose-stickers');
+  static Path get editStudio => Path('edit-studio');
   static Path get review => Path('review');
   static Path get choosePrintAddons => Path('choose-print-addons');
   static Path get printAddonApplication => Path('print-addon-application');

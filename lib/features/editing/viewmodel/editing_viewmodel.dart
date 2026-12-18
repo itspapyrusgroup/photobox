@@ -59,26 +59,15 @@ List<EditingPageModel> getEditingPageSequence(Ref ref) {
       path: AppPaths.choosePhotos.path,
       enabled: true,
     ),
+    // Filter, layout, background, dan stiker kini satu halaman (EditStudioPage) dengan tab.
     EditingPageModel(
-      pageName: 'Choose Filter',
-      path: AppPaths.chooseFilter.path,
-      enabled: isCustomerPlatform || (servicePage?.filterPageActive ?? false),
-    ),
-    EditingPageModel(
-      pageName: 'Choose Layout',
-      path: AppPaths.chooseLayout.path,
-      enabled: isCustomerPlatform || (servicePage?.layoutPageActive ?? false),
-    ),
-    EditingPageModel(
-      pageName: 'Choose Background',
-      path: AppPaths.chooseBackground.path,
-      enabled:
-          isCustomerPlatform || (servicePage?.backgroundPageActive ?? false),
-    ),
-    EditingPageModel(
-      pageName: 'Choose Stickers',
-      path: AppPaths.chooseStickers.path,
-      enabled: isCustomerPlatform || (servicePage?.stickerPageActive ?? false),
+      pageName: 'Edit',
+      path: AppPaths.editStudio.path,
+      enabled: isCustomerPlatform ||
+          (servicePage?.filterPageActive ?? false) ||
+          (servicePage?.layoutPageActive ?? false) ||
+          (servicePage?.backgroundPageActive ?? false) ||
+          (servicePage?.stickerPageActive ?? false),
     ),
     EditingPageModel(
       pageName: 'Review',
