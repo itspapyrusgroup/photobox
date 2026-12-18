@@ -10,6 +10,7 @@ import 'package:papyrusphotobox/core/utils/fullscreen.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/widgets/menu_list_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/multi_gesture_button.dart';
+import 'package:papyrusphotobox/core/widgets/studio/motion.dart';
 import 'package:papyrusphotobox/core/widgets/studio/paper_logo.dart';
 import 'package:papyrusphotobox/core/widgets/studio/studio_text.dart';
 
@@ -70,17 +71,27 @@ class Content extends ConsumerWidget {
         MultiGestureButton(
           onRapidTaps: toggleFullscreen,
           onLongPress: () => showMenuListDialog(context),
-          child: const PaperLogo(),
+          child: const EntranceAnimation(child: PaperLogo()),
         ),
         SizedBox(height: 44.h),
-        Text('Halo! Mau ngapain hari ini?', style: StudioText.display(64.h)),
+        EntranceAnimation(
+          delay: const Duration(milliseconds: 150),
+          child: Text('Halo! Mau ngapain hari ini?',
+              style: StudioText.display(64.h)),
+        ),
         SizedBox(height: 40.h),
         Row(
           spacing: 32.h,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final choice in choices)
-              Expanded(child: _ChoiceCard(choice: choice)),
+            for (final (i, choice) in choices.indexed)
+              Expanded(
+                child: EntranceAnimation(
+                  delay: Duration(milliseconds: 320 + 140 * i),
+                  fromScale: 0.94,
+                  child: _ChoiceCard(choice: choice, pulse: i == 0),
+                ),
+              ),
           ],
         ),
         if (isMobile) ...[
@@ -133,9 +144,12 @@ class _Choice {
 }
 
 class _ChoiceCard extends StatelessWidget {
-  const _ChoiceCard({required this.choice});
+  const _ChoiceCard({required this.choice, this.pulse = false});
 
   final _Choice choice;
+
+  /// Tombol aksi berdenyut (ajakan untuk pilihan utama).
+  final bool pulse;
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +172,9 @@ class _ChoiceCard extends StatelessWidget {
               style: StudioText.body(19.h, color: StudioColors.ink),
             ),
             SizedBox(height: 6.h),
-            Container(
+            _MaybePulse(
+              pulse: pulse,
+              child: Container(
               padding:
                   const EdgeInsets.symmetric(horizontal: 30, vertical: 16).h,
               decoration: BoxDecoration(
@@ -182,10 +198,21 @@ class _ChoiceCard extends StatelessWidget {
                       size: 22.h, color: StudioColors.paper),
                 ],
               ),
+              ),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+class _MaybePulse extends StatelessWidget {
+  const _MaybePulse({required this.pulse, required this.child});
+
+  final bool pulse;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => pulse ? PulseRing(child: child) : child;
 }

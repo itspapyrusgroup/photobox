@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 import 'package:papyrusphotobox/core/widgets/pressable.dart';
+import 'package:papyrusphotobox/core/widgets/studio/motion.dart';
 
 class CameraCaptureButton extends StatelessWidget {
   const CameraCaptureButton({
@@ -32,7 +33,9 @@ class _StartCaptureButton extends StatelessWidget {
       child: Semantics(
         button: true,
         label: 'Mulai foto',
-        child: Container(
+        child: PulseRing(
+          color: StudioColors.paper,
+          child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 52, vertical: 24).h,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
@@ -67,6 +70,7 @@ class _StartCaptureButton extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

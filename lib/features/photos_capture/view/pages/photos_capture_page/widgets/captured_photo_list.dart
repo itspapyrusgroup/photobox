@@ -45,19 +45,7 @@ class _CapturedPhotoListState extends ConsumerState<CapturedPhotoList> {
     );
 
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          stops: [.0, .3, .6, 1.0],
-          colors: [
-            Colors.black54,
-            Colors.black38,
-            Colors.black12,
-            Colors.transparent,
-          ],
-        ),
-      ),
+      decoration: const BoxDecoration(),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(30, 0, 30, 30).h,
         child: Row(

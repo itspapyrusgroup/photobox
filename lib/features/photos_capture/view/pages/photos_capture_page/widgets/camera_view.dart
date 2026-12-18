@@ -8,6 +8,7 @@ import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/widgets/error_message.dart';
 import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator.dart';
 import 'package:papyrusphotobox/core/widgets/inline_progress_indicator.dart';
+import 'package:papyrusphotobox/core/widgets/studio/motion.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/camera_capture_button.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/camera_timer.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/camera_viewfinder.dart';
@@ -153,6 +154,8 @@ class CameraView extends ConsumerWidget {
                     : const Center(child: CameraViewfinder()),
         if (showCaptureCountdown)
           Center(child: CameraTimer(seconds: remainingCaptureSeconds)),
+        // Kilatan blitz setiap kali foto mulai diambil.
+        Positioned.fill(child: CameraFlash(trigger: isCapturing)),
         if (showCaptureButton)
           Positioned.fill(
             top: null,

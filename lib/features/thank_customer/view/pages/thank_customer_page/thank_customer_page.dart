@@ -9,6 +9,7 @@ import 'package:papyrusphotobox/core/routes/app_paths.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
+import 'package:papyrusphotobox/core/widgets/studio/motion.dart';
 import 'package:papyrusphotobox/core/widgets/studio/studio_text.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
 import 'package:papyrusphotobox/features/editing/viewmodel/editing_viewmodel.dart';
@@ -104,6 +105,23 @@ class _ThankCustomerPageState extends ConsumerState<ThankCustomerPage> {
       StudioColors.mint,
     ];
 
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _page(firstName, transactionCode, uploadFailure, steps, stepColors),
+        // Perayaan: potongan kertas jatuh sekali (dilewati bila sistem meminta animasi dikurangi).
+        const Positioned.fill(child: PaperConfetti()),
+      ],
+    );
+  }
+
+  Widget _page(
+    String firstName,
+    String transactionCode,
+    CloudUploadFailure? uploadFailure,
+    List<String> steps,
+    List<Color> stepColors,
+  ) {
     return PageWrapper(
       padding: const EdgeInsets.symmetric(horizontal: 85, vertical: 50).h,
       child: Center(
@@ -113,12 +131,15 @@ class _ThankCustomerPageState extends ConsumerState<ThankCustomerPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text(
-                firstName.isEmpty
-                    ? 'Terima kasih!'
-                    : 'Terima kasih, $firstName!',
-                textAlign: TextAlign.center,
-                style: StudioText.display(76.h),
+              EntranceAnimation(
+                fromScale: 0.9,
+                child: Text(
+                  firstName.isEmpty
+                      ? 'Terima kasih!'
+                      : 'Terima kasih, $firstName!',
+                  textAlign: TextAlign.center,
+                  style: StudioText.display(76.h),
+                ),
               ),
               if (transactionCode.isNotEmpty)
                 Container(
@@ -153,7 +174,9 @@ class _ThankCustomerPageState extends ConsumerState<ThankCustomerPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (final (i, step) in steps.indexed)
-                    Row(
+                    EntranceAnimation(
+                      delay: Duration(milliseconds: 350 + 180 * i),
+                      child: Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 16.h,
                       children: [
@@ -174,6 +197,7 @@ class _ThankCustomerPageState extends ConsumerState<ThankCustomerPage> {
                           ),
                         ),
                       ],
+                    ),
                     ),
                 ],
               ),
