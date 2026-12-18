@@ -21,8 +21,11 @@ mkdir -p "$OUT"
 echo ">> Menyiapkan image $IMAGE (Flutter $FLUTTER_VERSION). Pertama kali bisa 10-20 menit."
 docker build --build-arg FLUTTER_VERSION="$FLUTTER_VERSION" -t "$IMAGE" "$ROOT/scripts/linux-ubuntu22"
 
-echo ">> Build di Ubuntu 22.04"
+GIT_SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+if [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no 2>/dev/null)" ]; then GIT_SHA="$GIT_SHA-ubah"; fi
+echo ">> Build di Ubuntu 22.04 (commit $GIT_SHA)"
 docker run --rm \
+  -e GIT_SHA="$GIT_SHA" \
   -u "$(id -u):$(id -g)" \
   -e HOME=/tmp/home \
   -v "$ROOT":/src:ro \
@@ -33,7 +36,7 @@ docker run --rm \
         --exclude=./android --exclude=./.fvm -cf - . | tar -C /tmp/work -xf -
     cd /tmp/work
     flutter pub get
-    flutter build linux --release
+    flutter build linux --release --dart-define=GIT_SHA="$GIT_SHA"
     BUNDLE=build/linux/x64/release/bundle
     echo ">> glibc tertinggi yang dibutuhkan:"
     objdump -T "$BUNDLE/papyrusphotobox" "$BUNDLE"/lib/*.so 2>/dev/null \
