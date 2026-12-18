@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:papyrusphotobox/core/widgets/rotating_gradient_background.dart';
@@ -10,6 +12,7 @@ class PageWrapper extends StatelessWidget {
     this.backgroundColor,
     this.gradientColor,
     this.gradientRange = 0.65,
+    this.gradientAngle,
     this.overlay,
     this.padding,
     this.safeArea = true,
@@ -20,6 +23,7 @@ class PageWrapper extends StatelessWidget {
   final Color? backgroundColor;
   final Color? gradientColor;
   final double gradientRange;
+  final double? gradientAngle;
   final Widget? overlay;
   final EdgeInsetsGeometry? padding;
   final bool? safeArea;
@@ -54,25 +58,44 @@ class PageWrapper extends StatelessWidget {
                                 backgroundColor!,
                                 gradientColor ?? const Color(0xFFDCEBF4),
                               ],
-                              stops: [0, gradientRange.clamp(0.01, 1).toDouble()],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
+                              stops: [
+                                0,
+                                gradientRange.clamp(0.01, 1).toDouble(),
+                              ],
+                              begin: _gradientBegin(gradientAngle ?? 135),
+                              end: _gradientEnd(gradientAngle ?? 135),
                             ),
                           ),
                         ),
-                      ).animate(
-                        onPlay: (controller) => controller.repeat(),
-                      ).rotate(
-                        alignment: Alignment.center,
-                        duration: const Duration(seconds: 16),
-                      ),
+                      )
+                        .animate(
+                          onPlay: (controller) => controller.repeat(),
+                        )
+                        .rotate(
+                          alignment: Alignment.center,
+                          duration: const Duration(seconds: 16),
+                        ),
               ),
             ),
-            if (overlay != null) Positioned.fill(child: overlay!),
             safeArea == true ? SafeArea(child: body) : body,
+            if (overlay != null) Positioned.fill(child: overlay!),
           ],
         ),
       ),
     );
   }
+
+  Alignment _gradientBegin(double degrees) {
+    final radians = degrees * 3.141592653589793 / 180;
+    return Alignment(-_gradientX(radians), -_gradientY(radians));
+  }
+
+  Alignment _gradientEnd(double degrees) {
+    final radians = degrees * 3.141592653589793 / 180;
+    return Alignment(_gradientX(radians), _gradientY(radians));
+  }
+
+  double _gradientX(double radians) => math.sin(radians);
+
+  double _gradientY(double radians) => -math.cos(radians);
 }

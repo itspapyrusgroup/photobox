@@ -56,6 +56,10 @@ class DesignAssetsSyncRepository {
         final page = result.fold((failure) => throw failure, (page) => page);
         for (final background in page.items) {
           if (background.imageUrl.isNotEmpty) {
+            await updateCachedBackgroundImagePath(
+              backgroundId: background.layoutBackgroundId,
+              imagePath: background.imageUrl,
+            );
             tasks
               ..add((path: background.imageUrl, thumbnail: false))
               ..add((path: background.imageUrl, thumbnail: true));

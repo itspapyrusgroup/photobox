@@ -7,12 +7,14 @@ import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/constants/shadows.dart';
 import 'package:papyrusphotobox/core/model/transaction_model.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
+import 'package:papyrusphotobox/core/providers/branch_notifier.dart';
 import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
 import 'package:papyrusphotobox/core/widgets/error_message.dart';
 import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator.dart';
 import 'package:papyrusphotobox/core/widgets/pressable.dart';
 import 'package:papyrusphotobox/core/widgets/qr_scanner_view/qr_scanner_view.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
+import 'package:papyrusphotobox/features/customer_home/model/home_theme.dart';
 import 'package:papyrusphotobox/features/transaction_scan/view/widgets/transaction_code_input_dialog.dart';
 import 'package:papyrusphotobox/features/transaction_scan/viewmodel/transaction_scan_viewmodel.dart';
 
@@ -124,6 +126,12 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
 
   @override
   Widget build(BuildContext context) {
+    final branchId = ref.watch(
+      branchNotifierProvider.select((branch) => branch?.branchId ?? 0),
+    );
+    final theme = (ref.watch(homeThemeProvider(branchId)).valueOrNull ??
+            HomeTheme.defaults)
+        .forPage('scan');
     final provider = transactionGetterViewmodelProvider;
 
     return AsyncValueWidget(
@@ -145,15 +153,15 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
                   height: 56 / 64,
                   shadows: textShadow,
                 ),
-                const TextSpan(
+                TextSpan(
                   children: [
                     TextSpan(
                       text: 'Scan ',
-                      style: TextStyle(color: Color(0xFFf48395)),
+                      style: TextStyle(color: theme.headlineSelfie),
                     ),
                     TextSpan(
                       text: 'QR Code',
-                      style: TextStyle(color: Color(0xFF46A0DF)),
+                      style: TextStyle(color: theme.headlinePublish),
                     ),
                   ],
                 ),
@@ -192,7 +200,7 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
                   _scanError!,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: const Color(0xFFf48395),
+                    color: theme.headlineSelfie,
                     fontSize: 18.h,
                     fontWeight: FontWeight.w500,
                   ),
@@ -200,6 +208,7 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
               ],
               ThemedButton.tertiary(
                 title: 'ENTER MANUALLY',
+                overrideTextStyle: TextStyle(color: theme.text),
                 onPressed: () async {
                   final code =
                       await showTransactionCodeInputDialog(context: context);
@@ -209,6 +218,8 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
               ),
               ThemedButton.secondary(
                 title: 'CANCEL',
+                overrideEnabledBackgroundColor: theme.surface,
+                overrideTextStyle: TextStyle(color: theme.text),
                 onPressed: widget.onCancelPressed,
               ),
             ],

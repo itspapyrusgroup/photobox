@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:papyrusphotobox/core/widgets/error_message.dart';
@@ -7,6 +9,7 @@ import 'package:papyrusphotobox/core/widgets/numbered_pagination.dart';
 import 'package:papyrusphotobox/core/widgets/pressable.dart';
 import 'package:papyrusphotobox/core/widgets/selectable_box.dart';
 import 'package:papyrusphotobox/features/editing/model/layout_background_model.dart';
+import 'package:papyrusphotobox/features/editing/repositories/document_thumbnails.dart';
 import 'package:papyrusphotobox/features/editing/repositories/editing_repository.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_background_page/widgets/background_card.dart';
 import 'package:papyrusphotobox/features/editing/viewmodel/editing_viewmodel.dart';
@@ -119,14 +122,20 @@ class _PaginatedBackgroundListState
           _isLoading = false;
           _error = failure.toString();
         }),
-        (resultPage) => setState(() {
-          _items = resultPage.items;
-          _currentPage = page;
-          _totalPages = resultPage.pageCount;
-          _hasMore = resultPage.items.length == _pageSize &&
-              (_totalPages == null || page < _totalPages!);
-          _isLoading = false;
-        }),
+        (resultPage) {
+          setState(() {
+            _items = resultPage.items;
+            _currentPage = page;
+            _totalPages = resultPage.pageCount;
+            _hasMore = resultPage.items.length == _pageSize &&
+                (_totalPages == null || page < _totalPages!);
+            _isLoading = false;
+          });
+          // Download full-size theme backgrounds in the background so applying
+          // one is immediate. getDocumentProvider reuses the device cache when
+          // the image path is unchanged.
+          unawaited(_prefetchBackgroundImages(resultPage.items));
+        },
       );
     } catch (error) {
       if (!mounted) return;
@@ -134,6 +143,27 @@ class _PaginatedBackgroundListState
         _isLoading = false;
         _error = error.toString();
       });
+    }
+  }
+
+  Future<void> _prefetchBackgroundImages(
+    List<LayoutBackgroundModel> backgrounds,
+  ) async {
+    for (final background in backgrounds) {
+      if (!mounted) return;
+      if (background.imageUrl.isEmpty) continue;
+      try {
+        await updateCachedBackgroundImagePath(
+          backgroundId: background.layoutBackgroundId,
+          imagePath: background.imageUrl,
+        );
+        await ref.read(getDocumentProvider(background.imageUrl).future);
+      } catch (error) {
+        // Keep the gallery usable; selecting the background can retry loading.
+        debugPrint(
+          '[background] prefetch failed for ${background.imageUrl}: $error',
+        );
+      }
     }
   }
 

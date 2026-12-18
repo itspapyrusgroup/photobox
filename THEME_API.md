@@ -80,7 +80,33 @@ Branch tanpa tema khusus akan memakai tema aktif default branch `0`. Respons mem
 | `colors.headlineSelfie`, `headlineEdit`, `headlinePublish` | Warna tiap bagian headline. |
 | `colors.button`, `colors.buttonText` | Warna tombol dan teks tombol beranda. |
 | `colors.logo` | URL/path logo. Jika kosong atau gagal dimuat, aplikasi memakai logo lokal. |
-| `images[]` | Gambar tambahan pada beranda. Posisi `x` dan `y` ternormalisasi dari `0` sampai `1`; `width` dan `height` juga fraksi ukuran layar. `rotation` dalam derajat dan `zIndex` mengatur urutan lapisan. |
+| `images[]` | Daftar gambar dekorasi default. Halaman tanpa override gambar sendiri akan menggunakannya. Posisi `x` dan `y` ternormalisasi dari `0` sampai `1`; `width` dan `height` juga fraksi ukuran layar. `rotation` dalam derajat dan `zIndex` mengatur urutan lapisan. |
+
+### Konfigurasi warna dan gambar per halaman
+
+Warna dasar dan daftar gambar awal tetap berada di `colors` dan `images`. Override per halaman disimpan di `colors.pages` dengan nama `home`, `scan`, `greeting`, atau `capture`. Setiap halaman dapat mengatur warna `background`, `backgroundGradientColor`, `backgroundGradientRange`, `headlineSelfie`, `headlineEdit`, `headlinePublish`, `button`, `buttonText`, `primary`, `surface`, dan `text`, serta daftar gambar `images`, secara terpisah. Field warna yang tidak diisi mewarisi nilai warna dasar. Jika `images` tidak diisi, halaman mewarisi `images[]` lama; array kosong berarti tidak menampilkan gambar dekorasi pada halaman tersebut.
+
+```json
+{
+  "colors": {
+    "background": "#FCE5E1",
+    "button": "#F48395",
+    "pages": {
+      "scan": {
+        "background": "#E8F2FA",
+        "button": "#46A0DF",
+        "images": [
+          { "url": "/theme-assets/scan-decor.png", "x": 0.15, "y": 0.2, "width": 0.1, "height": 0.15, "scale": 0.25, "rotation": 0, "zIndex": 1 }
+        ]
+      },
+      "greeting": { "headlineSelfie": "#BA94DD", "images": [] },
+      "capture": { "button": "#252525", "buttonText": "#FFFFFF" }
+    }
+  }
+}
+```
+
+Halaman Flutter menggunakan override `scan` untuk pemindaian QR, `greeting` untuk sapaan, dan `capture` untuk pengambilan foto. Override gambar di halaman yang belum memiliki daftar sendiri mewarisi `images[]` tingkat atas. Logo masih dibagi oleh semua halaman.
 
 Warna dikirim sebagai `#RRGGBB`; aplikasi menambahkan alpha penuh saat membuat `Color`. `backgroundGradientRange` adalah angka fraksi, bukan persen: `0.65` berarti gradient mencapai warna tujuan pada 65% arah gradient.
 

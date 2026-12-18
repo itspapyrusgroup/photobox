@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/providers/branch_notifier.dart';
 import 'package:papyrusphotobox/core/constants/shadows.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
+import 'package:papyrusphotobox/features/customer_home/model/home_theme.dart';
 
-class Greeting extends StatelessWidget {
+class Greeting extends ConsumerWidget {
   const Greeting({
     super.key,
     required this.customerName,
@@ -15,7 +17,13 @@ class Greeting extends StatelessWidget {
   final void Function()? onStartButtonPressed;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final branchId = ref.watch(
+      branchNotifierProvider.select((branch) => branch?.branchId ?? 0),
+    );
+    final theme = (ref.watch(homeThemeProvider(branchId)).valueOrNull ??
+            HomeTheme.defaults)
+        .forPage('greeting');
     final isNameOneWord = customerName.split(' ').length == 1;
     final firstName = customerName.split(' ').first;
     final lastName = isNameOneWord
@@ -31,7 +39,7 @@ class Greeting extends StatelessWidget {
         Text(
           'Hola,',
           style: TextStyle(
-            color: MyColors.oldLavender,
+            color: theme.text,
             fontWeight: FontWeight.w300,
             fontSize: 24.h,
             shadows: textShadow,
@@ -50,11 +58,11 @@ class Greeting extends StatelessWidget {
             children: [
               TextSpan(
                 text: firstName,
-                style: const TextStyle(color: Color(0xFFf48395)),
+                style: TextStyle(color: theme.headlineSelfie),
               ),
               TextSpan(
                 text: ' $lastName',
-                style: const TextStyle(color: MyColors.lightWisteria),
+                style: TextStyle(color: theme.headlineEdit),
               ),
             ],
           ),
@@ -64,7 +72,7 @@ class Greeting extends StatelessWidget {
           'Prepare yourself and\ntap below to start your session!',
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: MyColors.oldLavender,
+            color: theme.text,
             fontWeight: FontWeight.w300,
             fontSize: 24.h,
             shadows: textShadow,
@@ -74,6 +82,8 @@ class Greeting extends StatelessWidget {
         ThemedButton.primary(
           title: 'START',
           onPressed: onStartButtonPressed,
+          overrideEnabledBackgroundColor: theme.button,
+          overrideTextStyle: TextStyle(color: theme.buttonText),
         ),
       ],
     );

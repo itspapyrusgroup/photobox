@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
+import 'package:papyrusphotobox/core/providers/branch_notifier.dart';
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
 import 'package:papyrusphotobox/core/widgets/confirmation_dialog.dart';
@@ -9,6 +10,7 @@ import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator.dart'
 import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/features/camera/viewmodel/camera_viewmodel.dart';
+import 'package:papyrusphotobox/features/customer_home/model/home_theme.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/camera_disconnected.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/regular_capture_page.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/selfie_studio_capture_page.dart';
@@ -35,6 +37,12 @@ class _PhotosCapturePageState extends ConsumerState<PhotosCapturePage> {
   @override
   Widget build(BuildContext context) {
     _startListener(context);
+    final branchId = ref.watch(
+      branchNotifierProvider.select((branch) => branch?.branchId ?? 0),
+    );
+    final theme = (ref.watch(homeThemeProvider(branchId)).valueOrNull ??
+            HomeTheme.defaults)
+        .forPage('capture');
 
     final isSelfieStudio = ref.watch(photoboothWorkflowViewmodelProvider
         .select((v) => v.transaction.serviceSettings.maxPhotos == null));
@@ -45,26 +53,34 @@ class _PhotosCapturePageState extends ConsumerState<PhotosCapturePage> {
     if (isLinuxPlatform) {
       final localCameraStatus = ref.watch(linuxGPhoto2CameraStatusProvider);
       if (localCameraStatus.isLoading) {
-        return const PageWrapper(
+        return PageWrapper(
+          backgroundColor: theme.background,
+          gradientColor: theme.backgroundGradientColor,
+          gradientRange: theme.backgroundGradientRange,
+          gradientAngle: 160,
           child: FullscreenProgressIndicator(
             text: 'Checking local camera...',
           ),
         );
       }
       if (localCameraStatus.valueOrNull == true) {
-        return PageWrapper(child: capturePage);
+        return _themedCapturePage(capturePage, theme);
       }
     }
 
     // Web cameras connect directly through WebUSB and do not use the
     // dedicated camera API's /api/camera/status endpoint.
     if (isWebPlatform) {
-      return PageWrapper(child: capturePage);
+      return _themedCapturePage(capturePage, theme);
     }
 
     final provider = getCameraStatusProvider;
 
     return PageWrapper(
+      backgroundColor: theme.background,
+      gradientColor: theme.backgroundGradientColor,
+      gradientRange: theme.backgroundGradientRange,
+      gradientAngle: 160,
       child: AsyncValueWidget(
         value: ref.watch(provider),
         refreshAction: () => ref.invalidate(provider),
@@ -77,6 +93,14 @@ class _PhotosCapturePageState extends ConsumerState<PhotosCapturePage> {
       ),
     );
   }
+
+  Widget _themedCapturePage(Widget child, ThemePageStyle theme) => PageWrapper(
+        backgroundColor: theme.background,
+        gradientColor: theme.backgroundGradientColor,
+        gradientRange: theme.backgroundGradientRange,
+        gradientAngle: 160,
+        child: child,
+      );
 
   void _startListener(BuildContext context) {
     ref.listen(

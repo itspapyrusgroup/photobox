@@ -25,6 +25,8 @@ class HomeTheme {
     required this.buttonText,
     required this.logoUrl,
     required this.images,
+    required this.pageColors,
+    required this.pageImages,
   });
 
   static const defaults = HomeTheme(
@@ -43,6 +45,8 @@ class HomeTheme {
     buttonText: Colors.white,
     logoUrl: '',
     images: const [],
+    pageColors: const {},
+    pageImages: const {},
   );
 
   final String activeTheme;
@@ -60,6 +64,36 @@ class HomeTheme {
   final Color buttonText;
   final String logoUrl;
   final List<HomeImage> images;
+  final Map<String, dynamic> pageColors;
+  final Map<String, List<HomeImage>> pageImages;
+
+  List<HomeImage> imagesForPage(String page) => pageImages[page] ?? images;
+
+  ThemePageStyle forPage(String page) {
+    final colors = Map<String, dynamic>.from(pageColors[page] as Map? ?? {});
+    final pageBackground = _color(colors, 'background', background);
+    return ThemePageStyle(
+      background: pageBackground,
+      backgroundGradientColor: _color(
+        colors,
+        'backgroundGradientColor',
+        backgroundGradientColor,
+      ),
+      backgroundGradientRange: (colors['backgroundGradientRange'] as num?)
+              ?.toDouble()
+              .clamp(0.01, 1)
+              .toDouble() ??
+          backgroundGradientRange,
+      headlineSelfie: _color(colors, 'headlineSelfie', headlineSelfie),
+      headlineEdit: _color(colors, 'headlineEdit', headlineEdit),
+      headlinePublish: _color(colors, 'headlinePublish', headlinePublish),
+      button: _color(colors, 'button', button),
+      buttonText: _color(colors, 'buttonText', buttonText),
+      primary: _color(colors, 'primary', primary),
+      surface: _color(colors, 'surface', surface),
+      text: _color(colors, 'text', text),
+    );
+  }
 
   static Color _color(Map<String, dynamic> values, String key, Color fallback) {
     final value = values[key];
@@ -80,20 +114,20 @@ class HomeTheme {
   factory HomeTheme.fromMap(Map<String, dynamic> data, String apiBaseUrl) {
     final colors = Map<String, dynamic>.from(data['colors'] as Map? ?? {});
     final logo = _resolveAsset(apiBaseUrl, colors['logo'] as String? ?? '');
-    final images =
-        (data['images'] as List? ?? data['stickers'] as List? ?? const [])
-            .whereType<Map>()
-            .toList(growable: false)
-            .asMap()
-            .entries
-            .map(
-              (entry) => HomeImage.fromMap(
-                entry.value.cast<String, dynamic>(),
-                apiBaseUrl,
-                fallbackZIndex: entry.key,
-              ),
-            )
-            .toList(growable: false);
+    final images = _parseImages(
+      data['images'] as List? ?? data['stickers'] as List? ?? const [],
+      apiBaseUrl,
+    );
+    final pageConfig = Map<String, dynamic>.from(colors['pages'] as Map? ?? {});
+    final pageImages = <String, List<HomeImage>>{};
+    for (final entry in pageConfig.entries) {
+      if (entry.value is Map && (entry.value as Map).containsKey('images')) {
+        pageImages[entry.key] = _parseImages(
+          (entry.value as Map)['images'],
+          apiBaseUrl,
+        );
+      }
+    }
     return HomeTheme(
       activeTheme: data['activeTheme'] as String? ?? defaults.activeTheme,
       primary: _color(colors, 'primary', defaults.primary),
@@ -119,8 +153,25 @@ class HomeTheme {
       buttonText: _color(colors, 'buttonText', defaults.buttonText),
       logoUrl: logo,
       images: images,
+      pageColors: pageConfig,
+      pageImages: pageImages,
     );
   }
+
+  static List<HomeImage> _parseImages(dynamic raw, String apiBaseUrl) =>
+      (raw as List? ?? const [])
+          .whereType<Map>()
+          .toList(growable: false)
+          .asMap()
+          .entries
+          .map(
+            (entry) => HomeImage.fromMap(
+              entry.value.cast<String, dynamic>(),
+              apiBaseUrl,
+              fallbackZIndex: entry.key,
+            ),
+          )
+          .toList(growable: false);
 
   static String _resolveAsset(String apiBaseUrl, String path) {
     if (path.isEmpty) return '';
@@ -130,7 +181,8 @@ class HomeTheme {
           documentUri.queryParameters['objectName'] ??
           '';
       final normalizedObjectPath = objectPath.replaceFirst(RegExp(r'^/+'), '');
-      if (RegExp(r'^(?:static/files/)?theme-logos/').hasMatch(normalizedObjectPath)) {
+      if (RegExp(r'^(?:static/files/)?theme-logos/')
+          .hasMatch(normalizedObjectPath)) {
         final query = Map<String, String>.from(documentUri.queryParameters)
           ..remove('branchId')
           ..['branch_id'] = '0';
@@ -147,6 +199,34 @@ class HomeTheme {
     }
     return Uri.parse(apiBaseUrl).resolve(path).toString();
   }
+}
+
+class ThemePageStyle {
+  const ThemePageStyle({
+    required this.background,
+    required this.backgroundGradientColor,
+    required this.backgroundGradientRange,
+    required this.headlineSelfie,
+    required this.headlineEdit,
+    required this.headlinePublish,
+    required this.button,
+    required this.buttonText,
+    required this.primary,
+    required this.surface,
+    required this.text,
+  });
+
+  final Color background;
+  final Color backgroundGradientColor;
+  final double backgroundGradientRange;
+  final Color headlineSelfie;
+  final Color headlineEdit;
+  final Color headlinePublish;
+  final Color button;
+  final Color buttonText;
+  final Color primary;
+  final Color surface;
+  final Color text;
 }
 
 class HomeImage {

@@ -26,14 +26,15 @@ class Instruction extends ConsumerWidget {
     final branchId = ref.watch(
       branchNotifierProvider.select((branch) => branch?.branchId ?? 0),
     );
-    final loadedTheme = ref.watch(homeThemeProvider(branchId)).valueOrNull;
-    final theme = loadedTheme ?? HomeTheme.defaults;
+    final homeTheme = ref.watch(homeThemeProvider(branchId)).valueOrNull ??
+        HomeTheme.defaults;
+    final theme = homeTheme.forPage('home');
     final imageHeaders =
         ref.watch(requiredHttpHeadersProvider).valueOrNull ?? const {};
-    final logo = theme.logoUrl.isEmpty
+    final logo = homeTheme.logoUrl.isEmpty
         ? Image.asset(ImageAssets.papyrusLogoWide, height: 60.h)
         : Image.network(
-            theme.logoUrl,
+            homeTheme.logoUrl,
             height: 60.h,
             headers: imageHeaders,
             errorBuilder: (_, __, ___) =>
@@ -62,22 +63,19 @@ class Instruction extends ConsumerWidget {
               TextSpan(
                 text: 'Selfie. ',
                 style: TextStyle(
-                  color: loadedTheme?.headlineSelfie ??
-                      HomeTheme.defaults.headlineSelfie,
+                  color: theme.headlineSelfie,
                 ),
               ),
               TextSpan(
                 text: 'Edit.\n',
                 style: TextStyle(
-                  color: loadedTheme?.headlineEdit ??
-                      HomeTheme.defaults.headlineEdit,
+                  color: theme.headlineEdit,
                 ),
               ),
               TextSpan(
                 text: 'Publish.',
                 style: TextStyle(
-                  color: loadedTheme?.headlinePublish ??
-                      HomeTheme.defaults.headlinePublish,
+                  color: theme.headlinePublish,
                 ),
               ),
             ],

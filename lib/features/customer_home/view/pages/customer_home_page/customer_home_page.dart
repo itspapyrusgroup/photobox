@@ -31,7 +31,10 @@ class CustomerHomePage extends ConsumerWidget {
             backgroundColor: homeTheme.background,
             gradientColor: homeTheme.backgroundGradientColor,
             gradientRange: homeTheme.backgroundGradientRange,
-            overlay: isBranchLoaded ? const HomeThemeImagesOverlay() : null,
+            gradientAngle: 135,
+            overlay: isBranchLoaded
+                ? HomeThemeImagesOverlay(imagesOverride: homeTheme.images)
+                : null,
             child: !isBranchLoaded
                 ? const FullscreenProgressIndicatorWithBranchInfo()
                 : Stack(

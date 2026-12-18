@@ -6,7 +6,7 @@ import 'package:papyrusphotobox/core/constants/image.dart';
 import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
 import 'package:papyrusphotobox/core/widgets/base_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/my_card.dart';
-import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
+import 'package:papyrusphotobox/features/customer_home/view/widgets/home_theme_images_overlay.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/camera_view.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/captured_photo_list.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/captured_photos_header.dart';
@@ -22,28 +22,29 @@ class RegularCapturePage extends ConsumerWidget {
     final isPreviewing =
         ref.watch(photosCaptureViewmodelProvider.select((v) => v.isPreviewing));
 
-    return PageWrapper(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const CameraView(),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const CapturedPhotosHeader(),
-              SizedBox(
-                height: (120 + 30).h,
-                child: const CapturedPhotoList(),
-              ),
-            ],
-          ),
-          if (isPreviewing)
-            const Positioned.fill(
-              child: _PreviewCapturedPhotoDialog(),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const CameraView(),
+        const Positioned.fill(
+          child: HomeThemeImagesOverlay(page: 'capture'),
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const CapturedPhotosHeader(),
+            SizedBox(
+              height: (120 + 30).h,
+              child: const CapturedPhotoList(),
             ),
-        ],
-      ),
+          ],
+        ),
+        if (isPreviewing)
+          const Positioned.fill(
+            child: _PreviewCapturedPhotoDialog(),
+          ),
+      ],
     );
   }
 }

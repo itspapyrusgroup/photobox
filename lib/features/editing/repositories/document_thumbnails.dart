@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
@@ -61,3 +62,51 @@ final getDocumentThumbnailProvider =
   await saveDocumentToCache(cacheKey, res.bodyBytes);
   return res.bodyBytes;
 });
+
+const _backgroundImagePathManifest =
+    'editing/catalog/background-image-paths.json';
+Future<void> _backgroundImageManifestQueue = Future<void>.value();
+
+/// Tracks the current image URL for a background. When the URL changes, remove
+/// the old full-size image and thumbnail from disk so renamed theme assets do
+/// not accumulate in the document cache.
+Future<void> updateCachedBackgroundImagePath({
+  required String backgroundId,
+  required String imagePath,
+}) {
+  final update = _backgroundImageManifestQueue.then((_) async {
+    Map<String, dynamic> paths = {};
+    try {
+      final bytes = await getDocumentFromCache(_backgroundImagePathManifest);
+      if (bytes != null) {
+        paths = Map<String, dynamic>.from(
+          jsonDecode(utf8.decode(bytes)) as Map,
+        );
+      }
+    } catch (_) {
+      paths = {};
+    }
+
+    final previousPath = paths[backgroundId] as String?;
+    paths[backgroundId] = imagePath;
+
+    if (previousPath != null &&
+        previousPath.isNotEmpty &&
+        previousPath != imagePath &&
+        !paths.entries.any(
+          (entry) => entry.key != backgroundId && entry.value == previousPath,
+        )) {
+      await removeDocumentFromCache(previousPath);
+      await removeDocumentFromCache(
+        '$previousPath.w$documentThumbnailWidth',
+      );
+    }
+
+    await saveDocumentToCache(
+      _backgroundImagePathManifest,
+      Uint8List.fromList(utf8.encode(jsonEncode(paths))),
+    );
+  });
+  _backgroundImageManifestQueue = update.catchError((Object _) {});
+  return update;
+}

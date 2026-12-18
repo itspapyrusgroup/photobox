@@ -12,20 +12,33 @@ import 'package:papyrusphotobox/features/customer_home/model/home_theme.dart';
 import 'package:papyrusphotobox/features/customer_home/view/widgets/home_theme_images_overlay.dart';
 import 'package:papyrusphotobox/features/transaction_scan/view/widgets/transaction_qr_scan.dart';
 
-class PreEditingQrCodeScanPage extends ConsumerWidget {
+class PreEditingQrCodeScanPage extends ConsumerStatefulWidget {
   const PreEditingQrCodeScanPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PreEditingQrCodeScanPage> createState() =>
+      _PreEditingQrCodeScanPageState();
+}
+
+class _PreEditingQrCodeScanPageState
+    extends ConsumerState<PreEditingQrCodeScanPage> {
+  String _themePage = 'home';
+
+  @override
+  Widget build(BuildContext context) {
     final branchId = ref.watch(
       branchNotifierProvider.select((branch) => branch?.branchId ?? 0),
     );
-    final backgroundColor =
-        ref.watch(homeThemeProvider(branchId)).valueOrNull?.apiBackground;
+    final homeTheme = ref.watch(homeThemeProvider(branchId)).valueOrNull ??
+        HomeTheme.defaults;
+    final theme = homeTheme.forPage(_themePage);
 
     return PageWrapper(
-      backgroundColor: backgroundColor,
-      overlay: const HomeThemeImagesOverlay(),
+      backgroundColor: theme.background,
+      gradientColor: theme.backgroundGradientColor,
+      gradientRange: theme.backgroundGradientRange,
+      gradientAngle: 160,
+      overlay: HomeThemeImagesOverlay(page: _themePage),
       padding: const EdgeInsets.symmetric(vertical: 30).h,
       child: Column(
         spacing: 30.h,
@@ -35,6 +48,7 @@ class PreEditingQrCodeScanPage extends ConsumerWidget {
           Expanded(
             child: Center(
               child: TransactionQrScan(
+                onThemePageChanged: (page) => setState(() => _themePage = page),
                 transactionStatus: TransactionStatus.editPhoto,
                 onTransactionStatusFound: (transaction) => ref
                     .read(photoboothWorkflowViewmodelProvider.notifier)

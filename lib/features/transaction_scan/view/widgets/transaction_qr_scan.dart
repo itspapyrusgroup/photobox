@@ -15,6 +15,7 @@ class TransactionQrScan<T> extends StatefulWidget {
     this.onTransactionStatusFound,
     this.onStartSessionButtonPressed,
     this.intsructionAdditionalWidget,
+    this.onThemePageChanged,
   });
 
   final String? transactionCode;
@@ -22,6 +23,7 @@ class TransactionQrScan<T> extends StatefulWidget {
   final void Function(TransactionModel transaction)? onTransactionStatusFound;
   final void Function()? onStartSessionButtonPressed;
   final Widget? intsructionAdditionalWidget;
+  final void Function(String page)? onThemePageChanged;
 
   @override
   State<TransactionQrScan> createState() => _TransactionQrScanState();
@@ -39,18 +41,25 @@ class _TransactionQrScanState extends State<TransactionQrScan> {
       currentIndex: _step.index,
       children: [
         Instruction(
-          onScanButtonPressed: () => setState(() => _step = Step.scanner),
+          onScanButtonPressed: () => setState(() {
+            _step = Step.scanner;
+            widget.onThemePageChanged?.call('scan');
+          }),
           additionalWidget: widget.intsructionAdditionalWidget,
         ),
         Scanner(
           initialTransactionCode: widget.transactionCode,
           transactionStatus: widget.transactionStatus,
-          onCancelPressed: () => setState(() => _step = Step.instruction),
+          onCancelPressed: () => setState(() {
+            _step = Step.instruction;
+            widget.onThemePageChanged?.call('home');
+          }),
           onTransactionStatusFound: (transaction) async {
             widget.onTransactionStatusFound?.call(transaction);
             setState(() {
               _step = Step.greeting;
               customerName = transaction.customerName;
+              widget.onThemePageChanged?.call('greeting');
             });
           },
         ),

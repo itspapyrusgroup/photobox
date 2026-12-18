@@ -30,13 +30,16 @@ class PrePhotosCaptureQrCodeScanPage extends ConsumerStatefulWidget {
 
 class _PrePhotosCaptureQrCodeScanPageState
     extends ConsumerState<PrePhotosCaptureQrCodeScanPage> {
+  late String _themePage = widget.transactionCode == null ? 'home' : 'scan';
+
   @override
   Widget build(BuildContext context) {
     final branchId = ref.watch(
       branchNotifierProvider.select((branch) => branch?.branchId ?? 0),
     );
-    final backgroundColor =
-        ref.watch(homeThemeProvider(branchId)).valueOrNull?.apiBackground;
+    final homeTheme = ref.watch(homeThemeProvider(branchId)).valueOrNull ??
+        HomeTheme.defaults;
+    final theme = homeTheme.forPage(_themePage);
     final directOrder = ref.watch(deviceConfigurationsNotifierProvider
         .select((v) => v.serviceType?.directOrder == true));
 
@@ -44,8 +47,11 @@ class _PrePhotosCaptureQrCodeScanPageState
       children: [
         Positioned.fill(
           child: PageWrapper(
-            backgroundColor: backgroundColor,
-            overlay: const HomeThemeImagesOverlay(),
+            backgroundColor: theme.background,
+            gradientColor: theme.backgroundGradientColor,
+            gradientRange: theme.backgroundGradientRange,
+            gradientAngle: 160,
+            overlay: HomeThemeImagesOverlay(page: _themePage),
             padding: const EdgeInsets.symmetric(vertical: 30).h,
             child: Column(
               spacing: 30.h,
@@ -56,6 +62,8 @@ class _PrePhotosCaptureQrCodeScanPageState
                   child: Center(
                     child: TransactionQrScan(
                       transactionCode: widget.transactionCode,
+                      onThemePageChanged: (page) =>
+                          setState(() => _themePage = page),
                       transactionStatus: TransactionStatus.takePicture,
                       onTransactionStatusFound: (transaction) => ref
                           .read(photoboothWorkflowViewmodelProvider.notifier)

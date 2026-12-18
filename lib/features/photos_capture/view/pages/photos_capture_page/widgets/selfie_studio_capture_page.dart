@@ -6,6 +6,7 @@ import 'package:papyrusphotobox/core/constants/assets.dart';
 import 'package:papyrusphotobox/core/constants/camera.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
+import 'package:papyrusphotobox/features/customer_home/view/widgets/home_theme_images_overlay.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/button.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/camera_view.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/captured_photos_header.dart';
@@ -24,6 +25,9 @@ class SelfieStudioCapturePage extends ConsumerWidget {
     return Stack(
       children: [
         const Positioned.fill(child: CameraView()),
+        const Positioned.fill(
+          child: HomeThemeImagesOverlay(page: 'capture'),
+        ),
         const Positioned.fill(bottom: null, child: CapturedPhotosHeader()),
         Positioned(
           right: 30.h,

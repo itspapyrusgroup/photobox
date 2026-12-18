@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
+import 'package:papyrusphotobox/core/providers/branch_notifier.dart';
+import 'package:papyrusphotobox/features/customer_home/model/home_theme.dart';
 import 'package:papyrusphotobox/core/providers/device_configurations_notifier.dart';
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
 import 'package:papyrusphotobox/core/utils/http.dart';
@@ -161,6 +163,12 @@ class _SubmitButtonState extends ConsumerState<SubmitButton> {
         )));
     final directEdit = ref.watch(deviceConfigurationsNotifierProvider
         .select((v) => v.serviceType?.directEdit == true));
+    final branchId = ref.watch(
+      branchNotifierProvider.select((branch) => branch?.branchId ?? 0),
+    );
+    final theme = (ref.watch(homeThemeProvider(branchId)).valueOrNull ??
+            HomeTheme.defaults)
+        .forPage('capture');
 
     final countdown =
         !isSessionActive || isPhotosQuotaReached ? ' ($_seconds)' : '';
@@ -172,6 +180,8 @@ class _SubmitButtonState extends ConsumerState<SubmitButton> {
           ? () => _onPressed(ref, directEdit)
           : null,
       title: '${directEdit ? 'CHOOSE IMAGES' : 'COMPLETE'}$countdown',
+      overrideEnabledBackgroundColor: theme.button,
+      overrideTextStyle: TextStyle(color: theme.buttonText),
       iconBuilder: (_, size, color) => Icon(
         Icons.arrow_forward,
         size: size,
