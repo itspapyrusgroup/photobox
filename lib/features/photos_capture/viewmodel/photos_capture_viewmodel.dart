@@ -22,6 +22,7 @@ import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
 import 'package:papyrusphotobox/features/editing/repositories/cloud_photo_repository.dart';
 import 'package:papyrusphotobox/features/photos_capture/model/photos_capture_viewmodel_state_model.dart';
+import 'package:papyrusphotobox/features/photos_capture/viewmodel/local_session_photos.dart';
 import 'package:papyrusphotobox/features/system_status/repository/system_status_repository.dart';
 import 'package:papyrusphotobox/features/system_status/viewmodel/system_status_viewmodel.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -38,6 +39,16 @@ Future<List<String>> getImageList(Ref ref, String folderPath) async {
 @riverpod
 Future<PhotoFileModel?> getPhotoBytes(Ref ref, String? filePath) async {
   if (filePath == null) return null;
+
+  // Foto booth tersimpan di disk PC ini: baca langsung, jangan lewat Camera API URL di Configurations. Bila URL itu
+  // salah/tak terjangkau (mis. https), pratinjau dan daftar foto kosong padahal foto tetap terunggah ke cloud.
+  final localBytes = await readLocalPhotoBytes(filePath);
+  if (localBytes != null) {
+    return PhotoFileModel(
+      filePath: filePath,
+      fileBytes: await image_utils.scaleDownImage(localBytes, 1200),
+    );
+  }
 
   final res = await ref
       .read(dedicatedCameraRepositoryProvider)
