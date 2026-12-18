@@ -12,6 +12,7 @@ import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
 import 'package:papyrusphotobox/core/providers/device_notifier.dart';
 import 'package:papyrusphotobox/core/utils/system_metrics.dart';
+import 'package:papyrusphotobox/core/utils/termination_signal.dart';
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -139,6 +140,8 @@ class AppEventReporter {
       },
       onDetach: () => unawaited(markCleanExit()),
     );
+    // Dihentikan systemd (restart terjadwal, `systemctl --user stop/restart photobox`) = berhenti wajar, bukan crash.
+    handleTerminationSignal(markCleanExit);
   }
 
   DateTime? _lastOpenFilesWarning;
