@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:http/http.dart' as http;
-import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:intl/intl.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 import 'package:papyrusphotobox/core/failure/failure.dart';
@@ -285,7 +284,7 @@ Future<Either<Failure, T>> handleHttp<T>({
     try {
       final error = validate(response);
       if (error != null) {
-        return Future.value(error);
+        return error;
       }
     } catch (e) {
       debugPrint(
