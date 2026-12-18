@@ -152,10 +152,10 @@ class ImageCanvasPainter extends CustomPainter {
         (point.dy - center.dy).abs() < deleteIconRadius;
   }
 
+  /// Selalu menggambar ulang saat layer stiker dibangun ulang. Posisi/ukuran/rotasi stiker diubah LANGSUNG pada
+  /// objek di dalam daftar yang sama (setState di StickersLayer), jadi membandingkan `imageItems != imageItems`
+  /// tidak pernah mendeteksi perubahan itu: tampilan baru ikut bergerak saat ada pemicu repaint lain, terasa
+  /// patah-patah. Layer ini hanya satu CustomPaint dan dibungkus RepaintBoundary, sehingga biayanya kecil.
   @override
-  bool shouldRepaint(ImageCanvasPainter oldDelegate) {
-    return oldDelegate.imageItems != imageItems ||
-        oldDelegate.selectedImageIndex != selectedImageIndex ||
-        oldDelegate.onDeleteTapped != onDeleteTapped;
-  }
+  bool shouldRepaint(ImageCanvasPainter oldDelegate) => true;
 }

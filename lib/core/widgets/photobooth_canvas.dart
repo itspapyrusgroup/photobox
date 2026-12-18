@@ -171,7 +171,10 @@ class PhotoboothCanvas extends StatelessWidget {
               ),
             if (showStickers)
               Positioned.fill(
-                child: StickersLayer(
+                // Layer sendiri: menggeser stiker hanya menggambar ulang lapisan stiker, bukan foto dan latar
+                // beresolusi besar di bawahnya (itu yang membuat geser stiker berat di tablet).
+                child: RepaintBoundary(
+                  child: StickersLayer(
                   key: ValueKey(stickers?.length),
                   width: template.template.height * scaleFactor,
                   height: template.template.height * scaleFactor,
@@ -189,6 +192,7 @@ class PhotoboothCanvas extends StatelessWidget {
                   onStickersUpdated: onStickersUpdated,
                   // onStickerDeleted: (index) =>
                   //     _onStickerDeleted(ref, index),
+                  ),
                 ),
               ),
           ],

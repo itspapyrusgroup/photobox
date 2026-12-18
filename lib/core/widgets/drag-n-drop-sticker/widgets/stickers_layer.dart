@@ -279,8 +279,15 @@ class _StickersLayerState extends ConsumerState<StickersLayer> {
     CanvasStickerModel item, {
     bool isNewImage = false,
   }) async {
-    // Use imageBytes as the only image source
-    final ImageProvider imageProvider = MemoryImage(item.imageBytes);
+    // Decode dibatasi 1280 px (tetap proporsional, tidak pernah diperbesar). Stiker di kanvas hanya tampil
+    // ±200-600 px; decode resolusi penuh (mis. 2000x2000 = 16 MB per stiker) memperlambat penggambaran dan
+    // menghabiskan memori tab.
+    final ImageProvider imageProvider = ResizeImage(
+      MemoryImage(item.imageBytes),
+      width: 1280,
+      height: 1280,
+      policy: ResizeImagePolicy.fit,
+    );
 
     // Create ImageStream
     final ImageStream stream =
