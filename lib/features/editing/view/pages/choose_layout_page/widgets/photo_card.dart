@@ -9,9 +9,13 @@ class PhotoCard extends StatelessWidget {
     required this.imageBytes,
     this.onTap,
     this.isUsed = false,
+    this.height,
   });
 
   final Uint8List imageBytes;
+
+  /// Tinggi foto; bawaan 160.h. Halaman edit gabungan mengisinya setinggi ruang yang tersedia.
+  final double? height;
   final VoidCallback? onTap;
 
   /// Foto ini sudah ditempatkan di salah satu layout: tampilkan tanda centang.
@@ -19,18 +23,24 @@ class PhotoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final photoHeight = height ?? 160.h;
+    // Decode dibatasi (2x tinggi tampil) agar memori tab tidak penuh oleh foto resolusi penuh.
+    final cacheHeight = (photoHeight * 2).round();
+
     return LongPressDraggable<Uint8List>(
       data: imageBytes,
       feedback: Image.memory(
         imageBytes,
-        height: 160.h,
+        height: photoHeight,
+        cacheHeight: cacheHeight,
         fit: BoxFit.contain,
       ),
       childWhenDragging: Opacity(
         opacity: .2,
         child: Image.memory(
           imageBytes,
-          height: 160.h,
+          height: photoHeight,
+          cacheHeight: cacheHeight,
           fit: BoxFit.contain,
         ),
       ),
@@ -42,7 +52,8 @@ class PhotoCard extends StatelessWidget {
               opacity: isUsed ? .55 : 1,
               child: Image.memory(
                 imageBytes,
-                height: 160.h,
+                height: photoHeight,
+                cacheHeight: cacheHeight,
                 fit: BoxFit.contain,
               ),
             ),

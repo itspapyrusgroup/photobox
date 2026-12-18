@@ -10,10 +10,14 @@ class LayoutCard extends StatelessWidget {
     super.key,
     required this.layout,
     this.isSelected = false,
+    this.height,
   });
 
   final LayoutModel layout;
   final bool isSelected;
+
+  /// Tinggi kartu; bawaan 160.h.
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +27,7 @@ class LayoutCard extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(boxShadow: boxShadow),
         child: SizedBox(
-          height: 160.h,
+          height: height ?? 160.h,
           child: FittedBox(
             fit: BoxFit.contain,
             child: IgnorePointer(

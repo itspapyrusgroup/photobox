@@ -9,36 +9,40 @@ import 'package:papyrusphotobox/features/editing/model/editing_viewmodel_state_m
 import 'package:papyrusphotobox/features/editing/view/pages/choose_layout_page/widgets/photo_card.dart';
 import 'package:papyrusphotobox/features/editing/viewmodel/editing_viewmodel.dart';
 
+/// Memasang [imageBytes] ke slot kosong berikutnya pada kanvas terpilih. False bila semua slot sudah terisi.
+bool placePhotoInNextEmptyFrame(WidgetRef ref, Uint8List imageBytes) {
+  final editingState = ref.read(editingViewmodelProvider);
+  final canvasIndex = editingState.ui.selectedCanvasIndex;
+  if (canvasIndex < 0 || canvasIndex >= editingState.canvases.length) {
+    return false;
+  }
+
+  final canvas = editingState.canvases[canvasIndex];
+  final frames = [...canvas.layout.template.elements.photo]
+    ..sort((a, b) => a.photoNumber.compareTo(b.photoNumber));
+
+  for (final frame in frames) {
+    if (canvas.photos.containsKey(frame.zIndex)) continue;
+
+    ref.read(editingViewmodelProvider.notifier).setCanvasPhoto(
+          canvasIndex,
+          CanvasPhotoModel(
+            id: frame.zIndex,
+            imageByte: imageBytes,
+            settings: const CanvasPhotoSettingsModel(),
+          ),
+        );
+    return true;
+  }
+
+  return false;
+}
+
 class PhotoList extends ConsumerWidget {
   const PhotoList({super.key});
 
-  bool _placePhotoInNextEmptyFrame(WidgetRef ref, Uint8List imageBytes) {
-    final editingState = ref.read(editingViewmodelProvider);
-    final canvasIndex = editingState.ui.selectedCanvasIndex;
-    if (canvasIndex < 0 || canvasIndex >= editingState.canvases.length) {
-      return false;
-    }
-
-    final canvas = editingState.canvases[canvasIndex];
-    final frames = [...canvas.layout.template.elements.photo]
-      ..sort((a, b) => a.photoNumber.compareTo(b.photoNumber));
-
-    for (final frame in frames) {
-      if (canvas.photos.containsKey(frame.zIndex)) continue;
-
-      ref.read(editingViewmodelProvider.notifier).setCanvasPhoto(
-            canvasIndex,
-            CanvasPhotoModel(
-              id: frame.zIndex,
-              imageByte: imageBytes,
-              settings: const CanvasPhotoSettingsModel(),
-            ),
-          );
-      return true;
-    }
-
-    return false;
-  }
+  bool _placePhotoInNextEmptyFrame(WidgetRef ref, Uint8List imageBytes) =>
+      placePhotoInNextEmptyFrame(ref, imageBytes);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

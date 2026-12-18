@@ -9,11 +9,9 @@ import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
 import 'package:papyrusphotobox/features/editing/model/edit_studio_tool.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_background_page/widgets/background_selector.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_filter_page/widgets/filter_selector.dart';
-import 'package:papyrusphotobox/features/editing/view/pages/choose_filter_page/widgets/filtered_photo_list.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_layout_page/widgets/canvas_photo_settings.dart';
-import 'package:papyrusphotobox/features/editing/view/pages/choose_layout_page/widgets/layout_list.dart';
-import 'package:papyrusphotobox/features/editing/view/pages/choose_layout_page/widgets/photo_list.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_stickers_page/widgets/sticker_selector.dart';
+import 'package:papyrusphotobox/features/editing/view/pages/edit_studio_page/studio_panels.dart';
 import 'package:papyrusphotobox/features/editing/view/widget/editor_page_wrapper.dart';
 import 'package:papyrusphotobox/features/editing/view/widget/next_button.dart';
 import 'package:papyrusphotobox/features/editing/view/widget/prev_button.dart';
@@ -121,10 +119,14 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
                       spacing: 24.h,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        LimitedBox(
-                          maxWidth: screenWidth / 3,
-                          child: _Preview(tool: active),
-                        ),
+                        // Filter: pratinjau diberi lebih banyak ruang (±55%) agar semua foto terlihat utuh.
+                        if (active == EditStudioTool.filter)
+                          Expanded(flex: 11, child: _Preview(tool: active))
+                        else
+                          LimitedBox(
+                            maxWidth: screenWidth / 3,
+                            child: _Preview(tool: active),
+                          ),
                         if (active == EditStudioTool.layout &&
                             hasSelectedCanvasPhoto)
                           SizedBox(
@@ -132,6 +134,7 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
                             child: const CanvasPhotoSettings(),
                           ),
                         Expanded(
+                          flex: active == EditStudioTool.filter ? 9 : 1,
                           child: Column(
                             spacing: 20.h,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -183,14 +186,7 @@ class _Preview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (tool) {
-      EditStudioTool.filter => Container(
-          decoration: BoxDecoration(
-            color: StudioColors.paperDark,
-            borderRadius: BorderRadius.circular(12.h),
-          ),
-          padding: EdgeInsets.symmetric(vertical: 24.h),
-          child: const FilteredPhotoList(),
-        ),
+      EditStudioTool.filter => const FilterPreviewGrid(),
       EditStudioTool.layout => const CanvasView(
           showBackground: false,
           showPlaceholder: true,
@@ -216,14 +212,7 @@ class _ToolPanel extends StatelessWidget {
       EditStudioTool.filter => const SingleChildScrollView(
           child: FilterSelector(),
         ),
-      EditStudioTool.layout => Column(
-          spacing: 15.h,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: const [
-            LayoutList(),
-            Expanded(child: PhotoList()),
-          ],
-        ),
+      EditStudioTool.layout => const StudioLayoutPanel(),
       EditStudioTool.background => hasCanvas
           ? const BackgroundSelector()
           : const _Hint(text: 'Pilih layout dulu di tab Layout.'),
