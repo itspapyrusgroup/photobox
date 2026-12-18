@@ -23,12 +23,12 @@ class DedicatedCameraViewfinder extends ConsumerWidget {
       stream: '$cameraApiBaseUrl/stream?rotation=$rotationDegrees',
       isLive: isCameraConnected,
       loading: (_) => const FullscreenProgressIndicator(
-        text: 'Preparing Camera...',
+        text: 'Menyiapkan kamera...',
       ),
       error: (context, error, stackTrace) {
         debugPrint('[dedicated_camera_viewfinder.dart] $error');
         return const Center(
-          child: ErrorMessage(message: 'Failed to load camera stream.'),
+          child: ErrorMessage(message: 'Tampilan kamera gagal dimuat.'),
         );
       },
       fit: BoxFit.contain,

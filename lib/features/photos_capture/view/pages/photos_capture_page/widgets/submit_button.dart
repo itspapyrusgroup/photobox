@@ -84,9 +84,9 @@ class _SubmitButtonState extends ConsumerState<SubmitButton> {
   void _showCompleteSessionConfirmationDialog() {
     showConfirmationDialog(
       context: ref.context,
-      title: 'Coution!',
-      subtitle: 'Are you sure you want to complete your Take Pictures session?',
-      proceedText: 'YES',
+      title: 'Sudah selesai?',
+      subtitle: 'Selesaikan sesi foto sekarang?',
+      proceedText: 'Ya, selesai',
       onProceed: (dialogContext) {
         dialogContext.pop();
         _completeSession();
@@ -98,10 +98,10 @@ class _SubmitButtonState extends ConsumerState<SubmitButton> {
   void _showGoToEditingConfirmationDialog() {
     showConfirmationDialog(
       context: ref.context,
-      title: 'Coution!',
+      title: 'Sudah selesai?',
       subtitle:
-          'Are you sure you want to complete your Take Pictures session and continue to Editing Session?',
-      proceedText: 'YES',
+          'Selesaikan sesi foto dan lanjut pilih foto?',
+      proceedText: 'Ya, selesai',
       onProceed: (dialogContext) {
         dialogContext.pop();
         _goToEditing();
@@ -171,7 +171,7 @@ class _SubmitButtonState extends ConsumerState<SubmitButton> {
               isPhotosQuotaReached
           ? () => _onPressed(ref, directEdit)
           : null,
-      title: '${directEdit ? 'CHOOSE IMAGES' : 'COMPLETE'}$countdown',
+      title: '${directEdit ? 'Pilih foto' : 'Selesai'}$countdown',
       iconBuilder: (_, size, color) => Icon(
         Icons.arrow_forward,
         size: size,

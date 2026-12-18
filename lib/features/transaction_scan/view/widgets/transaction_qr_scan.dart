@@ -4,6 +4,7 @@ import 'package:papyrusphotobox/core/widgets/animated_multi_cross_fade.dart';
 import 'package:papyrusphotobox/features/transaction_scan/view/widgets/greeting.dart';
 import 'package:papyrusphotobox/features/transaction_scan/view/widgets/instruction.dart';
 import 'package:papyrusphotobox/features/transaction_scan/view/widgets/scanner.dart';
+import 'package:papyrusphotobox/features/transaction_scan/view/widgets/transaction_code_input_dialog.dart';
 
 enum Step { instruction, scanner, greeting }
 
@@ -32,6 +33,18 @@ class _TransactionQrScanState extends State<TransactionQrScan> {
       widget.transactionCode == null ? Step.instruction : Step.scanner;
   String customerName = '';
 
+  /// Kode yang diketik dari layar awal. Scanner dibuat ulang dengan kode ini sehingga langsung diperiksa.
+  String? _typedCode;
+
+  Future<void> _typeCode() async {
+    final code = await showTransactionCodeInputDialog(context: context);
+    if (code == null || code.trim().isEmpty || !mounted) return;
+    setState(() {
+      _typedCode = code.trim();
+      _step = Step.scanner;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedMultiCrossFade(
@@ -39,13 +52,21 @@ class _TransactionQrScanState extends State<TransactionQrScan> {
       currentIndex: _step.index,
       children: [
         Instruction(
-          onScanButtonPressed: () => setState(() => _step = Step.scanner),
+          onScanButtonPressed: () => setState(() {
+            _typedCode = null;
+            _step = Step.scanner;
+          }),
+          onTypeCodePressed: _typeCode,
           additionalWidget: widget.intsructionAdditionalWidget,
         ),
         Scanner(
-          initialTransactionCode: widget.transactionCode,
+          key: ValueKey('scanner-${_typedCode ?? widget.transactionCode ?? ''}'),
+          initialTransactionCode: _typedCode ?? widget.transactionCode,
           transactionStatus: widget.transactionStatus,
-          onCancelPressed: () => setState(() => _step = Step.instruction),
+          onCancelPressed: () => setState(() {
+            _typedCode = null;
+            _step = Step.instruction;
+          }),
           onTransactionStatusFound: (transaction) async {
             widget.onTransactionStatusFound?.call(transaction);
             setState(() {

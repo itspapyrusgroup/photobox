@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 import 'package:papyrusphotobox/core/widgets/pressable.dart';
 
 class CameraCaptureButton extends StatelessWidget {
@@ -29,29 +29,43 @@ class _StartCaptureButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Pressable(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(5).h,
-        decoration: BoxDecoration(
-          border: Border.all(color: MyColors.white, width: 2.h),
-          borderRadius: BorderRadius.circular(100).h,
-          color: const Color(0xFFD9D9D9),
-        ),
-        child: DecoratedBox(
+      child: Semantics(
+        button: true,
+        label: 'Mulai foto',
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 52, vertical: 24).h,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(100).h,
-            color: MyColors.white,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 60, vertical: 20).h,
-            child: Text(
-              'START',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: MyColors.raisiniBlack,
-                fontSize: 40.h,
-                fontWeight: FontWeight.w700,
+            borderRadius: BorderRadius.circular(999),
+            color: StudioColors.paper,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.3),
+                blurRadius: 24.h,
               ),
-            ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 16.h,
+            children: [
+              Container(
+                width: 26.h,
+                height: 26.h,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: StudioColors.record,
+                ),
+              ),
+              Text(
+                'Mulai foto',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: StudioColors.ink,
+                  fontSize: 38.h,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -68,19 +82,22 @@ class _CircularCaptureButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Pressable(
       onTap: onTap,
-      child: Container(
-        width: 80.h,
-        height: 80.h,
-        padding: const EdgeInsets.all(5).h,
-        decoration: BoxDecoration(
-          border: Border.all(color: MyColors.white, width: 2.h),
-          color: const Color(0xFFD9D9D9),
-          shape: BoxShape.circle,
-        ),
-        child: const DecoratedBox(
+      child: Semantics(
+        button: true,
+        label: 'Ambil foto berikutnya',
+        child: Container(
+          width: 104.h,
+          height: 104.h,
+          padding: const EdgeInsets.all(10).h,
           decoration: BoxDecoration(
-            color: MyColors.white,
+            border: Border.all(color: StudioColors.paper, width: 6.h),
             shape: BoxShape.circle,
+          ),
+          child: const DecoratedBox(
+            decoration: BoxDecoration(
+              color: StudioColors.record,
+              shape: BoxShape.circle,
+            ),
           ),
         ),
       ),

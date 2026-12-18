@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 import 'package:papyrusphotobox/core/constants/camera.dart';
-import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/button.dart';
 import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_capture_page/widgets/preview_timer.dart';
 import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture_viewmodel.dart';
@@ -53,8 +53,8 @@ class PreviewDialogRightSide extends ConsumerWidget {
                 if (canRecapture) ...[
                   Button(
                     onPressed: () => _recapture(ref),
-                    title: 'RETAKE THIS PHOTO',
-                    color: MyColors.lightWisteria,
+                    title: 'Ulangi foto ini',
+                    color: StudioColors.ink,
                   ),
                   SizedBox(height: 15.h),
                   Divider(
@@ -69,8 +69,9 @@ class PreviewDialogRightSide extends ConsumerWidget {
                   onKeyEvent: (node, event) => _onKeyEvent(ref, event),
                   child: Button(
                     onPressed: () => _skipPreview(ref),
-                    title: 'CONTINUE',
-                    color: MyColors.turquoiseBlue,
+                    title: 'Lanjut',
+                    color: StudioColors.ink,
+                    filled: true,
                   ),
                 ),
               ],
@@ -91,8 +92,8 @@ class PreviewDialogRightSide extends ConsumerWidget {
         if (canRecapture) ...[
           Button(
             onPressed: () => _recapture(ref),
-            title: 'RETAKE THIS PHOTO',
-            color: MyColors.lightWisteria,
+            title: 'Ulangi foto ini',
+            color: StudioColors.ink,
           ),
           SizedBox(height: 15.h),
           Divider(
@@ -104,8 +105,9 @@ class PreviewDialogRightSide extends ConsumerWidget {
         ],
         Button(
           onPressed: () => _skipPreview(ref),
-          title: 'CONTINUE',
-          color: MyColors.turquoiseBlue,
+          title: 'Lanjut',
+          color: StudioColors.ink,
+          filled: true,
         ),
       ],
     );

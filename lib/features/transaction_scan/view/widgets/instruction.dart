@@ -11,10 +11,14 @@ class Instruction extends StatelessWidget {
   const Instruction({
     super.key,
     this.onScanButtonPressed,
+    this.onTypeCodePressed,
     this.additionalWidget,
   });
 
   final void Function()? onScanButtonPressed;
+
+  /// Langsung ke papan angka kode transaksi (tanpa lewat kamera scan).
+  final void Function()? onTypeCodePressed;
   final Widget? additionalWidget;
 
   @override
@@ -40,9 +44,24 @@ class Instruction extends StatelessWidget {
           style: StudioText.body(22.h),
         ),
         SizedBox(height: 44.h),
-        ThemedButton.primary(
-          title: 'Scan QR atau ketik kode',
-          onPressed: onScanButtonPressed,
+        Wrap(
+          spacing: 20.h,
+          runSpacing: 16.h,
+          alignment: WrapAlignment.center,
+          children: [
+            ThemedButton.primary(
+              title: 'Ketik kode',
+              onPressed: onTypeCodePressed ?? onScanButtonPressed,
+              iconBuilder: (_, size, color) =>
+                  Icon(Icons.dialpad_rounded, size: size, color: color),
+            ),
+            ThemedButton.secondary(
+              title: 'Scan QR dari WhatsApp',
+              onPressed: onScanButtonPressed,
+              iconBuilder: (_, size, color) =>
+                  Icon(Icons.qr_code_scanner_rounded, size: size, color: color),
+            ),
+          ],
         ),
         if (additionalWidget != null) ...[
           SizedBox(height: 24.h),

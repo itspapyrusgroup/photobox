@@ -66,12 +66,12 @@ class _LinuxGPhoto2ViewfinderState
           isLive: !isCapturing && !isPreviewing,
           fit: BoxFit.contain,
           loading: (_) => const FullscreenProgressIndicator(
-            text: 'Preparing camera preview...',
+            text: 'Menyiapkan tampilan kamera...',
           ),
           error: (context, error, stackTrace) {
             debugPrint('[LinuxGPhoto2Viewfinder] $error');
             return ErrorMessage(
-              message: 'Camera preview failed: $error',
+              message: 'Tampilan kamera gagal: $error',
             );
           },
         ),

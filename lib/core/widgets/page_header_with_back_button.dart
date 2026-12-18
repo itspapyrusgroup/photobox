@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
-import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
 
 class PageHeaderWithBackButton extends StatelessWidget {
@@ -19,26 +19,36 @@ class PageHeaderWithBackButton extends StatelessWidget {
             context.goNamed(AppPaths.customerHome.path);
           }
         },
+        borderRadius: BorderRadius.circular(999),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(30, 30, 30, 0).h,
-          child: Row(
-            spacing: 15.h,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.arrow_back_rounded,
-                size: 32.h,
-                color: MyColors.jumbo,
-              ),
-              Text(
-                'BACK',
-                style: TextStyle(
-                  color: MyColors.jumbo,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 18.h,
+          // Pil terang bergaris tinta: terbaca di latar kertas maupun di atas tampilan kamera.
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12).h,
+            decoration: BoxDecoration(
+              color: StudioColors.paper,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: StudioColors.ink, width: 1.5),
+            ),
+            child: Row(
+              spacing: 10.h,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.arrow_back_rounded,
+                  size: 28.h,
+                  color: StudioColors.ink,
                 ),
-              ),
-            ],
+                Text(
+                  'Kembali',
+                  style: TextStyle(
+                    color: StudioColors.ink,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 18.h,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -47,7 +47,7 @@ class _PhotosCapturePageState extends ConsumerState<PhotosCapturePage> {
       if (localCameraStatus.isLoading) {
         return const PageWrapper(
           child: FullscreenProgressIndicator(
-            text: 'Checking local camera...',
+            text: 'Memeriksa kamera...',
           ),
         );
       }
@@ -89,8 +89,8 @@ class _PhotosCapturePageState extends ConsumerState<PhotosCapturePage> {
         if (!isSessionActive) {
           showConfirmationDialog(
             context: context,
-            title: 'Uhh ohh!',
-            subtitle: 'Your take photo session has ended.',
+            title: 'Waktu foto habis',
+            subtitle: 'Sesi foto kamu sudah selesai.',
             proceedText: 'OK',
             onProceed: (dialogContext) => dialogContext.pop(),
           );

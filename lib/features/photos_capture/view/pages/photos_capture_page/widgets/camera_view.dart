@@ -98,7 +98,7 @@ class CameraView extends ConsumerWidget {
                 isDedicatedCameraAvailable == null))) {
       return const Center(
         child: FullscreenProgressIndicator(
-          text: 'Checking camera availability...',
+          text: 'Memeriksa kamera...',
         ),
       );
     }
@@ -108,7 +108,7 @@ class CameraView extends ConsumerWidget {
         isDedicatedCameraAvailable == null) {
       return const Center(
         child: FullscreenProgressIndicator(
-          text: 'Checking camera availability...',
+          text: 'Memeriksa kamera...',
         ),
       );
     }
@@ -120,8 +120,8 @@ class CameraView extends ConsumerWidget {
       return Center(
         child: ErrorMessage(
           message: error == null
-              ? 'No DSLR/PTP camera or Camera API service is available.'
-              : 'Could not access the Linux camera: $error',
+              ? 'Kamera tidak terdeteksi. Pastikan kamera menyala dan kabel USB terpasang.'
+              : 'Kamera tidak bisa diakses: $error',
         ),
       );
     }

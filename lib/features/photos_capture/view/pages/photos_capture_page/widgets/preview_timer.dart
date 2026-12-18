@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 
 class PreviewTimer extends StatelessWidget {
   const PreviewTimer({
@@ -17,10 +17,11 @@ class PreviewTimer extends StatelessWidget {
     return Text(
       '$seconds',
       style: TextStyle(
-        color: MyColors.lightWisteria,
+        color: StudioColors.ink,
         fontFeatures: [const FontFeature.tabularFigures()],
         fontSize: fontSize ?? 384.h,
-        fontWeight: FontWeight.w500,
+        fontFamily: 'DMSerifDisplay',
+        fontWeight: FontWeight.w400,
       ),
     );
   }

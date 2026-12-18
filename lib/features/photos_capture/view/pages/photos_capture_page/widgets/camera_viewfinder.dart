@@ -120,7 +120,7 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
     // print('isReady: $isReady');
 
     if (!isReady) {
-      return const FullscreenProgressIndicator(text: 'Preparing Camera...');
+      return const FullscreenProgressIndicator(text: 'Menyiapkan kamera...');
     }
 
     return AspectRatio(
@@ -164,7 +164,7 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
                       )
                     : const Icon(Icons.usb),
                 label: Text(
-                  _isConnectingWebCamera ? 'Connecting...' : 'Connect camera',
+                  _isConnectingWebCamera ? 'Menyambungkan...' : 'Sambungkan kamera',
                 ),
               ),
             ),
@@ -184,7 +184,7 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
       debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to connect camera: $error')),
+          SnackBar(content: Text('Gagal menyambungkan kamera: $error')),
         );
       }
     } finally {

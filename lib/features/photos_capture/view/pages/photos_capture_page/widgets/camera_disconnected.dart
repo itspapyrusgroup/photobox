@@ -17,9 +17,9 @@ class CameraDisconnected extends ConsumerWidget {
     res.fold(
       (_) => showConfirmationDialog(
         context: ref.context,
-        title: 'Camera still unavailable',
+        title: 'Kamera masih belum tersambung',
         subtitle:
-            'We could not reconnect to the camera. Check that it is powered on and connected, then try again.',
+            'Kamera belum bisa disambungkan ulang. Pastikan kamera menyala dan kabel USB terpasang, lalu coba lagi.',
         proceedText: 'OK',
         onProceed: (dialogContext) => dialogContext.pop(),
       ),
@@ -48,11 +48,11 @@ class CameraDisconnected extends ConsumerWidget {
   Future<void> _cancelSession(WidgetRef ref) async {
     showConfirmationDialog(
       context: ref.context,
-      title: 'Countion!',
+      title: 'Batalkan sesi?',
       subtitle:
-          'Are you sure you want to cancel your session? Your captured photos will not be saved.',
-      proceedText: 'CANCEL SESSION',
-      cancelText: 'CONTINUE SESSION',
+          'Foto yang sudah diambil tidak akan disimpan.',
+      proceedText: 'Batalkan sesi',
+      cancelText: 'Lanjutkan sesi',
       onProceed: (dialogContext) {
         dialogContext.pop();
         ref.context.pop();
@@ -74,7 +74,7 @@ class CameraDisconnected extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Text(
-            'Uhh ohh!',
+            'Kamera terputus',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: MyColors.lightWisteria,
@@ -83,7 +83,7 @@ class CameraDisconnected extends ConsumerWidget {
             ),
           ),
           Text(
-            'The camera is disconnected. Please make sure the cable is plugged in and the camera server is running. Then press RECONNECT.',
+            'Pastikan kamera menyala dan kabel USB terpasang, lalu tekan Sambungkan ulang. Kalau tetap gagal, panggil petugas.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: MyColors.mineSharft,
@@ -100,11 +100,11 @@ class CameraDisconnected extends ConsumerWidget {
               children: [
                 ThemedButton.primary(
                   onPressed: isReconnecting ? null : () => _reconnect(ref),
-                  title: isReconnecting ? 'RECONNECTING...' : 'RECONNECT',
+                  title: isReconnecting ? 'Menyambungkan...' : 'Sambungkan ulang',
                 ),
                 ThemedButton.secondary(
                   onPressed: () => _cancelSession(ref),
-                  title: 'CANCEL SESSION',
+                  title: 'Batalkan sesi',
                 ),
               ],
             ),
