@@ -30,10 +30,10 @@ class PrintWithoutAddonButton extends ConsumerWidget {
   Future<void> _printNow(WidgetRef ref) async {
     final shouldPrint = await showConfirmationDialog(
       context: ref.context,
-      title: 'Coution!',
+      title: 'Sudah yakin?',
       subtitle:
-          'Are you sure you want to start printing your edits without add-ons?',
-      proceedText: 'YES',
+          'Cetak hasil edit tanpa add-on?',
+      proceedText: 'Ya',
       onProceed: (dialogContext) => dialogContext.pop(true),
       onCancel: (dialogContext) => dialogContext.pop(false),
     );
@@ -59,10 +59,10 @@ class PrintWithoutAddonButton extends ConsumerWidget {
               ? () => _printNow(ref)
               : () => _setupPrinting(ref, printerAvailable: false),
       title: isCheckingPrinter
-          ? 'CHECKING PRINTER...'
+          ? 'Memeriksa printer...'
           : printerAvailable
-              ? 'PRINT NOW'
-              : 'SAVE',
+              ? 'Cetak sekarang'
+              : 'Simpan',
     );
   }
 }

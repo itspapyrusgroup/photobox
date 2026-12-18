@@ -51,7 +51,7 @@ class ChoosePrintAddonsPage extends ConsumerWidget {
                     ThemedButton.secondary(
                       onPressed: () =>
                           context.goNamed(AppPaths.printAddonApplication.path),
-                      title: 'CONTINUE WITH EXISTING ADD-ONS',
+                      title: 'Lanjut dengan add-on yang ada',
                     )
                   else
                     const PrintWithoutAddonButton(),

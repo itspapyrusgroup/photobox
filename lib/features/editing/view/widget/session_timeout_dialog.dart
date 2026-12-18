@@ -19,9 +19,9 @@ class SessionTimeoutDialog extends ConsumerWidget {
   Future<void> _showCompleteSessionConfirmation(WidgetRef ref) async {
     return showConfirmationDialog(
       context: ref.context,
-      title: 'Coution!',
-      subtitle: 'Are you sure you want to complete your editing session?',
-      proceedText: 'COMPLETE EDITING',
+      title: 'Sudah yakin?',
+      subtitle: 'Selesaikan sesi edit sekarang?',
+      proceedText: 'Ya, selesai',
       onProceed: (dialogContext) async {
         dialogContext.pop();
         await _uploadCanvas(ref);
@@ -36,9 +36,9 @@ class SessionTimeoutDialog extends ConsumerWidget {
   Future<void> _showRestartSessionConfirmation(WidgetRef ref) async {
     return showConfirmationDialog(
       context: ref.context,
-      title: 'Coution!',
-      subtitle: 'Are you sure you want to restart your editing session?',
-      proceedText: 'RESTART EDITING',
+      title: 'Sudah yakin?',
+      subtitle: 'Ulangi sesi edit dari awal?',
+      proceedText: 'Ya, ulangi',
       onProceed: (dialogContext) async {
         dialogContext.pop();
         ref.context.goNamed(AppPaths.preEditingQrCodeScan.path);
@@ -71,8 +71,8 @@ class SessionTimeoutDialog extends ConsumerWidget {
       showConfirmationDialog(
         context: ref.context,
         barrierDismissible: false,
-        title: 'Oops!',
-        subtitle: 'Something went wrong. Please try again.',
+        title: 'Ups!',
+        subtitle: 'Ada yang tidak beres. Coba lagi ya.',
         proceedText: 'OK',
         onProceed: (dialogContext) => dialogContext.pop(),
       );
@@ -109,23 +109,23 @@ class SessionTimeoutDialog extends ConsumerWidget {
     return ColoredBox(
       color: Colors.black.withValues(alpha: .2),
       child: ConfirmationDialog(
-        title: const Text('Howdy!'),
+        title: const Text('Waktu edit habis'),
         content: const Text(
-          'Your edit time has run out.\nWould you like to add more time?',
+          'Waktu edit kamu sudah habis.\nMau tambah waktu?',
         ),
         actions: [
           if (canOrderTimerAddon) ...[
             ThemedButton.primary(
               onPressed: () => showOrderEditingAddonsDialog(context),
-              title: 'ADD MORE TIME',
+              title: 'Tambah waktu',
             ),
             ThemedButton.secondary(
               onPressed: chooseBackgroundStepCompleted
                   ? () => _showCompleteSessionConfirmation(ref)
                   : () => _showRestartSessionConfirmation(ref),
               title: chooseBackgroundStepCompleted
-                  ? 'COMPLETE SESSION'
-                  : 'RESTART SESSION',
+                  ? 'Selesaikan sesi'
+                  : 'Ulangi sesi',
             ),
           ] else
             ThemedButton.primary(
@@ -133,8 +133,8 @@ class SessionTimeoutDialog extends ConsumerWidget {
                   ? () => _showCompleteSessionConfirmation(ref)
                   : () => _showRestartSessionConfirmation(ref),
               title: chooseBackgroundStepCompleted
-                  ? 'COMPLETE SESSION'
-                  : 'RESTART SESSION',
+                  ? 'Selesaikan sesi'
+                  : 'Ulangi sesi',
             ),
         ],
       ),

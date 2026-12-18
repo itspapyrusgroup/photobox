@@ -2,12 +2,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:papyrusphotobox/core/constants/my_colors.dart';
-import 'package:papyrusphotobox/core/constants/shadows.dart';
+import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 
-const _animationDuration = Duration(milliseconds: 100);
-const _selectedColor = MyColors.lightWisteria;
+const _animationDuration = Duration(milliseconds: 120);
 
+/// Foto di halaman Pilih Foto (konsep "Studio Kertas"): foto tetap terlihat jelas, yang dipilih diberi bingkai tinta
+/// dan nomor urut (= urutan di layout); yang belum dipilih menampilkan lingkaran kosong sebagai petunjuk sentuh.
 class Photo extends StatelessWidget {
   const Photo({
     super.key,
@@ -24,47 +24,61 @@ class Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedOpacity(
-      duration: _animationDuration,
-      opacity: semiTransparent ? 0.4 : 1,
-      child: AnimatedContainer(
+    final badgeSize = 48.h;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: isSelected ? 'Foto pilihan ke-$order' : 'Foto, belum dipilih',
+      child: AnimatedOpacity(
         duration: _animationDuration,
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: isSelected ? _selectedColor : Colors.transparent,
-            width: 3.0.h,
-            strokeAlign: BorderSide.strokeAlignOutside,
+        opacity: semiTransparent ? 0.4 : 1,
+        child: AnimatedContainer(
+          duration: _animationDuration,
+          padding: EdgeInsets.all(isSelected ? 6.h : 0),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: isSelected ? StudioColors.ink : StudioColors.line,
+              width: isSelected ? 4.h : 1.5,
+            ),
           ),
-          boxShadow: boxShadow,
-        ),
-        child: Stack(
-          children: [
-            Image.memory(
-              photoBytes,
-              height: 384.h,
-              cacheHeight: 384.h.toInt(),
-              fit: BoxFit.contain,
-            ),
-            Positioned.fill(
-              child: AnimatedContainer(
-                duration: _animationDuration,
-                color: _selectedColor.withValues(alpha: isSelected ? .6 : 0),
+          child: Stack(
+            children: [
+              Image.memory(
+                photoBytes,
+                height: 372.h,
+                cacheHeight: 384.h.toInt(),
+                fit: BoxFit.contain,
               ),
-            ),
-            if (order != null)
-              Positioned.fill(
-                child: Center(
-                  child: Text(
-                    '$order',
-                    style: TextStyle(
-                      color: MyColors.white,
-                      fontSize: 64.h,
-                      fontWeight: FontWeight.w500,
-                    ),
+              Positioned(
+                left: 12.h,
+                top: 12.h,
+                child: AnimatedContainer(
+                  duration: _animationDuration,
+                  width: badgeSize,
+                  height: badgeSize,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isSelected
+                        ? StudioColors.ink
+                        : StudioColors.ink.withValues(alpha: 0.25),
+                    border: Border.all(color: StudioColors.paper, width: 3.h),
                   ),
+                  child: order == null
+                      ? null
+                      : Text(
+                          '$order',
+                          style: TextStyle(
+                            color: StudioColors.paper,
+                            fontSize: 24.h,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );

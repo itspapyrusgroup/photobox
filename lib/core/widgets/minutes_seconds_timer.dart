@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 import 'package:papyrusphotobox/core/utils/utils.dart';
 
 class MinutesSecondsTimer extends StatelessWidget {
@@ -23,16 +23,16 @@ class MinutesSecondsTimer extends StatelessWidget {
       children: [
         if (showExtraTimeLable)
           ColoredBox(
-            color: MyColors.fadedJade,
+            color: StudioColors.mint,
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: 12,
                 vertical: 6,
               ).h,
               child: Text(
-                'Extra Time',
+                'Waktu tambahan',
                 style: TextStyle(
-                  color: MyColors.white,
+                  color: StudioColors.ink,
                   fontSize: 18.h,
                   fontWeight: FontWeight.w500,
                 ),
@@ -41,16 +41,16 @@ class MinutesSecondsTimer extends StatelessWidget {
           ),
         Icon(
           Icons.timer_outlined,
-          color: color ?? MyColors.fadedJade,
+          color: color ?? StudioColors.ink,
           size: 28.h,
         ),
         Text(
           formatTime(seconds),
           style: TextStyle(
-            color: color ?? MyColors.fadedJade,
+            color: color ?? StudioColors.ink,
             fontFeatures: [const FontFeature.tabularFigures()],
             fontSize: 28.h,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],

@@ -2,17 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
-import 'package:papyrusphotobox/core/constants/assets.dart';
 import 'package:papyrusphotobox/core/constants/env.dart';
+import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 import 'package:papyrusphotobox/core/providers/device_configurations_notifier.dart';
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
 import 'package:papyrusphotobox/core/utils/fullscreen.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/widgets/menu_list_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/multi_gesture_button.dart';
-import 'package:papyrusphotobox/core/widgets/themed_button.dart';
-import 'package:papyrusphotobox/features/customer_home/view/pages/customer_home_page/widgets/headline.dart';
+import 'package:papyrusphotobox/core/widgets/studio/paper_logo.dart';
+import 'package:papyrusphotobox/core/widgets/studio/studio_text.dart';
 
+/// Beranda (konsep "Studio Kertas"): satu pertanyaan, pilihan besar berupa kartu kertas.
+/// Logo tetap menyimpan gerakan rahasia untuk staf (ketuk cepat = layar penuh, tekan lama = menu).
 class Content extends ConsumerWidget {
   const Content({super.key});
 
@@ -24,6 +26,43 @@ class Content extends ConsumerWidget {
         .select((v) => v.serviceType?.directOrder ?? false));
     final isDev = Env.APP_ENV == 'development';
 
+    final choices = <_Choice>[
+      if (isMobile || directOrder || isDev)
+        _Choice(
+          color: StudioColors.pink,
+          angle: -1,
+          icon: Icons.photo_camera_outlined,
+          title: 'Mulai sesi foto',
+          description:
+              'Pilih paket dan bayar di sini. Kode untuk masuk booth dikirim ke WhatsApp kamu.',
+          action: 'Pilih paket',
+          onTap: () => context.pushNamed(AppPaths.chooseProduct.path),
+        ),
+      if (isDesktop)
+        _Choice(
+          color: StudioColors.lilac,
+          angle: 1,
+          icon: Icons.camera_alt_outlined,
+          title: 'Mulai foto',
+          description:
+              'Sudah bayar? Masukkan kode dari WhatsApp untuk memulai sesi foto.',
+          action: 'Masukkan kode',
+          onTap: () =>
+              context.pushNamed(AppPaths.prePhotosCaptureQrCodeScan.path),
+        ),
+      if (isMobile || isDev)
+        _Choice(
+          color: StudioColors.mint,
+          angle: 1,
+          icon: Icons.edit_outlined,
+          title: 'Sudah foto? Edit sekarang',
+          description:
+              'Masukkan kode transaksi atau scan QR dari WhatsApp, fotomu langsung muncul.',
+          action: 'Masukkan kode',
+          onTap: () => context.pushNamed(AppPaths.preEditingQrCodeScan.path),
+        ),
+    ];
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -31,36 +70,122 @@ class Content extends ConsumerWidget {
         MultiGestureButton(
           onRapidTaps: toggleFullscreen,
           onLongPress: () => showMenuListDialog(context),
-          child: Image.asset(ImageAssets.papyrusLogoWide, height: 60.h),
+          child: const PaperLogo(),
         ),
-        SizedBox(height: 50.h),
-        const Headline(),
-        SizedBox(height: 50.h),
-        Column(
-          spacing: 15.h,
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        SizedBox(height: 44.h),
+        Text('Halo! Mau ngapain hari ini?', style: StudioText.display(64.h)),
+        SizedBox(height: 40.h),
+        Row(
+          spacing: 32.h,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (isMobile || directOrder || isDev)
-              ThemedButton.primary(
-                onPressed: () => context.pushNamed(AppPaths.chooseProduct.path),
-                title: 'ORDER NOW',
-              ),
-            if (isDesktop)
-              ThemedButton.secondary(
-                onPressed: () =>
-                    context.pushNamed(AppPaths.prePhotosCaptureQrCodeScan.path),
-                title: 'TAKE PHOTOS NOW',
-              ),
-            if (isMobile || isDev)
-              ThemedButton.secondary(
-                onPressed: () =>
-                    context.pushNamed(AppPaths.preEditingQrCodeScan.path),
-                title: 'EDIT NOW',
-              ),
+            for (final choice in choices)
+              Expanded(child: _ChoiceCard(choice: choice)),
           ],
         ),
+        if (isMobile) ...[
+          SizedBox(height: 40.h),
+          Wrap(
+            spacing: 14.h,
+            runSpacing: 8.h,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('CARA KERJA', style: StudioText.eyebrow(14.h)),
+              for (final (i, step) in const [
+                'Bayar di tab',
+                'Kode di WhatsApp',
+                'Foto di booth',
+                'Edit di tab',
+                'Cetakan di kasir',
+              ].indexed) ...[
+                if (i > 0)
+                  Icon(Icons.arrow_forward_rounded,
+                      size: 18.h, color: StudioColors.muted),
+                Text(step,
+                    style: StudioText.body(16.h, weight: FontWeight.w700)),
+              ],
+            ],
+          ),
+        ],
       ],
+    );
+  }
+}
+
+class _Choice {
+  const _Choice({
+    required this.color,
+    required this.angle,
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.action,
+    required this.onTap,
+  });
+
+  final Color color;
+  final double angle;
+  final IconData icon;
+  final String title;
+  final String description;
+  final String action;
+  final VoidCallback onTap;
+}
+
+class _ChoiceCard extends StatelessWidget {
+  const _ChoiceCard({required this.choice});
+
+  final _Choice choice;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: choice.title,
+      child: PaperTile(
+        color: choice.color,
+        angle: choice.angle,
+        onTap: choice.onTap,
+        padding: EdgeInsets.all(36.h),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 14.h,
+          children: [
+            Icon(choice.icon, size: 52.h, color: StudioColors.ink),
+            Text(choice.title, style: StudioText.display(42.h)),
+            Text(
+              choice.description,
+              style: StudioText.body(19.h, color: StudioColors.ink),
+            ),
+            SizedBox(height: 6.h),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 30, vertical: 16).h,
+              decoration: BoxDecoration(
+                color: StudioColors.ink,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 12.h,
+                children: [
+                  Text(
+                    choice.action,
+                    style: StudioText.body(
+                      20.h,
+                      weight: FontWeight.w800,
+                      color: StudioColors.paper,
+                      height: 1.2,
+                    ),
+                  ),
+                  Icon(Icons.arrow_forward_rounded,
+                      size: 22.h, color: StudioColors.paper),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -63,7 +63,7 @@ class _CustomerInfoFormState extends ConsumerState<CustomerInfoForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Customer Information',
+          'Data kamu',
           style: TextStyle(
             color: MyColors.mineSharft,
             fontSize: 24.h,
@@ -79,15 +79,15 @@ class _CustomerInfoFormState extends ConsumerState<CustomerInfoForm> {
             children: [
               MyTextField(
                 controller: _fullnameController,
-                label: const Text('Full Name'),
-                hintText: 'Full Name',
+                label: const Text('Nama'),
+                hintText: 'Nama',
                 keyboardType: TextInputType.name,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: validateName,
               ),
               MyTextField(
                 controller: _whatsappNumberController,
-                label: const Text('Whatsapp Number'),
+                label: const Text('Nomor WhatsApp (kode dikirim ke sini)'),
                 hintText: '+62 888 8888 8888',
                 keyboardType: TextInputType.phone,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -95,7 +95,7 @@ class _CustomerInfoFormState extends ConsumerState<CustomerInfoForm> {
               ),
               MyTextField(
                 controller: _emailAddressController,
-                label: const Text('Email Address'),
+                label: const Text('Email'),
                 hintText: 'email_address@email.com',
                 keyboardType: TextInputType.emailAddress,
                 autovalidateMode: AutovalidateMode.onUserInteraction,

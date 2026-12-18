@@ -25,7 +25,8 @@ class PrevButton extends ConsumerWidget {
         .getRange(0, currentPageIndex)
         .lastWhereOrNull((page) => page.enabled);
 
-    final prevPageName = 'BACK TO ${prevPage?.pageName.toUpperCase() ?? ''}';
+    final prevPageName =
+        prevPage == null ? 'Kembali' : 'Kembali ke ${prevPage.pageName}';
 
     return ThemedButton.primary(
       onPressed: enabled ? context.pop : null,

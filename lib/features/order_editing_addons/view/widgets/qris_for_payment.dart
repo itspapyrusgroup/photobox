@@ -126,10 +126,10 @@ class _QrisForPaymentState extends ConsumerState<QrisForPayment> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const ErrorMessage(
-            message: 'QRIS is expired! Please press RETRY to try again.',
+            message: 'QRIS kedaluwarsa. Tekan Coba lagi untuk membuat QR baru.',
           ),
-          ThemedButton.primary(onPressed: _retry, title: 'RETRY'),
-          ThemedButton.secondary(onPressed: _cancel, title: 'CANCEL'),
+          ThemedButton.primary(onPressed: _retry, title: 'Coba lagi'),
+          ThemedButton.secondary(onPressed: _cancel, title: 'Batal'),
         ],
       );
     }
@@ -145,7 +145,7 @@ class _QrisForPaymentState extends ConsumerState<QrisForPayment> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'You\'re almost there!',
+                'Scan untuk bayar',
                 textAlign: TextAlign.start,
                 style: TextStyle(
                   color: const Color(0xFFf48395),
@@ -156,7 +156,7 @@ class _QrisForPaymentState extends ConsumerState<QrisForPayment> {
               ),
               SizedBox(height: 30.h),
               Text(
-                'Scan this QRIS with your payment app, and make sure to complete the payment.',
+                'Buka m-banking atau e-wallet apa saja, scan QRIS ini, lalu selesaikan pembayaran.',
                 textAlign: TextAlign.start,
                 style: TextStyle(
                   color: MyColors.mineSharft,
@@ -187,12 +187,12 @@ class _QrisForPaymentState extends ConsumerState<QrisForPayment> {
                 onPressed: paymentStatus.isLoading || _remainingSeconds <= 0
                     ? null
                     : _fetch,
-                title: 'CHECK PAYMENT STATUS ($_fetchIntervalSeconds)',
+                title: 'Cek pembayaran ($_fetchIntervalSeconds)',
               ),
               SizedBox(height: 15.h),
               ThemedButton.secondary(
                 onPressed: _cancel,
-                title: 'CANCEL',
+                title: 'Batal',
               ),
             ],
           ),
@@ -208,7 +208,7 @@ class _QrisForPaymentState extends ConsumerState<QrisForPayment> {
                   data: widget.qrString,
                   version: QrVersions.auto,
                   errorStateBuilder: (context, error) => const ErrorMessage(
-                    message: 'Uh oh! Cannot show QR code...',
+                    message: 'QR tidak bisa ditampilkan.',
                   ),
                   constrainErrorBounds: true,
                 ),

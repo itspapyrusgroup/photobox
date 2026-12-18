@@ -110,7 +110,7 @@ class CanvasPhotoSettings extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Photo Settings',
+                  'Atur foto',
                   style: TextStyle(
                     color: Colors.black,
                     fontSize: 24.h,
@@ -256,7 +256,7 @@ class CanvasPhotoSettings extends ConsumerWidget {
                             selectedCanvasPhoto.photoIndex,
                           ),
                       icon: const Icon(Icons.delete_outline),
-                      label: const Text('Remove photo from template'),
+                      label: const Text('Lepas foto dari layout'),
                       style: TextButton.styleFrom(foregroundColor: Colors.red),
                     ),
                   ],

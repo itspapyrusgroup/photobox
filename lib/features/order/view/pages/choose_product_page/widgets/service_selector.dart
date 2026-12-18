@@ -20,7 +20,7 @@ class ServiceSelector extends ConsumerWidget {
     final services = ref.watch(getServicePackagesProvider).valueOrNull;
 
     if (services == null || services.isEmpty) {
-      return const ErrorMessage(message: 'Data is unavailable.');
+      return const ErrorMessage(message: 'Data belum tersedia.');
     }
 
     return Center(

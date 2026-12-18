@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:papyrusphotobox/core/constants/layout.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/constants/shadows.dart';
+import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 import 'package:papyrusphotobox/core/widgets/pressable.dart';
 
 enum ThemedButtonVariant { primary, secondary, tertiary }
@@ -35,23 +35,28 @@ class _BaseThemedButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabledbackgroundColor = overrideEnabledBackgroundColor ??
         switch (variant) {
-          ThemedButtonVariant.primary => MyColors.turquoiseBlue,
+          // Konsep "Studio Kertas": tombol utama tinta hitam, sekunder putih bergaris tinta.
+          ThemedButtonVariant.primary => StudioColors.ink,
           ThemedButtonVariant.secondary => MyColors.white,
           ThemedButtonVariant.tertiary => Colors.transparent,
         };
     final disabledBackgroundColor = switch (variant) {
       ThemedButtonVariant.tertiary => Colors.transparent,
-      _ => const Color(0xFFDCDCDC),
+      _ => StudioColors.line,
     };
     final backgroundColor =
         onPressed != null ? enabledbackgroundColor : disabledBackgroundColor;
-    final textColor = switch (variant) {
-      ThemedButtonVariant.primary => MyColors.white,
-      ThemedButtonVariant.secondary => MyColors.jumbo,
-      ThemedButtonVariant.tertiary => MyColors.mineSharft,
-    };
+    final textColor = onPressed == null
+        ? StudioColors.muted
+        : switch (variant) {
+            ThemedButtonVariant.primary => StudioColors.paper,
+            ThemedButtonVariant.secondary => StudioColors.ink,
+            ThemedButtonVariant.tertiary => StudioColors.ink,
+          };
     final List<BoxShadow> shadow =
-        variant == ThemedButtonVariant.tertiary ? [] : boxShadow;
+        variant == ThemedButtonVariant.secondary && onPressed != null
+            ? boxShadow
+            : const [];
 
     final content = <Widget>[
       if (iconBuilder?.call(context, 32.h, textColor) != null)
@@ -62,12 +67,12 @@ class _BaseThemedButton extends StatelessWidget {
                 TextStyle(
                   color: textColor,
                   fontSize: 24.h,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w700,
                 ))
             .copyWith(
           color: overrideTextStyle?.color ?? textColor,
           fontSize: overrideTextStyle?.fontSize ?? 24.h,
-          fontWeight: overrideTextStyle?.fontWeight ?? FontWeight.w500,
+          fontWeight: overrideTextStyle?.fontWeight ?? FontWeight.w700,
         ),
       ),
     ];
@@ -82,7 +87,10 @@ class _BaseThemedButton extends StatelessWidget {
             ).h,
         decoration: BoxDecoration(
           color: backgroundColor,
-          borderRadius: radiiSmall,
+          borderRadius: BorderRadius.circular(999),
+          border: variant == ThemedButtonVariant.secondary && onPressed != null
+              ? Border.all(color: StudioColors.ink, width: 2.h)
+              : null,
           boxShadow: shadow,
         ),
         child: Row(

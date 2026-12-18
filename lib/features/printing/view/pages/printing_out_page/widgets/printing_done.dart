@@ -61,7 +61,7 @@ class _PrintingDoneState extends ConsumerState<PrintingDone> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
-          'Printing Completed!',
+          'Cetak selesai!',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: MyColors.lightWisteria,
@@ -71,7 +71,7 @@ class _PrintingDoneState extends ConsumerState<PrintingDone> {
         ),
         ThemedButton.primary(
           onPressed: _onTimeIsUp,
-          title: 'NEXT ($_seconds)',
+          title: 'Lanjut ($_seconds)',
         ),
       ],
     );

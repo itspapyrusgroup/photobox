@@ -38,7 +38,7 @@ class LayoutList extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 30).h,
             child: Text(
-              'Layouts',
+              'Layout',
               style: TextStyle(
                 color: Colors.black,
                 fontSize: 24.h,

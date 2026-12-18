@@ -139,7 +139,7 @@ class _OrderItemDataState extends State<OrderItemData> {
                       ? (-widget.nominal!)
                       : widget.nominal!;
                   final nominalText =
-                      (isFree ? 'FREE' : '$plusOrMinus ${nominal.toIdr}');
+                      (isFree ? 'GRATIS' : '$plusOrMinus ${nominal.toIdr}');
                   return Text(nominalText, style: priceTextStyle);
                 }),
             ],
@@ -156,7 +156,7 @@ class _OrderItemDataState extends State<OrderItemData> {
               children: [
                 Expanded(
                   child: Text(
-                    'Quantity',
+                    'Jumlah',
                     style: TextStyle(
                       color: const Color(0xFF5F5F5F),
                       fontSize: 18.h,

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/network/app_http_client.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
-import 'package:papyrusphotobox/core/constants/shadows.dart';
+import 'package:papyrusphotobox/core/widgets/studio/studio_text.dart';
 import 'package:papyrusphotobox/core/model/transaction_model.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
 import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
@@ -137,26 +137,10 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text.rich(
+              Text(
+                'Scan QR dari WhatsApp',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 64.h,
-                  fontWeight: FontWeight.w700,
-                  height: 56 / 64,
-                  shadows: textShadow,
-                ),
-                const TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'Scan ',
-                      style: TextStyle(color: Color(0xFFf48395)),
-                    ),
-                    TextSpan(
-                      text: 'QR Code',
-                      style: TextStyle(color: Color(0xFF46A0DF)),
-                    ),
-                  ],
-                ),
+                style: StudioText.display(64.h),
               ),
               SizedBox(height: 30.h),
               if (!_scannerActive)
@@ -178,7 +162,7 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
                 ),
                 SizedBox(height: 10.h),
                 Text(
-                  'Point the QR code inside the box to start scanning',
+                  'Arahkan QR ke dalam kotak. Kode terisi sendiri.',
                   style: TextStyle(
                     color: MyColors.mineSharft,
                     fontWeight: FontWeight.w400,
@@ -199,7 +183,7 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
                 ),
               ],
               ThemedButton.tertiary(
-                title: 'ENTER MANUALLY',
+                title: 'Ketik kode manual',
                 onPressed: () async {
                   final code =
                       await showTransactionCodeInputDialog(context: context);
@@ -208,7 +192,7 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
                 },
               ),
               ThemedButton.secondary(
-                title: 'CANCEL',
+                title: 'Batal',
                 onPressed: widget.onCancelPressed,
               ),
             ],
@@ -231,7 +215,7 @@ class _CameraError extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         const ErrorMessage(
-          message: 'QR Scanner cannot be used. Please enter manually.',
+          message: 'Kamera tidak bisa dipakai untuk scan. Ketik kodenya saja.',
         ),
         Pressable(
           onTap: () => showDialog(
@@ -241,13 +225,13 @@ class _CameraError extends StatelessWidget {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('CLOSE'),
+                  child: const Text('Tutup'),
                 )
               ],
             ),
           ),
           child: const Text(
-            'See details',
+            'Lihat detail',
             style: TextStyle(decoration: TextDecoration.underline),
           ),
         ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:papyrusphotobox/core/constants/my_colors.dart';
-import 'package:papyrusphotobox/core/constants/shadows.dart';
+import 'package:papyrusphotobox/core/widgets/studio/studio_text.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
 
 class Greeting extends StatelessWidget {
@@ -30,58 +29,34 @@ class Greeting extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          'Hola,',
-          style: TextStyle(
-            color: MyColors.oldLavender,
-            fontWeight: FontWeight.w300,
-            fontSize: 24.h,
-            shadows: textShadow,
-          ),
-        ),
+        Text('Halo,', style: StudioText.body(26.h)),
         SizedBox(height: 24.h),
         Text.rich(
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 96.h,
-            fontWeight: FontWeight.w700,
-            height: 90 / 96,
-            shadows: textShadow,
-          ),
+          style: StudioText.display(96.h),
           TextSpan(
             children: [
-              TextSpan(
-                text: firstName,
-                style: const TextStyle(color: Color(0xFFf48395)),
-              ),
-              TextSpan(
-                text: ' $lastName',
-                style: const TextStyle(color: MyColors.lightWisteria),
-              ),
+              TextSpan(text: firstName),
+              TextSpan(text: lastName.isEmpty ? '!' : ' $lastName!'),
             ],
           ),
         ),
         SizedBox(height: 24.h),
         Text(
-          'Prepare yourself and\ntap below to start your session!',
+          'Kode ditemukan. Tekan Mulai kalau sudah siap.',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: MyColors.oldLavender,
-            fontWeight: FontWeight.w300,
-            fontSize: 24.h,
-            shadows: textShadow,
-          ),
+          style: StudioText.body(24.h),
         ),
         SizedBox(height: 50.h),
         ThemedButton.primary(
-          title: 'START',
+          title: 'Mulai',
           onPressed: onStartButtonPressed,
         ),
         SizedBox(height: 16.h),
         TextButton.icon(
           onPressed: onBackButtonPressed,
           icon: const Icon(Icons.arrow_back_rounded),
-          label: const Text('BACK'),
+          label: const Text('Kembali'),
         ),
       ],
     );

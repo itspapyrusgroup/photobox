@@ -73,11 +73,11 @@ class _OrderFormState extends ConsumerState<OrderForm> {
     await showConfirmationDialog(
       context: context,
       barrierDismissible: false,
-      title: 'Yippii!!',
+      title: 'Yeay, waktu bertambah!',
       subtitle: Duration(seconds: totalTimerSeconds).inMinutes > 0
-          ? 'Your time has been added ${Duration(seconds: totalTimerSeconds).inMinutes} minutes. Enjoy your edits!'
-          : 'Your time has been added ${Duration(seconds: totalTimerSeconds).inSeconds} seconds. Enjoy your edits!',
-      proceedText: 'CONTINUE',
+          ? 'Waktu edit bertambah ${Duration(seconds: totalTimerSeconds).inMinutes} menit. Selamat mengedit!'
+          : 'Waktu edit bertambah ${Duration(seconds: totalTimerSeconds).inSeconds} detik. Selamat mengedit!',
+      proceedText: 'Lanjut',
       onProceed: (dialogContext) => dialogContext.pop(),
     );
 
@@ -146,17 +146,17 @@ class _OrderFormState extends ConsumerState<OrderForm> {
               SizedBox(height: 30.h),
               ThemedButton.primary(
                 onPressed: canSubmitOrder ? _submitOrder : null,
-                title: 'CHECKOUT',
+                title: 'Lanjut bayar',
               ),
               SizedBox(height: 15.h),
               ThemedButton.secondary(
                 onPressed: _cancel,
-                title: 'CANCEL',
+                title: 'Batal',
               ),
             ],
           ),
         _ActiveSection.submittingOrder => const FullscreenProgressIndicator(
-            text: 'Generating QR Code ...',
+            text: 'Membuat kode QR...',
           ),
         _ActiveSection.submissionFailed => Column(
             spacing: 30.h,
@@ -164,15 +164,15 @@ class _OrderFormState extends ConsumerState<OrderForm> {
             children: [
               // TODO: Finish this UI
               const ErrorMessage(
-                message: 'Failed submitting order. Please try again',
+                message: 'Pesanan gagal dikirim. Coba lagi ya.',
               ),
               ThemedButton.primary(
                 onPressed: _submitOrder,
-                title: 'RETRY',
+                title: 'Coba lagi',
               ),
               ThemedButton.secondary(
                 onPressed: _cancel,
-                title: 'CANCEL ORDER',
+                title: 'Batalkan pesanan',
               ),
             ],
           ),

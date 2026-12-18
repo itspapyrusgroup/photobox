@@ -92,7 +92,7 @@ class _Submitting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const FullscreenProgressIndicator(text: 'Saving photos...');
+    return const FullscreenProgressIndicator(text: 'Menyimpan foto...');
   }
 }
 
@@ -122,7 +122,7 @@ class _SubmissionFailed extends StatelessWidget {
           ),
         ),
         errorWidget,
-        ThemedButton.primary(title: 'RETRY SAVE', onPressed: onPressed),
+        ThemedButton.primary(title: 'Coba simpan lagi', onPressed: onPressed),
       ],
     );
   }
@@ -148,7 +148,7 @@ class _SubmissionSuccess extends StatelessWidget {
           ),
         ),
         Text(
-          'Photos saved! You will be redirected to the next page shortly. If you are not redirected within 20 seconds, please contact support.',
+          'Foto tersimpan! Sebentar lagi pindah ke halaman berikutnya. Kalau dalam 20 detik belum pindah, panggil petugas.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: MyColors.bandicoot,

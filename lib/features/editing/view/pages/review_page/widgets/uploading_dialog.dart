@@ -25,7 +25,7 @@ class UploadingDialog extends StatelessWidget {
                 vertical: 50,
               ).h,
               child: const FullscreenProgressIndicator(
-                text: 'Uploading photos. Please wait...',
+                text: 'Menyimpan hasil editmu, sebentar ya...',
               ),
             ),
           ),

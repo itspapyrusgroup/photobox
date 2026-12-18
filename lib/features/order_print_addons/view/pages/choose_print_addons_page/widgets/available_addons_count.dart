@@ -9,7 +9,7 @@ class AvailableAddonsCount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      'Plenty of add-ons available for you',
+      'Banyak add-on seru untukmu',
       style: TextStyle(
         color: MyColors.oldLavender,
         fontSize: 24.h,

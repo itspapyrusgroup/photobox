@@ -48,7 +48,7 @@ class _VoucherSelectorState extends ConsumerState<VoucherSelector> {
       spacing: 30.h,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Vouchers'),
+        const SectionHeader(title: 'Voucher'),
         Expanded(
           child: SingleChildScrollView(
             child: Column(
@@ -63,7 +63,7 @@ class _VoucherSelectorState extends ConsumerState<VoucherSelector> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Applied Voucher',
+                        'Voucher dipakai',
                         style: TextStyle(
                           color: const Color(0xFF5F5F5F),
                           fontSize: 18.h,
@@ -87,14 +87,14 @@ class _VoucherSelectorState extends ConsumerState<VoucherSelector> {
           children: [
             ThemedButton.primary(
               onPressed: activeVoucher == null ? null : () => _selectVoucher(),
-              title: 'SAVE',
+              title: 'Simpan',
               overrideEnabledBackgroundColor: MyColors.lightWisteria,
             ),
             ThemedButton.secondary(
               onPressed: () => ref
                   .read(orderViewmodelProvider.notifier)
                   .setUi(OrderViewmodelStateModelUi.form),
-              title: 'CANCEL',
+              title: 'Batal',
             ),
           ],
         )

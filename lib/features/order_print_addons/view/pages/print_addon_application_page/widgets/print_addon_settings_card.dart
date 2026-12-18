@@ -130,7 +130,7 @@ class _PrintAddonSettingsCardState
                       Column(
                         spacing: 10.h,
                         children: [
-                          const _PrintTypeText(text: 'Photo Paper'),
+                          const _PrintTypeText(text: 'Kertas foto'),
                           Row(
                             spacing: 15.h,
                             mainAxisSize: MainAxisSize.min,
@@ -172,7 +172,7 @@ class _PrintAddonSettingsCardState
                       Column(
                         spacing: 10.h,
                         children: [
-                          const _PrintTypeText(text: 'Sticker'),
+                          const _PrintTypeText(text: 'Stiker'),
                           Row(
                             spacing: 15.h,
                             mainAxisSize: MainAxisSize.min,
@@ -214,7 +214,7 @@ class _PrintAddonSettingsCardState
                       Column(
                         spacing: 10.h,
                         children: [
-                          const _PrintTypeText(text: 'Key Chain'),
+                          const _PrintTypeText(text: 'Gantungan kunci'),
                           Row(
                             spacing: 15.h,
                             mainAxisSize: MainAxisSize.min,

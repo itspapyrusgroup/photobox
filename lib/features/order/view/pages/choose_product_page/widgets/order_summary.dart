@@ -35,7 +35,7 @@ class OrderSummary extends ConsumerWidget {
         ref.watch(orderViewmodelProvider.select((v) => v.order.total));
 
     if (selectedPackage == null) {
-      return const ErrorMessage(message: 'Data is unavailable.');
+      return const ErrorMessage(message: 'Data belum tersedia.');
     }
 
     return Column(
@@ -43,7 +43,7 @@ class OrderSummary extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Detail Order'),
+        const SectionHeader(title: 'Rincian pesanan'),
         Column(
           spacing: 15.h,
           mainAxisSize: MainAxisSize.min,
@@ -79,8 +79,8 @@ class OrderSummary extends ConsumerWidget {
             // ),
             const MyDivider(),
             SectionHeader(
-              title: 'Discount',
-              buttonTitle: 'Get discount',
+              title: 'Diskon',
+              buttonTitle: 'Pakai voucher',
               onButtonPressed: () => ref
                   .read(orderViewmodelProvider.notifier)
                   .setUi(OrderViewmodelStateModelUi.vouchers),
@@ -96,17 +96,17 @@ class OrderSummary extends ConsumerWidget {
             ),
             if (promotionDiscount > 0)
               OrderItemData(
-                title: 'Promotion discount',
+                title: 'Diskon promo',
                 nominal: -promotionDiscount,
               ),
             if (voucherDiscount > 0)
               OrderItemData(
-                title: 'Voucher discount',
+                title: 'Diskon voucher',
                 nominal: -voucherDiscount,
               ),
             if (taxRate != 0)
               OrderItemData(
-                title: 'Tax ${(taxRate * 100).round()}%',
+                title: 'Pajak ${(taxRate * 100).round()}%',
                 nominal: tax,
               ),
             const MyDivider(),
@@ -117,8 +117,8 @@ class OrderSummary extends ConsumerWidget {
           ],
         ),
         SectionHeader(
-          title: 'Payment',
-          buttonTitle: 'See more',
+          title: 'Pembayaran',
+          buttonTitle: 'Lihat semua',
           onButtonPressed: () => ref
               .read(orderViewmodelProvider.notifier)
               .setUi(OrderViewmodelStateModelUi.paymentMethods),

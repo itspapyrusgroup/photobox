@@ -21,7 +21,7 @@ class PaymentSuccess extends ConsumerWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
-          'Payment Success!',
+          'Pembayaran berhasil!',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: const Color(0xFFf48395),
@@ -53,7 +53,7 @@ class PaymentSuccess extends ConsumerWidget {
           child: ThemedButton.primary(
             onPressed: () =>
                 context.goNamed(AppPaths.printAddonApplication.path),
-            title: 'APPLY ADD-ONS',
+            title: 'Pasang add-on',
           ),
         ),
       ],

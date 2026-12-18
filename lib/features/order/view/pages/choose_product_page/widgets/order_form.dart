@@ -121,7 +121,10 @@ class _OrderFormState extends ConsumerState<OrderForm> {
 
     context.goNamed(
       AppPaths.orderPackageStatus.path,
-      queryParameters: {'status': 'paid'},
+      queryParameters: {
+        'status': 'paid',
+        'transactionCode': paymentStatus.transactionCode,
+      },
     );
   }
 
@@ -199,12 +202,12 @@ class _OrderFormState extends ConsumerState<OrderForm> {
               SizedBox(height: 30.h),
               ThemedButton.primary(
                 onPressed: canSubmitOrder ? _prepareOrderSubmission : null,
-                title: 'CHECKOUT',
+                title: 'Lanjut bayar',
               ),
               SizedBox(height: 15.h),
               ThemedButton.secondary(
                 onPressed: _cancel,
-                title: 'CANCEL',
+                title: 'Batal',
               ),
             ],
           ),
@@ -217,15 +220,15 @@ class _OrderFormState extends ConsumerState<OrderForm> {
             children: [
               // TODO: Finish this UI
               const ErrorMessage(
-                message: 'Failed submitting order. Please try again',
+                message: 'Pesanan gagal dikirim. Coba lagi ya.',
               ),
               ThemedButton.primary(
                 onPressed: _prepareOrderSubmission,
-                title: 'RETRY',
+                title: 'Coba lagi',
               ),
               ThemedButton.secondary(
                 onPressed: _cancel,
-                title: 'CANCEL ORDER',
+                title: 'Batalkan pesanan',
               ),
             ],
           ),

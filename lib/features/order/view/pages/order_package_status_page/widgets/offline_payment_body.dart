@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
-import 'package:papyrusphotobox/core/constants/shadows.dart';
+import 'package:papyrusphotobox/core/widgets/studio/studio_text.dart';
 import 'package:papyrusphotobox/core/utils/utils.dart';
 import 'package:papyrusphotobox/core/widgets/error_message.dart';
 import 'package:papyrusphotobox/features/order/viewmodel/order_viewmodel.dart';
@@ -17,7 +17,7 @@ class OfflinePaymentBody extends ConsumerWidget {
         .select((v) => (v.order.total, v.orderPaymentInvoice)));
 
     if (invoice == null) {
-      return const ErrorMessage(message: 'Invoice not found.');
+      return const ErrorMessage(message: 'Tagihan tidak ditemukan.');
     }
 
     return Row(
@@ -32,17 +32,12 @@ class OfflinePaymentBody extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'You\'re almost there!',
+                'Bayar di kasir',
                 textAlign: TextAlign.start,
-                style: TextStyle(
-                  color: MyColors.oldLavender,
-                  fontSize: 40.h,
-                  fontWeight: FontWeight.w700,
-                  shadows: textShadow,
-                ),
+                style: StudioText.display(52.h),
               ),
               Text(
-                'Take a picture of this QR code and transaction code, and present it to the cashier to finalize your payment.\n\nAfter a successful payment, a new QR code will be provided for you to begin taking photos.',
+                'Tunjukkan QR dan kode transaksi ini ke kasir untuk menyelesaikan pembayaran.\n\nSetelah lunas, kode untuk masuk booth dikirim ke WhatsApp kamu.',
                 textAlign: TextAlign.start,
                 style: TextStyle(
                   color: MyColors.mineSharft,
@@ -70,13 +65,13 @@ class OfflinePaymentBody extends ConsumerWidget {
                 size: 400.h,
                 backgroundColor: Colors.white,
                 errorStateBuilder: (_, __) => const ErrorMessage(
-                  message: 'Uh oh! Cannot show QR code...',
+                  message: 'QR tidak bisa ditampilkan.',
                 ),
                 constrainErrorBounds: true,
               ),
               SizedBox(height: 30.h),
               Text(
-                'Transaction code',
+                'Kode transaksi',
                 style: TextStyle(
                   color: MyColors.mineSharft,
                   fontSize: 20.h,

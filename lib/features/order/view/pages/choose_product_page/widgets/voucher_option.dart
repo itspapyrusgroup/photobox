@@ -90,7 +90,7 @@ class VoucherOption extends StatelessWidget {
               children: [
                 if (isUsable)
                   Text(
-                    isSelected ? 'APPLIED' : 'APPLY',
+                    isSelected ? 'Dipakai' : 'Pakai',
                     style: TextStyle(
                       color: const Color(0xFF5F5F5F),
                       fontSize: 16.h,

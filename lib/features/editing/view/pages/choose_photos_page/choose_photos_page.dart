@@ -88,11 +88,11 @@ class _ChoosePhotosPageState extends ConsumerState<ChoosePhotosPage> {
     await showConfirmationDialog(
       context: ref.context,
       barrierDismissible: false,
-      title: 'Yippii!!',
+      title: 'Yeay, bonus waktu!',
       subtitle: Duration(seconds: timerExtensionSeconds).inMinutes > 0
-          ? 'You got additional ${Duration(seconds: timerExtensionSeconds).inMinutes} minutes for free. Enjoy your edits!'
-          : 'You got additional ${Duration(seconds: timerExtensionSeconds).inSeconds} seconds for free. Enjoy your edits!',
-      proceedText: 'CONTINUE',
+          ? 'Kamu dapat tambahan ${Duration(seconds: timerExtensionSeconds).inMinutes} menit gratis. Selamat mengedit!'
+          : 'Kamu dapat tambahan ${Duration(seconds: timerExtensionSeconds).inSeconds} detik gratis. Selamat mengedit!',
+      proceedText: 'Lanjut',
       onProceed: (dialogContext) => dialogContext.pop(),
     );
 

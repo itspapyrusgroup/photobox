@@ -15,7 +15,7 @@ class PaymentButton extends ConsumerWidget {
     return ThemedButton.primary(
       onPressed:
           hasAddonsSelected ? () => showOrderPrintAddonsDialog(context) : null,
-      title: 'PAY',
+      title: 'Bayar',
     );
   }
 }

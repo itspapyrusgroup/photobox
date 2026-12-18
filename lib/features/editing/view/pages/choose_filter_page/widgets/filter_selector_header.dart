@@ -15,7 +15,7 @@ class FilterSelectorHeader extends StatelessWidget {
           Expanded(
             flex: 40,
             child: Text(
-              'Choose the best filter!',
+              'Pilih filter favoritmu',
               style: TextStyle(
                 color: Colors.black,
                 fontSize: 24.h,

@@ -56,7 +56,7 @@ class _VoucherUseByCodeState extends ConsumerState<VoucherUseByCode> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Voucher Code',
+          'Kode voucher',
           style: TextStyle(
             color: const Color(0xFF5F5F5F),
             fontSize: 18.h,
@@ -69,13 +69,13 @@ class _VoucherUseByCodeState extends ConsumerState<VoucherUseByCode> {
             Expanded(
               child: MyTextField(
                 controller: _controller,
-                hintText: 'Enter your voucher code',
+                hintText: 'Masukkan kode voucher',
                 textCapitalization: TextCapitalization.characters,
               ),
             ),
             ThemedButton.primary(
               onPressed: isLoading ? null : _apply,
-              title: isLoading ? 'APPLYING...' : 'APPLY',
+              title: isLoading ? 'Memakai...' : 'Pakai',
               overrideEnabledBackgroundColor: MyColors.lightWisteria,
             ),
           ],

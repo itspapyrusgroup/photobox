@@ -33,11 +33,13 @@ class Footer extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(30, 0, 30, 30).h,
       child: FooterWith2Children(
         leftChild: Text(
-          '$selectedPhotosCount/$selectLimit Photos Selected',
+          selectedPhotosCount < selectLimit
+              ? 'Dipilih $selectedPhotosCount dari $selectLimit · pilih ${selectLimit - selectedPhotosCount} lagi'
+              : 'Dipilih $selectedPhotosCount dari $selectLimit · siap lanjut',
           style: TextStyle(
             color: MyColors.mineSharft,
-            fontSize: 18.h,
-            fontWeight: FontWeight.normal,
+            fontSize: 20.h,
+            fontWeight: FontWeight.w700,
           ),
         ),
         rightChild: NextButton(

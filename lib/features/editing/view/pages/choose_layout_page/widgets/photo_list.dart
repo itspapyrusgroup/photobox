@@ -62,7 +62,7 @@ class PhotoList extends ConsumerWidget {
             child: Row(
               children: [
                 Text(
-                  'Gallery',
+                  'Fotomu',
                   style: TextStyle(
                     color: Colors.black,
                     fontSize: 24.h,
@@ -78,7 +78,7 @@ class PhotoList extends ConsumerWidget {
                 SizedBox(width: 5.h),
                 Expanded(
                   child: Text(
-                    'tap a photo to place it, or long press and drag it; tap X on the canvas to remove',
+                    'sentuh foto untuk memasang, atau tekan lama lalu tarik; tekan X di kanvas untuk melepas',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -109,7 +109,7 @@ class PhotoList extends ConsumerWidget {
                           if (!placed) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('No empty frame available.'),
+                                content: Text('Semua slot sudah terisi.'),
                               ),
                             );
                           }

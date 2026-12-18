@@ -13,7 +13,7 @@ class StickerSelectorHeader extends StatelessWidget {
       child: Row(
         children: [
           Text(
-            'Stickers',
+            'Stiker',
             style: TextStyle(
               color: Colors.black,
               fontSize: 24.h,
@@ -28,7 +28,7 @@ class StickerSelectorHeader extends StatelessWidget {
           ),
           SizedBox(width: 5.h),
           Text(
-            'long press to select',
+            'tekan lama lalu tarik ke foto',
             style: TextStyle(
               color: MyColors.jumbo,
               fontSize: 24.h,

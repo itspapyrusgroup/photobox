@@ -19,10 +19,14 @@ class OrderPackageStatusPage extends ConsumerStatefulWidget {
     super.key,
     required this.status,
     this.isOffline = false,
+    this.transactionCode,
   });
 
   final OrderPackageStatusPageStatus status;
   final bool isOffline;
+
+  /// Kode transaksi yang sudah lunas (ditampilkan besar agar pelanggan tahu kode untuk booth).
+  final String? transactionCode;
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() =>
@@ -91,10 +95,13 @@ class _OrderPackageStatusPageState
               child: const OfflinePaymentBody(),
             )
           else
-            OnlinePaymentBody(status: widget.status),
+            OnlinePaymentBody(
+              status: widget.status,
+              transactionCode: widget.transactionCode,
+            ),
           ThemedButton.primary(
             onPressed: _onTimeIsUp,
-            title: 'OK ($_seconds)',
+            title: 'Selesai ($_seconds)',
           ),
         ],
       ),

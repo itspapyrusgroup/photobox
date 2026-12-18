@@ -33,7 +33,7 @@ class PrintingPending extends ConsumerWidget {
         ),
         InlineProgressIndicator(size: 100.h),
         Text(
-          'Printing out...',
+          'Sedang mencetak...',
           style: TextStyle(
             color: MyColors.bandicoot,
             fontSize: 20.h,

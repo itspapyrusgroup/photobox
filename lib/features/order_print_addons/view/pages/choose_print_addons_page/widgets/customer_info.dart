@@ -24,7 +24,7 @@ class CustomerInfo extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Customer Information',
+          'Data kamu',
           style: TextStyle(
             color: MyColors.mineSharft,
             fontSize: 24.h,
@@ -35,9 +35,9 @@ class CustomerInfo extends ConsumerWidget {
           spacing: 15.h,
           mainAxisSize: MainAxisSize.min,
           children: [
-            CustomerInfoData(label: 'Full Name', value: name),
-            CustomerInfoData(label: 'Whatsapp Number', value: phone),
-            CustomerInfoData(label: 'Email Address', value: email),
+            CustomerInfoData(label: 'Nama', value: name),
+            CustomerInfoData(label: 'Nomor WhatsApp', value: phone),
+            CustomerInfoData(label: 'Email', value: email),
             CustomerInfoData(label: 'Instagram', value: instagram),
           ],
         ),

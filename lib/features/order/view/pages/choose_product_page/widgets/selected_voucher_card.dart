@@ -51,7 +51,7 @@ class SelectedVoucherCard extends ConsumerWidget {
               Pressable(
                 onTap: () => _unapplyVoucher(ref),
                 child: Text(
-                  'remove',
+                  'hapus',
                   style: TextStyle(
                     color: MyColors.white,
                     fontSize: 18.h,

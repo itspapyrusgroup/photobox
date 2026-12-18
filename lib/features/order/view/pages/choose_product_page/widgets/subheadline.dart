@@ -9,7 +9,7 @@ class Subheadline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      'Everything you can dream up awaits right here—step in and make it your own.',
+      'Pilih paket, isi data, lalu bayar. Kode untuk masuk booth dikirim ke WhatsApp kamu.',
       textAlign: TextAlign.center,
       style: TextStyle(
         color: MyColors.oldLavender,

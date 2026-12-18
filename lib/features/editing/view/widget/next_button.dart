@@ -30,7 +30,7 @@ class NextButton extends ConsumerWidget {
         .firstWhereOrNull((page) => page.enabled);
 
     final canGoNext = nextPage != null;
-    final nextPageName = nextPage?.pageName.toUpperCase() ?? '';
+    final nextPageName = nextPage == null ? 'Lanjut' : 'Lanjut: ${nextPage.pageName}';
 
     return ThemedButton.primary(
       onPressed: enabled && canGoNext

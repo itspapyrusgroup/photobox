@@ -51,7 +51,7 @@ class _PaymentMethodSelectorState extends ConsumerState<PaymentMethodSelector> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Payment Methods',
+          'Metode pembayaran',
           style: TextStyle(
             color: MyColors.mineSharft,
             fontSize: 24.h,
@@ -69,7 +69,7 @@ class _PaymentMethodSelectorState extends ConsumerState<PaymentMethodSelector> {
               children: [
                 if (data.offline != null)
                   ExpandablePaymentMethods(
-                    title: 'Offline',
+                    title: 'Tunai di kasir',
                     activePaymentMethod: activePaymentMethod,
                     paymentMethods: [data.offline!],
                     onPressed: _setActivePaymentMethod,
@@ -83,14 +83,14 @@ class _PaymentMethodSelectorState extends ConsumerState<PaymentMethodSelector> {
                   ),
                 if ((data.bankTransfer ?? []).isNotEmpty)
                   ExpandablePaymentMethods(
-                    title: 'Bank Transfer',
+                    title: 'Transfer bank',
                     activePaymentMethod: activePaymentMethod,
                     paymentMethods: data.bankTransfer,
                     onPressed: _setActivePaymentMethod,
                   ),
                 if ((data.directDebit ?? []).isNotEmpty)
                   ExpandablePaymentMethods(
-                    title: 'Direct Debit',
+                    title: 'Debit langsung',
                     activePaymentMethod: activePaymentMethod,
                     paymentMethods: data.directDebit,
                     onPressed: _setActivePaymentMethod,
@@ -104,7 +104,7 @@ class _PaymentMethodSelectorState extends ConsumerState<PaymentMethodSelector> {
                   ),
                 if ((data.creditCard ?? []).isNotEmpty)
                   ExpandablePaymentMethods(
-                    title: 'Credit Card',
+                    title: 'Kartu kredit',
                     activePaymentMethod: activePaymentMethod,
                     paymentMethods: data.creditCard,
                     onPressed: _setActivePaymentMethod,
@@ -118,7 +118,7 @@ class _PaymentMethodSelectorState extends ConsumerState<PaymentMethodSelector> {
                   ),
                 if ((data.retailOutlet ?? []).isNotEmpty)
                   ExpandablePaymentMethods(
-                    title: 'Retail Outlet',
+                    title: 'Gerai retail',
                     activePaymentMethod: activePaymentMethod,
                     paymentMethods: data.retailOutlet,
                     onPressed: _setActivePaymentMethod,
@@ -135,13 +135,13 @@ class _PaymentMethodSelectorState extends ConsumerState<PaymentMethodSelector> {
               onPressed: activePaymentMethod == null
                   ? null
                   : () => _selectPaymentMethod(),
-              title: 'CHOOSE',
+              title: 'Pilih',
             ),
             ThemedButton.secondary(
               onPressed: () => ref
                   .read(orderViewmodelProvider.notifier)
                   .setUi(OrderViewmodelStateModelUi.form),
-              title: 'CANCEL',
+              title: 'Batal',
             ),
           ],
         )

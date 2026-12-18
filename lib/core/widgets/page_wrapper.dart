@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:papyrusphotobox/core/widgets/rotating_gradient_background.dart';
+import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 
 class PageWrapper extends StatelessWidget {
   const PageWrapper({
@@ -17,28 +17,20 @@ class PageWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.sizeOf(context).height;
-
     final body = Padding(
       padding: padding ?? EdgeInsets.zero,
       child: child,
     );
 
+    // Latar "kertas" polos (konsep Studio Kertas) menggantikan gradien berputar: tenang, foto pelanggan menonjol,
+    // dan tidak ada animasi latar yang terus menggambar ulang layar.
     return Scaffold(
+      backgroundColor: StudioColors.paper,
       body: SizedBox.expand(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // Fills the entire screen height with a vertically top-aligned background
-            Positioned.fill(
-              bottom: null,
-              child: SizedBox(
-                height: screenHeight,
-                child: const RotatingGradientBackground(),
-              ),
-            ),
-            safeArea == true ? SafeArea(child: body) : body,
-          ],
+        child: DecoratedBox(
+          decoration:
+              bodyDecoration ?? const BoxDecoration(color: StudioColors.paper),
+          child: safeArea == true ? SafeArea(child: body) : body,
         ),
       ),
     );

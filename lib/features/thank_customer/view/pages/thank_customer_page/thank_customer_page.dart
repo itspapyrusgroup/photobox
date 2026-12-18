@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
-import 'package:papyrusphotobox/core/constants/shadows.dart';
+import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
+import 'package:papyrusphotobox/core/widgets/studio/studio_text.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
 import 'package:papyrusphotobox/features/editing/viewmodel/editing_viewmodel.dart';
 import 'package:papyrusphotobox/features/order/viewmodel/order_viewmodel.dart';
@@ -78,75 +80,141 @@ class _ThankCustomerPageState extends ConsumerState<ThankCustomerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final customerName = ref.watch(photoboothWorkflowViewmodelProvider
-        .select((v) => v.transaction.customerName));
+    final (customerName, transactionCode) = ref.watch(
+        photoboothWorkflowViewmodelProvider.select((v) =>
+            (v.transaction.customerName, v.transaction.transactionCode)));
+    final firstName = customerName.trim().split(' ').first;
 
     final uploadFailure = ref.watch(cloudUploadFailureProvider);
 
+    // Booth (desktop) selesai memotret -> lanjut edit di tablet. Tab selesai edit -> cetakan di kasir.
+    final steps = isCustomerPlatform
+        ? const [
+            'Cetakan fisik diambil di kasir. Sebutkan kode di atas.',
+            'Link soft file dikirim ke WhatsApp kamu.',
+          ]
+        : const [
+            'Pergi ke tablet editing.',
+            'Pilih "Edit sekarang", masukkan kode yang sama.',
+            'Fotomu langsung muncul, siap dihias.',
+          ];
+    const stepColors = [
+      StudioColors.pink,
+      StudioColors.lilac,
+      StudioColors.mint,
+    ];
+
     return PageWrapper(
-      padding: const EdgeInsets.all(85).h,
-      child: Column(
-        spacing: 30.h,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text(
-            "We're delighted to have you as a customer.\nThank you for your order,",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: const Color(0xFFf48395),
-              fontSize: 40.h,
-              fontWeight: FontWeight.w700,
-              shadows: textShadow,
-            ),
-          ),
-          Text(
-            customerName,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: const Color(0xFFBA94DD),
-              fontSize: 96.h,
-              fontWeight: FontWeight.w700,
-              height: 90 / 96,
-              shadows: textShadow,
-            ),
-          ),
-          if (uploadFailure != null) ...[
-            Text(
-              'Photos could not be uploaded: ${uploadFailure.message}\nPlease call the operator.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.red.shade700,
-                fontSize: 24.h,
-                fontWeight: FontWeight.w600,
+      padding: const EdgeInsets.symmetric(horizontal: 85, vertical: 50).h,
+      child: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            spacing: 26.h,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                firstName.isEmpty
+                    ? 'Terima kasih!'
+                    : 'Terima kasih, $firstName!',
+                textAlign: TextAlign.center,
+                style: StudioText.display(76.h),
               ),
-            ),
-            ThemedButton.primary(
-              onPressed: () {
-                unawaited(startBackgroundCloudUpload(
-                  ProviderScope.containerOf(context, listen: false),
-                  transactionCode: uploadFailure.transactionCode,
-                  transactionId: uploadFailure.transactionId,
-                  localPaths: uploadFailure.localPaths,
-                ));
-                _onTimeIsUp();
-              },
-              title: 'TRY AGAIN',
-            ),
-            // Jalan keluar bila tetap gagal: foto tetap ada di PC ini dan status transaksi tidak diubah.
-            ThemedButton.secondary(
-              onPressed: () {
-                ref.read(cloudUploadFailureProvider.notifier).state = null;
-                _onTimeIsUp();
-              },
-              title: 'CLOSE',
-            ),
-          ] else
-            ThemedButton.primary(
-              onPressed: _onTimeIsUp,
-              title: 'OK ($_seconds)',
-            ),
-        ],
+              if (transactionCode.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 44,
+                    vertical: 22,
+                  ).h,
+                  decoration: BoxDecoration(
+                    color: StudioColors.paper,
+                    border: Border.all(color: StudioColors.ink, width: 2.h),
+                    borderRadius: BorderRadius.circular(10.h),
+                  ),
+                  child: Column(
+                    spacing: 6.h,
+                    children: [
+                      Text('KODE TRANSAKSI', style: StudioText.eyebrow(14.h)),
+                      Text(
+                        transactionCode,
+                        style: TextStyle(
+                          color: StudioColors.ink,
+                          fontSize: 52.h,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 2.h,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Column(
+                spacing: 12.h,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (i, step) in steps.indexed)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 16.h,
+                      children: [
+                        Container(
+                          width: 46.h,
+                          height: 46.h,
+                          alignment: Alignment.center,
+                          color: stepColors[i % stepColors.length],
+                          child: Text('${i + 1}',
+                              style: StudioText.display(26.h)),
+                        ),
+                        Text(
+                          step,
+                          style: StudioText.body(
+                            22.h,
+                            weight: FontWeight.w700,
+                            color: StudioColors.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+              if (uploadFailure != null) ...[
+                Text(
+                  'Foto belum berhasil diunggah: ${uploadFailure.message}\nMohon panggil petugas.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.red.shade700,
+                    fontSize: 22.h,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                ThemedButton.primary(
+                  onPressed: () {
+                    unawaited(startBackgroundCloudUpload(
+                      ProviderScope.containerOf(context, listen: false),
+                      transactionCode: uploadFailure.transactionCode,
+                      transactionId: uploadFailure.transactionId,
+                      localPaths: uploadFailure.localPaths,
+                    ));
+                    _onTimeIsUp();
+                  },
+                  title: 'Coba lagi',
+                ),
+                // Jalan keluar bila tetap gagal: foto tetap ada di PC ini dan status transaksi tidak diubah.
+                ThemedButton.secondary(
+                  onPressed: () {
+                    ref.read(cloudUploadFailureProvider.notifier).state = null;
+                    _onTimeIsUp();
+                  },
+                  title: 'Tutup',
+                ),
+              ] else
+                ThemedButton.primary(
+                  onPressed: _onTimeIsUp,
+                  title: 'Selesai ($_seconds)',
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

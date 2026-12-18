@@ -19,9 +19,9 @@ class SubmitButton extends ConsumerWidget {
 
     showConfirmationDialog(
       context: ref.context,
-      title: 'Coution!',
-      subtitle: 'Are you sure you want to print now?',
-      proceedText: 'PRINT NOW',
+      title: 'Sudah yakin?',
+      subtitle: 'Cetak sekarang?',
+      proceedText: 'Cetak sekarang',
       onProceed: (dialogContext) {
         dialogContext.pop();
         _setupPrinting(ref, printerAvailable: true);
@@ -60,10 +60,10 @@ class SubmitButton extends ConsumerWidget {
 
     return ThemedButton.primary(
       title: isCheckingPrinter
-          ? 'CHECKING PRINTER...'
+          ? 'Memeriksa printer...'
           : printerAvailable
-              ? 'SAVE'
-              : 'SAVE',
+              ? 'Simpan'
+              : 'Simpan',
       onPressed: canProceed
           ? () => _onPressed(ref, printerAvailable: printerAvailable)
           : null,
@@ -77,9 +77,9 @@ class SubmitButton extends ConsumerWidget {
 //   void _onPressed(WidgetRef ref) {
 //     showConfirmationDialog(
 //       context: ref.context,
-//       title: 'Coution!',
+//       title: 'Sudah yakin?',
 //       subtitle: 'Are you sure you want to print your canvases?',
-//       proceedText: 'YES',
+//       proceedText: 'Ya',
 //       onProceed: (dialogContext) {
 //         dialogContext.pop();
 //         _print(ref);
@@ -93,9 +93,9 @@ class SubmitButton extends ConsumerWidget {
 //     res.fold(
 //       (l) => showConfirmationDialog(
 //         context: ref.context,
-//         title: 'Uhh ohh!',
+//         title: 'Ups!',
 //         subtitle: l.message,
-//         proceedText: 'RETRY',
+//         proceedText: 'Coba lagi',
 //         onProceed: (dialogContext) => dialogContext.pop(),
 //       ),
 //       (r) {
@@ -115,7 +115,7 @@ class SubmitButton extends ConsumerWidget {
 //     final canProceed = isAllAddonsApplied && !isLoading;
 
 //     return ThemedButton.primary(
-//       title: isLoading ? 'SAVING...' : 'SAVE',
+//       title: isLoading ? 'SAVING...' : 'Simpan',
 //       onPressed: canProceed ? () => _onPressed(ref) : null,
 //     );
 //   }

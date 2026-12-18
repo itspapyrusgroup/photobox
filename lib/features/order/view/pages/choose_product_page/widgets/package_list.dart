@@ -19,7 +19,7 @@ class PackageList extends ConsumerWidget {
         ?.packages));
 
     if (packages == null || packages.isEmpty) {
-      return const ErrorMessage(message: 'Data is unavailable.');
+      return const ErrorMessage(message: 'Data belum tersedia.');
     }
 
     return SingleChildScrollView(

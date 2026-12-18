@@ -13,7 +13,7 @@ class BackgroundSelectorHeader extends StatelessWidget {
         spacing: 80.h,
         children: [
           Text(
-            'Backgrounds',
+            'Latar',
             style: TextStyle(
               color: Colors.black,
               fontSize: 24.h,

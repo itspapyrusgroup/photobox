@@ -17,8 +17,8 @@ import 'package:papyrusphotobox/core/widgets/themed_button.dart';
 /// - [barrierDismissible]: Whether the dialog can be dismissed by tapping outside it. Defaults to true.
 /// - [title]: The main title text displayed at the top of the dialog.
 /// - [subtitle]: The descriptive text explaining what the user is confirming.
-/// - [proceedText]: Optional custom text for the proceed button. Defaults to 'PROCEED'.
-/// - [cancelText]: Optional custom text for the cancel button. Defaults to 'CANCEL'.
+/// - [proceedText]: Optional custom text for the proceed button. Defaults to 'Lanjut'.
+/// - [cancelText]: Optional custom text for the cancel button. Defaults to 'Batal'.
 /// - [onProceed]: Callback function executed when the user confirms the action.
 /// - [onCancel]: Optional callback function executed when the user cancels the action.
 ///   If null, no cancel button will be shown.
@@ -59,12 +59,12 @@ Future<T?> showConfirmationDialog<T>({
       actions: [
         ThemedButton.primary(
           onPressed: () async => await onProceed(dialogContext),
-          title: proceedText ?? 'PROCEED',
+          title: proceedText ?? 'Lanjut',
         ),
         if (onCancel != null)
           ThemedButton.secondary(
             onPressed: () async => await onCancel(dialogContext),
-            title: cancelText ?? 'CANCEL',
+            title: cancelText ?? 'Batal',
           ),
       ],
     ),

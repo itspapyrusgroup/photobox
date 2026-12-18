@@ -23,7 +23,7 @@ class PrintAddonApplicationPage extends ConsumerWidget {
       return PageWrapper(
         padding: const EdgeInsets.all(30).h,
         child: const ErrorMessage(
-          message: 'You have to purchase addons first.',
+          message: 'Beli add-on dulu ya.',
         ),
       );
     }
@@ -35,7 +35,7 @@ class PrintAddonApplicationPage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            "Let's apply the addons!",
+            'Yuk pasang add-on-nya!',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: MyColors.turquoiseBlue,

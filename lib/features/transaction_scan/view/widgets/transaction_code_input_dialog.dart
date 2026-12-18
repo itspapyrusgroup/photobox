@@ -28,10 +28,10 @@ import 'package:papyrusphotobox/core/widgets/themed_button.dart';
 /// ```
 Future<String?> showTransactionCodeInputDialog({
   required BuildContext context,
-  String title = 'Enter Transaction Code',
-  String hintText = 'Transaction Code',
-  String submitText = 'SUBMIT',
-  String cancelText = 'CANCEL',
+  String title = 'Masukkan kode transaksi',
+  String hintText = 'Kode transaksi',
+  String submitText = 'Lanjut',
+  String cancelText = 'Batal',
 }) async {
   return await showDialog<String>(
     context: context,

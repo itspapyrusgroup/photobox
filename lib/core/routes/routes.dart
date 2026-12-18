@@ -157,6 +157,8 @@ GoRouter goRouter(Ref ref) {
                   return OrderPackageStatusPage(
                     status: status,
                     isOffline: isOffline,
+                    transactionCode:
+                        state.uri.queryParameters['transactionCode'],
                   );
                 },
               ),

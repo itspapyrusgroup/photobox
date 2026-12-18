@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:papyrusphotobox/core/constants/assets.dart';
-import 'package:papyrusphotobox/core/constants/shadows.dart';
+import 'package:papyrusphotobox/core/widgets/studio/paper_logo.dart';
+import 'package:papyrusphotobox/core/widgets/studio/studio_text.dart';
 import 'package:papyrusphotobox/core/utils/fullscreen.dart';
 import 'package:papyrusphotobox/core/widgets/menu_list_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/multi_gesture_button.dart';
@@ -25,37 +25,23 @@ class Instruction extends StatelessWidget {
         MultiGestureButton(
           onRapidTaps: toggleFullscreen,
           onLongPress: () => showMenuListDialog(context),
-          child: Image.asset(ImageAssets.papyrusLogoWide, height: 60.h),
+          child: const PaperLogo(),
         ),
         SizedBox(height: 50.h),
-        Text.rich(
+        Text(
+          'Masukkan kode\ndari WhatsApp',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 96.h,
-            fontWeight: FontWeight.w700,
-            height: 90 / 96,
-            shadows: textShadow,
-          ),
-          const TextSpan(
-            children: [
-              TextSpan(
-                text: 'Selfie. ',
-                style: TextStyle(color: Color(0xFFf48395)),
-              ),
-              TextSpan(
-                text: 'Edit.\n',
-                style: TextStyle(color: Color(0xFFBA94DD)),
-              ),
-              TextSpan(
-                text: 'Publish.',
-                style: TextStyle(color: Color(0xFF46A0DF)),
-              ),
-            ],
-          ),
+          style: StudioText.display(80.h),
         ),
-        SizedBox(height: 50.h),
+        SizedBox(height: 20.h),
+        Text(
+          'Kode transaksi (contoh: CR931793) dikirim ke WhatsApp setelah kamu bayar.',
+          textAlign: TextAlign.center,
+          style: StudioText.body(22.h),
+        ),
+        SizedBox(height: 44.h),
         ThemedButton.primary(
-          title: 'SCAN NOW',
+          title: 'Scan QR atau ketik kode',
           onPressed: onScanButtonPressed,
         ),
         if (additionalWidget != null) ...[

@@ -41,7 +41,7 @@ class CanvasCapturerDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Saving canvas...',
+                'Menyimpan hasil edit...',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: MyColors.lightWisteria,
@@ -101,7 +101,7 @@ class _CanvasSavingAnimation extends StatelessWidget {
           ),
           SizedBox(height: 28.h),
           Text(
-            'Preparing your photos...',
+            'Menyiapkan fotomu...',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: MyColors.lightWisteria,
@@ -111,7 +111,7 @@ class _CanvasSavingAnimation extends StatelessWidget {
           ),
           SizedBox(height: 12.h),
           Text(
-            'Please wait while your canvases are saved.',
+            'Tunggu sebentar, hasil edit sedang disimpan.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: MyColors.oldLavender,

@@ -56,10 +56,10 @@ class _PrintingInstructionPageState
       if (pendingDefaultPhotoPaperPrintsCount +
               pendingAddonPhotoPaperPrintsCount >
           0)
-        'Photo Paper',
-      if (pendingAddonStickerPrintsCount > 0) 'Sticker Addon',
-      if (pendingAddonKeyChainPrintsCount > 0) 'Key Chain Addon',
-      if (pendingAddonPosterPrintsCount > 0) 'Poster Addon',
+        'Kertas foto',
+      if (pendingAddonStickerPrintsCount > 0) 'Add-on stiker',
+      if (pendingAddonKeyChainPrintsCount > 0) 'Add-on gantungan kunci',
+      if (pendingAddonPosterPrintsCount > 0) 'Add-on poster',
     ];
     pendingPrintTypesMessage =
         pendingPrintTypes.isNotEmpty ? pendingPrintTypes.join(', ') : '';
@@ -122,7 +122,7 @@ class _PrintingInstructionPageState
                   ),
                 ),
                 Text(
-                  'You have unfinished prints ($pendingPrintTypesMessage). Please go to the cashier to print them.',
+                  'Masih ada cetakan yang belum selesai ($pendingPrintTypesMessage). Silakan ke kasir untuk mencetaknya.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: MyColors.mineSharft,
@@ -132,7 +132,7 @@ class _PrintingInstructionPageState
                 ),
                 ThemedButton.primary(
                   onPressed: _onTimeIsUp,
-                  title: 'NEXT ($_seconds)',
+                  title: 'Lanjut ($_seconds)',
                 ),
               ],
             ),

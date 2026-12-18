@@ -88,6 +88,22 @@ flutter:
         - asset: assets/google_fonts/Lexend-Bold.ttf
         - asset: assets/google_fonts/Lexend-ExtraBold.ttf
         - asset: assets/google_fonts/Lexend-Black.ttf
+    # Konsep UI "Studio Kertas" (OFL, lisensi di assets/google_fonts/OFL-*.txt)
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/google_fonts/PlusJakartaSans-Regular.ttf
+          weight: 400
+        - asset: assets/google_fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/google_fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/google_fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/google_fonts/PlusJakartaSans-ExtraBold.ttf
+          weight: 800
+    - family: DMSerifDisplay
+      fonts:
+        - asset: assets/google_fonts/DMSerifDisplay-Regular.ttf
 
   shaders:
     - assets/shaders/lut_filter.frag

@@ -55,7 +55,7 @@ List<EditingPageModel> getEditingPageSequence(Ref ref) {
 
   final pageSequence = [
     EditingPageModel(
-      pageName: 'Choose Photos',
+      pageName: 'Pilih Foto',
       path: AppPaths.choosePhotos.path,
       enabled: true,
     ),
@@ -70,7 +70,7 @@ List<EditingPageModel> getEditingPageSequence(Ref ref) {
           (servicePage?.stickerPageActive ?? false),
     ),
     EditingPageModel(
-      pageName: 'Review',
+      pageName: 'Cek & Simpan',
       path: AppPaths.review.path,
       enabled: true,
     ),

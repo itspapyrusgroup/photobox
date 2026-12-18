@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/layout.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
-import 'package:papyrusphotobox/core/constants/shadows.dart';
+import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 
 /// A customizable card widget with optional header and footer.
 ///
@@ -68,7 +68,8 @@ class MyCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: borderRadius ?? radiiMedium,
-        boxShadow: overrideBoxShadow ?? boxShadow,
+        border: Border.all(color: StudioColors.line, width: 1.5),
+        boxShadow: overrideBoxShadow ?? const [],
       ),
       padding: padding ?? const EdgeInsets.all(30).h,
       child: header == null && footer == null

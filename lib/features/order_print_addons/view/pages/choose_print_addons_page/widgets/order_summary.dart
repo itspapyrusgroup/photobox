@@ -29,7 +29,7 @@ class OrderSummary extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Summary'),
+        const SectionHeader(title: 'Ringkasan'),
         Column(
           spacing: 15.h,
           mainAxisSize: MainAxisSize.min,
@@ -60,7 +60,7 @@ class OrderSummary extends ConsumerWidget {
             ),
             if (taxRate != 0)
               OrderItemData(
-                title: 'Tax ${(taxRate * 100).round()}%',
+                title: 'Pajak ${(taxRate * 100).round()}%',
                 nominal: tax,
               ),
             const MyDivider(),
@@ -70,7 +70,7 @@ class OrderSummary extends ConsumerWidget {
             ),
           ],
         ),
-        const SectionHeader(title: 'Payment'),
+        const SectionHeader(title: 'Pembayaran'),
         const PaymentMethodOption(
           name: 'QRIS',
           isSelected: true,

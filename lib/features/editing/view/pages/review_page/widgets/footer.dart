@@ -21,10 +21,11 @@ class Footer extends ConsumerWidget {
   void _showSubmitConfirmationDialog(WidgetRef ref) {
     showConfirmationDialog(
       context: ref.context,
-      title: 'Coution!',
-      subtitle: 'Are your sure want to complete your session?',
-      proceedText: 'YES',
-      cancelText: 'CANCEL',
+      title: 'Sudah yakin?',
+      subtitle:
+          'Setelah disimpan, hasil edit dikunci dan langsung diproses untuk dicetak.',
+      proceedText: 'Ya, simpan',
+      cancelText: 'Edit lagi',
       onProceed: (dialogContext) async {
         dialogContext.pop();
 
@@ -61,7 +62,7 @@ class Footer extends ConsumerWidget {
         context: ref.context,
         barrierDismissible: false,
         title: 'Oops!',
-        subtitle: 'Something went wrong. Please try again.',
+        subtitle: 'Ada yang tidak beres saat menyimpan. Coba lagi ya.',
         proceedText: 'OK',
         onProceed: (dialogContext) => dialogContext.pop(),
       );
@@ -106,12 +107,12 @@ class Footer extends ConsumerWidget {
             ? null
             : () => _showSubmitConfirmationDialog(ref),
         title: isUploading
-            ? 'UPLOADING...'
+            ? 'Menyimpan...'
             : isCheckingPrinter
-                ? 'CHECKING PRINTER...'
+                ? 'Memeriksa printer...'
                 : printerAvailable
-                    ? 'PRINT'
-                    : 'SAVE',
+                    ? 'Simpan & cetak'
+                    : 'Simpan',
       ),
     );
   }

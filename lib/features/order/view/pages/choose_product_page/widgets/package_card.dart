@@ -125,7 +125,7 @@ class PackageCard extends ConsumerWidget {
                       FractionallySizedBox(
                         widthFactor: 1,
                         child: ThemedButton.primary(
-                          title: 'ORDER NOW',
+                          title: 'Pilih paket ini',
                           onPressed: () => _showOrderFormDialog(context, ref),
                         ),
                       ),

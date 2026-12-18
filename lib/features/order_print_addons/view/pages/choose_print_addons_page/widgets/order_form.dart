@@ -121,17 +121,17 @@ class _OrderFormState extends ConsumerState<OrderForm> {
               SizedBox(height: 30.h),
               ThemedButton.primary(
                 onPressed: canSubmitOrder ? _submitOrder : null,
-                title: 'CHECKOUT',
+                title: 'Lanjut bayar',
               ),
               SizedBox(height: 15.h),
               ThemedButton.secondary(
                 onPressed: _cancel,
-                title: 'CANCEL',
+                title: 'Batal',
               ),
             ],
           ),
         _ActiveSection.submittingOrder => const FullscreenProgressIndicator(
-            text: 'Generating QR Code ...',
+            text: 'Membuat kode QR...',
           ),
         _ActiveSection.submissionFailed => Column(
             spacing: 30.h,
@@ -139,15 +139,15 @@ class _OrderFormState extends ConsumerState<OrderForm> {
             children: [
               // TODO: Finish this UI
               const ErrorMessage(
-                message: 'Failed submitting order. Please try again',
+                message: 'Pesanan gagal dikirim. Coba lagi ya.',
               ),
               ThemedButton.primary(
                 onPressed: _submitOrder,
-                title: 'RETRY',
+                title: 'Coba lagi',
               ),
               ThemedButton.secondary(
                 onPressed: _cancel,
-                title: 'CANCEL ORDER',
+                title: 'Batalkan pesanan',
               ),
             ],
           ),

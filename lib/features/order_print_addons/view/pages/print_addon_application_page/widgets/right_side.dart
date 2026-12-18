@@ -38,7 +38,7 @@ class RightSide extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Summary',
+            'Ringkasan',
             style: TextStyle(
               color: Colors.black,
               fontSize: 24.h,
@@ -52,7 +52,7 @@ class RightSide extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'You have following add-ons available.',
+                  'Add-on yang kamu punya:',
                   style: TextStyle(
                     color: MyColors.mineSharft,
                     fontSize: 18.h,
@@ -63,19 +63,19 @@ class RightSide extends ConsumerWidget {
                   ApplicationSummary(
                     taken: appliedPhotoPaperQty,
                     available: photoPaperQuota,
-                    title: 'Photo paper',
+                    title: 'Kertas foto',
                   ),
                 if (stickerQuota > 0)
                   ApplicationSummary(
                     taken: appliedStickerQty,
                     available: stickerQuota,
-                    title: 'Sticker',
+                    title: 'Stiker',
                   ),
                 if (keyChainQuota > 0)
                   ApplicationSummary(
                     taken: appliedKeyChainQty,
                     available: keyChainQuota,
-                    title: 'Key chain',
+                    title: 'Gantungan kunci',
                   ),
                 if (posterQuota > 0)
                   ApplicationSummary(

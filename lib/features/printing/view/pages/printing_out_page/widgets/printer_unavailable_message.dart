@@ -77,7 +77,7 @@ class _PrinterUnavailableMessageState
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
-          'Uhh ohh!',
+          'Ups!',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: MyColors.lightWisteria,
@@ -86,7 +86,7 @@ class _PrinterUnavailableMessageState
           ),
         ),
         Text(
-          'The printer is currently unavailable. But don\'t worry, you can print via the cashier.',
+          'Printer sedang tidak tersedia. Tenang, cetakanmu bisa diambil lewat kasir.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: MyColors.mineSharft,
@@ -103,11 +103,11 @@ class _PrinterUnavailableMessageState
             children: [
               ThemedButton.primary(
                 onPressed: _onRefresh,
-                title: 'REFRESH',
+                title: 'Muat ulang',
               ),
               ThemedButton.secondary(
                 onPressed: _onTimeIsUp,
-                title: 'NEXT ($_seconds)',
+                title: 'Lanjut ($_seconds)',
               ),
             ],
           ),

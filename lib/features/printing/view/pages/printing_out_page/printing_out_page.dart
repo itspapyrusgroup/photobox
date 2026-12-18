@@ -108,11 +108,11 @@ class __PrintingProcessState extends ConsumerState<_PrintingProcess> {
       (l) => showConfirmationDialog(
         context: ref.context,
         barrierDismissible: false,
-        title: 'Uhh ohh!',
+        title: 'Ups!',
         subtitle:
-            'There was an error printing your photos. Please try again. $l.',
-        proceedText: 'RETRY',
-        cancelText: 'PRINT VIA CASHIER',
+            'Gagal mencetak foto. Coba lagi ya. ($l)',
+        proceedText: 'Coba lagi',
+        cancelText: 'Cetak lewat kasir',
         onProceed: (dialogContext) {
           dialogContext.pop();
           _print();
