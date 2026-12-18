@@ -339,7 +339,9 @@ class DesignAssetsSyncRepository {
             sticker.name,
           ));
           if (sticker.imageUrl.isNotEmpty) {
-            snapshot.tasks.add((path: sticker.imageUrl, thumbnail: false));
+            snapshot.tasks
+              ..add((path: sticker.imageUrl, thumbnail: false))
+              ..add((path: sticker.imageUrl, thumbnail: true));
           }
         }
         if (page.items.isEmpty || page.items.length < stickerPageSize) break;

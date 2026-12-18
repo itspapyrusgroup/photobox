@@ -4,10 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/assets.dart';
-import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
+import 'package:papyrusphotobox/core/widgets/inline_progress_indicator.dart';
+import 'package:papyrusphotobox/features/editing/repositories/document_thumbnails.dart';
 import 'package:papyrusphotobox/features/editing/viewmodel/editing_viewmodel.dart';
 
+/// Kartu stiker di daftar pilihan.
+///
+/// - TAMPILAN memakai thumbnail kecil (cache di perangkat, ikut Sync), bukan berkas penuh: mendecode puluhan
+///   PNG resolusi penuh sekaligus membuat daftar patah-patah dan menghabiskan memori tab.
+/// - Stiker yang DIPASANG (ketuk/tarik) tetap memakai berkas penuh agar hasil cetak tajam. Berkas penuh dimuat
+///   di latar; sebelum siap, ketukan menunggu sebentar dan seret belum aktif.
 class StickerCard extends ConsumerWidget {
   const StickerCard({
     super.key,
@@ -18,102 +26,76 @@ class StickerCard extends ConsumerWidget {
   final String imagePath;
   final void Function(Uint8List imageBytes)? onTap;
 
-  // Inside your _StickerEditorState class or ConsumerWidget
-  void _onDragUpdate(WidgetRef ref, DragUpdateDetails details) {
-    final RenderBox? renderBox = ref.context.findRenderObject() as RenderBox?;
-    if (renderBox == null) return;
+  static double get _size => 120.h;
 
-    // Convert global position to local coordinates
-    final localPosition = renderBox.globalToLocal(details.globalPosition);
-
-    // Then pass the converted position to your notifier
-    ref
-        .read(editingViewmodelProvider.notifier)
-        .setUiSelectedStickerDragPosition(localPosition);
-  }
+  Widget _image(Uint8List bytes) => Image.memory(
+        bytes,
+        width: _size,
+        height: _size,
+        // 2x ukuran tampil: tajam di layar rapat piksel tanpa decode resolusi penuh.
+        cacheWidth: (_size * 2).round(),
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => Image.asset(
+          ImageAssets.placeholder,
+          width: _size,
+          height: _size,
+          fit: BoxFit.cover,
+        ),
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final provider = getDocumentProvider(imagePath);
+    final thumbProvider = getDocumentThumbnailProvider(imagePath);
+    final fullProvider = getDocumentProvider(imagePath);
+    final thumb = ref.watch(thumbProvider);
+    final full = ref.watch(fullProvider);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: MyColors.white,
-        border: Border.all(
-          color: MyColors.jumbo.withValues(alpha: 0.12),
-          width: 1.h,
+    // Thumbnail bila ada; bila gagal diunduh, pakai berkas penuh sebagai tampilan.
+    final displayBytes = thumb.valueOrNull ?? full.valueOrNull;
+    final fullBytes = full.valueOrNull;
+
+    Widget content;
+    if (displayBytes == null) {
+      content = thumb.hasError && full.hasError
+          ? AsyncValueWidget(
+              value: full,
+              refreshAction: () {
+                ref.invalidate(thumbProvider);
+                ref.invalidate(fullProvider);
+              },
+              data: (_) => const SizedBox.shrink(),
+            )
+          : const Center(child: InlineProgressIndicator());
+    } else {
+      final image = _image(displayBytes);
+      content = Padding(
+        padding: const EdgeInsets.all(44).h,
+        child: GestureDetector(
+          onTap: () async {
+            final bytes = fullBytes ?? await ref.read(fullProvider.future);
+            if (bytes != null) onTap?.call(bytes);
+          },
+          child: fullBytes == null
+              ? image
+              : LongPressDraggable<Uint8List>(
+                  data: fullBytes,
+                  feedback: _image(displayBytes),
+                  childWhenDragging: Opacity(opacity: 0.2, child: image),
+                  child: image,
+                ),
         ),
-        boxShadow: [
-          BoxShadow(
-            blurRadius: 24.h,
-            color: Colors.black.withValues(alpha: .05),
-            offset: Offset(0.h, 0.h),
-            spreadRadius: 0.h,
-          ),
-        ],
-      ),
-      child: AspectRatio(
-        aspectRatio: 1 / 1,
-        child: AsyncValueWidget(
-          value: ref.watch(provider),
-          refreshAction: () => ref.invalidate(provider),
-          skipLoadingOnRefresh: true,
-          data: (data) => Padding(
-            padding: const EdgeInsets.all(44).h,
-            child: GestureDetector(
-              onTap: () => onTap?.call(data),
-              child: LongPressDraggable<Uint8List>(
-                data: data!,
-                feedback: Image.memory(
-                  data,
-                  width: 120.h,
-                  height: 120.h,
-                  cacheWidth: 120.h.toInt(),
-                  cacheHeight: 120.h.toInt(),
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => Image.asset(
-                    ImageAssets.placeholder,
-                    width: 120.h,
-                    height: 120.h,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                childWhenDragging: Opacity(
-                  opacity: 0.2,
-                  child: Image.memory(
-                    data,
-                    width: 120.h,
-                    height: 120.h,
-                    cacheWidth: 120.h.toInt(),
-                    cacheHeight: 120.h.toInt(),
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => Image.asset(
-                      ImageAssets.placeholder,
-                      width: 120.h,
-                      height: 120.h,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
-                onDragUpdate: (details) => _onDragUpdate(ref, details),
-                child: Image.memory(
-                  data,
-                  width: 120.h,
-                  height: 120.h,
-                  cacheWidth: 120.h.toInt(),
-                  cacheHeight: 120.h.toInt(),
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => Image.asset(
-                    ImageAssets.placeholder,
-                    width: 120.h,
-                    height: 120.h,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              ),
-            ),
-          ),
+      );
+    }
+
+    // RepaintBoundary: kartu tidak ikut digambar ulang saat daftar digeser atau stiker lain diseret.
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: StudioColors.line, width: 1.5),
         ),
+        child: AspectRatio(aspectRatio: 1, child: content),
       ),
     );
   }

@@ -149,14 +149,40 @@ Future<List<Uint8List>> getPhotosWithFilterApplied(
   required Uint8List lutBytes,
   required List<Uint8List> imageBytesList,
 }) async {
-  final filteredPhotos = await compute(_applyLutToImagesIsolate, {
-    'lutBytes': lutBytes,
-    'imageBytesList': imageBytesList,
-    // Keep filter processing responsive on high-resolution camera originals.
-    'maxDimension': 1400,
-  });
+  return applyLutToPhotos(lutBytes: lutBytes, imageBytesList: imageBytesList);
+}
 
-  return filteredPhotos;
+/// Menerapkan LUT ke semua foto memakai hingga 2 isolate sekaligus (foto dibagi bergantian), keluaran JPEG.
+/// Dua isolate memakai ±2 inti CPU tanpa membuat memori tab melonjak (tiap isolate men-decode satu foto resolusi
+/// penuh pada satu waktu). Urutan hasil sama dengan urutan [imageBytesList].
+Future<List<Uint8List>> applyLutToPhotos({
+  required Uint8List lutBytes,
+  required List<Uint8List> imageBytesList,
+}) async {
+  final count = imageBytesList.length;
+  if (count == 0) return const [];
+
+  final workers = count < 2 ? count : 2;
+  final buckets = List.generate(workers, (_) => <int>[]);
+  for (var i = 0; i < count; i++) {
+    buckets[i % workers].add(i);
+  }
+
+  final results = List<Uint8List?>.filled(count, null);
+  await Future.wait(buckets.map((indexes) async {
+    final filtered = await compute(_applyLutToImagesIsolate, {
+      'lutBytes': lutBytes,
+      'imageBytesList': [for (final i in indexes) imageBytesList[i]],
+      // Keep filter processing responsive on high-resolution camera originals.
+      'maxDimension': 1400,
+      'format': 'jpg',
+    });
+    for (var k = 0; k < indexes.length; k++) {
+      results[indexes[k]] = filtered[k];
+    }
+  }));
+
+  return [for (final r in results) r!];
 }
 
 @riverpod
@@ -480,11 +506,11 @@ class EditingViewmodel extends _$EditingViewmodel {
 
     final selectedPhotos = state.selectedPhotos;
     final photoBytes = selectedPhotos.map((e) => e.fileBytes).toList();
-    final filteredPhotoBytes = await ref.read(
-      getPhotosWithFilterAppliedProvider(
-        lutBytes: filter,
-        imageBytesList: photoBytes,
-      ).future,
+    // Langsung tanpa provider keepAlive: provider itu menahan semua foto asli dan hasil setiap filter di memori
+    // selamanya. Cache hasil sudah ada di state (dibatasi di bawah).
+    final filteredPhotoBytes = await applyLutToPhotos(
+      lutBytes: filter,
+      imageBytesList: photoBytes,
     );
     state = state.copyWith(
       selectedFilter: filter,
@@ -496,12 +522,15 @@ class EditingViewmodel extends _$EditingViewmodel {
           .toList(),
     );
 
-    state = state.copyWith(
-      cachedFilteredSelectedPhotos: {
-        ...state.cachedFilteredSelectedPhotos,
-        filter: state.filteredSelectedPhotos!,
-      },
-    );
+    // Simpan hasil 4 filter terakhir saja (urutan penyisipan = urutan pakai); hasil penuh tiap filter besar.
+    final cache = {
+      ...state.cachedFilteredSelectedPhotos,
+      filter: state.filteredSelectedPhotos!,
+    };
+    while (cache.length > 4) {
+      cache.remove(cache.keys.first);
+    }
+    state = state.copyWith(cachedFilteredSelectedPhotos: cache);
 
     stopwatch.stop();
     debugPrint('applyFilter took ${stopwatch.elapsedMilliseconds}ms');
@@ -676,7 +705,13 @@ class EditingViewmodel extends _$EditingViewmodel {
     );
   }
 
+  /// Posisi seret stiker tidak dibaca oleh widget mana pun; dulu tiap gerakan jari menulis ulang seluruh state
+  /// editor (puluhan kali per detik) sehingga seret stiker patah-patah. Sekarang hanya diisi bila benar berubah
+  /// secara bermakna (null = selesai menyeret).
   void setUiSelectedStickerDragPosition(Offset? position) {
+    final current = state.ui.selectedStickerDragPosition;
+    if (position != null && current != null) return;
+    if (position == null && current == null) return;
     state = state.copyWith(
       ui: state.ui.copyWith(
         selectedStickerDragPosition: position,

@@ -27,7 +27,7 @@ class StickerList extends ConsumerWidget {
     if (categoryId <= 0) {
       return ref.watch(getStickerCategoriesProvider).when(
             data: (categories) => categories.isEmpty
-                ? const ErrorMessage(message: 'Data is unavailable.')
+                ? const ErrorMessage(message: 'Data belum tersedia.')
                 : const Center(child: CircularProgressIndicator()),
             error: (error, _) => ErrorMessage(message: error.toString()),
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -131,7 +131,7 @@ class _PaginatedStickerListState extends ConsumerState<_PaginatedStickerList> {
   @override
   Widget build(BuildContext context) {
     if (_items.isEmpty && !_isLoading) {
-      return ErrorMessage(message: _error ?? 'Data is unavailable.');
+      return ErrorMessage(message: _error ?? 'Data belum tersedia.');
     }
 
     return Column(
@@ -143,7 +143,8 @@ class _PaginatedStickerListState extends ConsumerState<_PaginatedStickerList> {
                   onRefresh: () => _loadPage(_currentPage),
                   child: HorizontalGalleryView(
                     clipBehavior: Clip.none,
-                    cacheExtent: 0,
+                    // Siapkan kartu di luar layar agar tidak muncul tiba-tiba (patah-patah) saat digeser.
+                    cacheExtent: 600,
                     separator: SizedBox.square(dimension: 15.h),
                     photos: _items
                         .map(
@@ -158,7 +159,7 @@ class _PaginatedStickerListState extends ConsumerState<_PaginatedStickerList> {
         ),
         if (_error != null && _items.isNotEmpty)
           Text(
-            'Failed to load stickers: $_error',
+            'Stiker gagal dimuat: $_error',
             textAlign: TextAlign.center,
           ),
         if (_isLoading && _items.isNotEmpty) const InlineProgressIndicator(),

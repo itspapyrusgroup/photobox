@@ -25,7 +25,8 @@ final getDocumentThumbnailProvider =
   final cacheKey = '$objectPath.w$documentThumbnailWidth';
   final cached = await getDocumentFromCache(cacheKey);
   if (cached != null) {
-    if (img.decodeImage(cached) != null) return cached;
+    // Cukup cek tanda tangan format (cepat); decode penuh di isolate UI membuat daftar patah-patah.
+    if (img.findDecoderForData(cached) != null) return cached;
     debugPrint('[doc] removing invalid cached thumbnail for $objectPath');
     await removeDocumentFromCache(cacheKey);
   }
@@ -55,7 +56,7 @@ final getDocumentThumbnailProvider =
     );
   }
 
-  if (img.decodeImage(res.bodyBytes) == null) {
+  if (img.findDecoderForData(res.bodyBytes) == null) {
     throw StateError('Invalid image data returned for background thumbnail.');
   }
   await saveDocumentToCache(cacheKey, res.bodyBytes);

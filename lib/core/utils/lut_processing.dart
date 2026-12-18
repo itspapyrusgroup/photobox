@@ -10,10 +10,14 @@ List<Uint8List> applyLutToImages(Map<String, Object> parameters) {
   final lutBytes = parameters['lutBytes']! as Uint8List;
   final imageBytes = parameters['imageBytesList']! as List<Uint8List>;
   final maxDimension = parameters['maxDimension'] as int?;
+  // 'jpg' = keluaran JPEG (jauh lebih cepat dienkode dan ±8x lebih kecil daripada PNG, cukup untuk foto);
+  // bawaan PNG (tanpa kehilangan) dipertahankan untuk pemanggil lain dan tes.
+  final jpeg = parameters['format'] == 'jpg';
   final lut = _parseLut(lutBytes);
 
   return imageBytes
-      .map((bytes) => _applyLut(lut, bytes, maxDimension: maxDimension))
+      .map((bytes) =>
+          _applyLut(lut, bytes, maxDimension: maxDimension, jpeg: jpeg))
       .toList();
 }
 
@@ -92,7 +96,12 @@ _CubeLut _parseCubeLut(Uint8List bytes) {
   return _CubeLut(size: size, values: values);
 }
 
-Uint8List _applyLut(_CubeLut lut, Uint8List bytes, {int? maxDimension}) {
+Uint8List _applyLut(
+  _CubeLut lut,
+  Uint8List bytes, {
+  int? maxDimension,
+  bool jpeg = false,
+}) {
   final decodeTimer = Stopwatch()..start();
   var image = img.decodeImage(bytes);
   if (image == null) throw const FormatException('Unsupported image data.');
@@ -135,12 +144,16 @@ Uint8List _applyLut(_CubeLut lut, Uint8List bytes, {int? maxDimension}) {
     order: img.ChannelOrder.rgba,
   );
   final encodeTimer = Stopwatch()..start();
-  final result = Uint8List.fromList(img.encodePng(filteredImage));
+  final result = Uint8List.fromList(
+    jpeg
+        ? img.encodeJpg(filteredImage, quality: 92)
+        : img.encodePng(filteredImage),
+  );
   encodeTimer.stop();
   debugPrint(
     '[filter] decode+resize ${decodeTimer.elapsedMilliseconds}ms, '
     'lut ${filterTimer.elapsedMilliseconds}ms, '
-    'png ${encodeTimer.elapsedMilliseconds}ms, '
+    'encode ${encodeTimer.elapsedMilliseconds}ms, '
     '${image.width}x${image.height}, ${result.length} bytes',
   );
   return result;
