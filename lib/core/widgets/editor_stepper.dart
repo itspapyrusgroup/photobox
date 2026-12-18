@@ -58,7 +58,7 @@ class _EditorStepperState extends ConsumerState<EditorStepper> {
     return Row(spacing: 20.h, children: children);
   }
 
-  Icon _buildArrow() {
+  Widget _buildArrow() {
     return Container(width: 28.h, height: 2.h, color: StudioColors.muted);
   }
 }
