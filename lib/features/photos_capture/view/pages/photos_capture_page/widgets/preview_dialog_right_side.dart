@@ -85,7 +85,11 @@ class PreviewDialogRightSide extends ConsumerWidget {
       children: [
         Expanded(
           child: Center(
-            child: PreviewTimer(seconds: remainingPreviewSeconds),
+            // Angka sisa waktu ikut mengecil bila ruang kolom ini tidak cukup (tidak menimpa tombol di bawahnya).
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: PreviewTimer(seconds: remainingPreviewSeconds),
+            ),
           ),
         ),
         SizedBox(height: 30.h),
