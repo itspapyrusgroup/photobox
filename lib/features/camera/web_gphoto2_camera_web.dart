@@ -4,7 +4,10 @@ import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 @JS('webGPhoto2.connect')
-external JSPromise<JSAny?> _connectCamera();
+external JSPromise<JSObject> _connectCamera();
+
+@JS('webGPhoto2.connectWithPicker')
+external JSPromise<JSObject> _connectCameraWithPicker();
 
 @JS('webGPhoto2.disconnect')
 external JSPromise<JSAny?> _disconnectCamera();
@@ -13,7 +16,7 @@ external JSPromise<JSAny?> _disconnectCamera();
 external JSPromise<JSObject> _captureImage();
 
 @JS('webGPhoto2.capturePreview')
-external JSPromise<JSObject> _capturePreview();
+external JSPromise<JSUint8Array> _capturePreview();
 
 @JS('webGPhoto2.choosePhotosDirectory')
 external JSPromise<JSObject> _choosePhotosDirectory();
@@ -58,8 +61,11 @@ class WebGPhoto2CameraSetting {
 class WebGPhoto2Camera {
   const WebGPhoto2Camera();
 
-  Future<void> connect() async {
-    await _connectCamera().toDart;
+  Future<bool> connect({bool requestUsbPicker = false}) async {
+    final result =
+        await (requestUsbPicker ? _connectCameraWithPicker() : _connectCamera())
+            .toDart;
+    return (result['mode'] as JSString).toDart != 'needs-picker';
   }
 
   Future<void> disconnect() async {
@@ -77,9 +83,7 @@ class WebGPhoto2Camera {
   }
 
   Future<Uint8List> capturePreview() async {
-    final result = await _capturePreview().toDart;
-    final encoded = result['base64'] as JSString;
-    return base64Decode(encoded.toDart);
+    return (await _capturePreview().toDart).toDart;
   }
 
   Future<List<WebGPhoto2CameraSetting>> getSettings() async {

@@ -21,7 +21,9 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
     with WidgetsBindingObserver {
   bool _isConnectingWebCamera = false;
   bool _webPreviewIsRunning = false;
+  int _webPreviewGeneration = 0;
   Uint8List? _webPreviewBytes;
+  String? _webCameraError;
   // CameraController? _controller;
   // final List<File> _capturedImages = [];
   // bool _isCameraInitialized = false;
@@ -33,12 +35,19 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _initializeApp();
+    if (isWebPlatform) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !ref.read(webGPhoto2CameraConnectedProvider)) {
+          unawaited(_connectWebCamera());
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _webPreviewIsRunning = false;
+    _stopWebPreview();
     // ref.read(photosCaptureViewmodelProvider.notifier).disposeCamera();
     super.dispose();
   }
@@ -131,15 +140,22 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
 
   Widget _buildWebGPhoto2Camera() {
     final isConnected = ref.watch(webGPhoto2CameraConnectedProvider);
+    final isCameraBusy = ref.watch(photosCaptureViewmodelProvider.select(
+      (state) => state.isCapturing || state.isPreviewing,
+    ));
     ref.listen(webGPhoto2CameraConnectedProvider, (_, isConnected) {
       if (isConnected) {
-        _startWebPreview();
+        if (!isCameraBusy) _startWebPreview();
       } else {
-        _webPreviewIsRunning = false;
+        _stopWebPreview();
         _webPreviewBytes = null;
       }
     });
-    if (isConnected) _startWebPreview();
+    if (isConnected && !isCameraBusy) {
+      _startWebPreview();
+    } else {
+      _stopWebPreview();
+    }
 
     return ColoredBox(
       color: Colors.black,
@@ -154,38 +170,54 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
                   gaplessPlayback: true,
                 )
           : Center(
-              child: FilledButton.icon(
-                onPressed: _isConnectingWebCamera ? null : _connectWebCamera,
-                icon: _isConnectingWebCamera
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.usb),
-                label: Text(
-                  _isConnectingWebCamera ? 'Menyambungkan...' : 'Sambungkan kamera',
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_isConnectingWebCamera)
+                    const CircularProgressIndicator(color: Colors.white)
+                  else
+                    FilledButton.icon(
+                      onPressed: () =>
+                          _connectWebCamera(requestUsbPicker: true),
+                      icon: const Icon(Icons.usb),
+                      label: const Text('Pilih kamera'),
+                    ),
+                  if (_isConnectingWebCamera) ...[
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Menyambungkan kamera...',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ],
+                  if (_webCameraError != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _webCameraError!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ],
+                ],
               ),
             ),
     );
   }
 
-  Future<void> _connectWebCamera() async {
+  Future<void> _connectWebCamera({bool requestUsbPicker = false}) async {
+    if (_isConnectingWebCamera) return;
     setState(() => _isConnectingWebCamera = true);
     try {
       const camera = WebGPhoto2Camera();
-      await camera.connect();
-      if (mounted) {
+      final connected =
+          await camera.connect(requestUsbPicker: requestUsbPicker);
+      if (mounted && connected) {
         ref.read(webGPhoto2CameraConnectedProvider.notifier).state = true;
       }
     } catch (error, stackTrace) {
       debugPrint('[WebUSB camera] Connection failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal menyambungkan kamera: $error')),
-        );
+        setState(() => _webCameraError = 'Gagal menyambungkan kamera: $error');
       }
     } finally {
       if (mounted) setState(() => _isConnectingWebCamera = false);
@@ -195,21 +227,41 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
   void _startWebPreview() {
     if (_webPreviewIsRunning) return;
     _webPreviewIsRunning = true;
-    unawaited(_updateWebPreviewContinuously());
+    final generation = ++_webPreviewGeneration;
+    unawaited(_updateWebPreviewContinuously(generation));
   }
 
-  Future<void> _updateWebPreviewContinuously() async {
-    while (_webPreviewIsRunning && mounted) {
+  void _stopWebPreview() {
+    _webPreviewIsRunning = false;
+    _webPreviewGeneration++;
+  }
+
+  Future<void> _updateWebPreviewContinuously(int generation) async {
+    while (_webPreviewIsRunning &&
+        generation == _webPreviewGeneration &&
+        mounted) {
+      final frameTimer = Stopwatch()..start();
+      var failed = false;
       try {
         final bytes = await const WebGPhoto2Camera().capturePreview();
         if (mounted &&
             _webPreviewIsRunning &&
+            generation == _webPreviewGeneration &&
             ref.read(webGPhoto2CameraConnectedProvider)) {
           setState(() => _webPreviewBytes = bytes);
         }
       } catch (_) {
-        // Avoid a tight retry loop if the camera temporarily has no preview.
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        // Back off after a camera failure to avoid repeated USB/CPU work.
+        failed = true;
+      }
+      // Target 15 fps. Wait only for the remaining frame interval so a slow
+      // camera operation does not add another fixed delay to every frame.
+      final elapsed = frameTimer.elapsed;
+      final frameDelay = failed
+          ? const Duration(milliseconds: 500)
+          : const Duration(milliseconds: 67) - elapsed;
+      if (frameDelay > Duration.zero) {
+        await Future<void>.delayed(frameDelay);
       }
     }
   }

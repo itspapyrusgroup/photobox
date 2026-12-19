@@ -46,8 +46,7 @@ class _EnvironmentConfigurationsFormState
     _deviceIpController.text = env.deviceIp;
     _bffApiUrlController.text = env.bffApiUrl;
     _bffApiKeyController.text = env.bffApiKey;
-    _cameraApiUrlController.text =
-        isWebPlatform ? Uri.base.origin : env.cameraApiUrl;
+    _cameraApiUrlController.text = env.cameraApiUrl;
     _cameraApiKeyController.text = env.cameraApiKey;
     _photosPathController.text = env.photosPath;
     _cloudPhotos = env.cloudPhotos;
@@ -347,15 +346,18 @@ class _EnvironmentConfigurationsFormState
                 autovalidateMode: AutovalidateMode.onUserInteraction,
               ),
               _photosPathField(),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Simpan foto di cloud'),
-                subtitle: const Text(
-                  'Foto diunggah ke server lewat BFF (S3) dan dibaca dari sana, '
-                  'tanpa Local Server. Matikan untuk cabang yang masih memakai Local Server.',
+              Material(
+                color: Colors.transparent,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Simpan foto di cloud'),
+                  subtitle: const Text(
+                    'Foto diunggah ke server lewat BFF (S3) dan dibaca dari sana, '
+                    'tanpa Local Server. Matikan untuk cabang yang masih memakai Local Server.',
+                  ),
+                  value: _cloudPhotos,
+                  onChanged: (v) => setState(() => _cloudPhotos = v),
                 ),
-                value: _cloudPhotos,
-                onChanged: (v) => setState(() => _cloudPhotos = v),
               ),
             ],
           ),

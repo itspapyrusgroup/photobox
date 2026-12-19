@@ -6,65 +6,13 @@ class WebConfigurationAccessButton extends StatelessWidget {
   const WebConfigurationAccessButton({super.key});
 
   Future<void> _requestAccess(BuildContext context) async {
-    final codeController = TextEditingController();
-    var hasError = false;
-
     final authorized = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Configuration access'),
-          content: TextField(
-            controller: codeController,
-            autofocus: true,
-            obscureText: true,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: 'Access code',
-              errorText: hasError ? 'Incorrect code' : null,
-            ),
-            onSubmitted: (_) => _submit(
-              dialogContext,
-              codeController,
-              setDialogState,
-              (value) => hasError = value,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => _submit(
-                dialogContext,
-                codeController,
-                setDialogState,
-                (value) => hasError = value,
-              ),
-              child: const Text('Continue'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => const _ConfigurationAccessDialog(),
     );
 
-    codeController.dispose();
     if (authorized == true && context.mounted) {
       context.pushNamed(AppPaths.configurations.path);
-    }
-  }
-
-  void _submit(
-    BuildContext context,
-    TextEditingController controller,
-    StateSetter setDialogState,
-    ValueChanged<bool> setError,
-  ) {
-    if (controller.text == '232946') {
-      Navigator.of(context).pop(true);
-    } else {
-      setDialogState(() => setError(true));
     }
   }
 
@@ -85,5 +33,59 @@ class WebConfigurationAccessButton extends StatelessWidget {
             ),
           ),
         ),
+      );
+}
+
+class _ConfigurationAccessDialog extends StatefulWidget {
+  const _ConfigurationAccessDialog();
+
+  @override
+  State<_ConfigurationAccessDialog> createState() =>
+      _ConfigurationAccessDialogState();
+}
+
+class _ConfigurationAccessDialogState
+    extends State<_ConfigurationAccessDialog> {
+  final _codeController = TextEditingController();
+  bool _hasError = false;
+
+  void _submit() {
+    if (_codeController.text == '232946') {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() => _hasError = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Configuration access'),
+        content: TextField(
+          controller: _codeController,
+          autofocus: true,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: 'Access code',
+            errorText: _hasError ? 'Incorrect code' : null,
+          ),
+          onSubmitted: (_) => _submit(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: _submit,
+            child: const Text('Continue'),
+          ),
+        ],
       );
 }

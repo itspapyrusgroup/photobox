@@ -292,4 +292,4 @@ class DedicatedCameraRepository {
 }
 
 String _cameraApiUrl(String configuredUrl) =>
-    isWebPlatform ? Uri.base.origin : configuredUrl;
+    configuredUrl;

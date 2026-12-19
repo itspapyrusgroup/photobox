@@ -127,10 +127,27 @@ class SystemStatusRepository {
 
     try {
       if (type == NetworkType.internet) {
-        final res = await appHttp
-            .get(Uri.parse('https://connectivitycheck.gstatic.com/generate_204'))
-            .timeout(const Duration(seconds: 5));
-        isConnected = res.statusCode == 204;
+        if (kIsWeb) {
+          // Browsers cannot read the cross-origin generate_204 response unless
+          // that service opts into CORS. Check the BFF used by the web flow.
+          final bffApiUrl =
+              _ref.read(configurationsNotifierProvider).environment.bffApiUrl;
+          if (bffApiUrl.isNotEmpty) {
+            final res = await appHttp
+                .head(Uri.parse(bffApiUrl))
+                .timeout(const Duration(seconds: 5));
+            isConnected = res.statusCode < 500;
+          }
+        } else {
+          final res = await appHttp
+              .get(
+                Uri.parse(
+                  'https://connectivitycheck.gstatic.com/generate_204',
+                ),
+              )
+              .timeout(const Duration(seconds: 5));
+          isConnected = res.statusCode == 204;
+        }
       } else {
         final bffApiUrl =
             _ref.read(configurationsNotifierProvider).environment.bffApiUrl;

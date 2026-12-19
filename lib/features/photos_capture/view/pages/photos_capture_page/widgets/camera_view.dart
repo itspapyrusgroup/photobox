@@ -146,12 +146,16 @@ class CameraView extends ConsumerWidget {
       fit: StackFit.expand,
       children: [
         isWebPlatform
-            ? const Positioned.fill(child: CameraViewfinder())
-            : useDedicatedCamera
-                ? const DedicatedCameraViewfinder()
-                : isLinuxGPhoto2CameraAvailable
-                    ? const LinuxGPhoto2Viewfinder()
-                    : const Center(child: CameraViewfinder()),
+            ? const Positioned.fill(
+                child: RepaintBoundary(child: CameraViewfinder()),
+              )
+            : RepaintBoundary(
+                child: useDedicatedCamera
+                    ? const DedicatedCameraViewfinder()
+                    : isLinuxGPhoto2CameraAvailable
+                        ? const LinuxGPhoto2Viewfinder()
+                        : const Center(child: CameraViewfinder()),
+              ),
         if (showCaptureCountdown)
           Center(child: CameraTimer(seconds: remainingCaptureSeconds)),
         // Kilatan blitz setiap kali foto mulai diambil.

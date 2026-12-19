@@ -99,8 +99,10 @@ class _WebCameraConnectionStatusState
 
     try {
       const camera = WebGPhoto2Camera();
-      await camera.connect();
-      ref.read(webGPhoto2CameraConnectedProvider.notifier).state = true;
+      final connected = await camera.connect(requestUsbPicker: true);
+      if (connected) {
+        ref.read(webGPhoto2CameraConnectedProvider.notifier).state = true;
+      }
     } catch (error, stackTrace) {
       debugPrint('[WebUSB camera] Connection failed: $error');
       debugPrintStack(stackTrace: stackTrace);

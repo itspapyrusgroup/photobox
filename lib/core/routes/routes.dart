@@ -136,13 +136,13 @@ GoRouter goRouter(Ref ref) {
         builder: (_, __) => const CustomerHomePage(),
         routes: [
           GoRoute(
-            path: AppPaths.chooseProduct.goRoute,
+            path: AppPaths.chooseProduct.goRoute.substring(1),
             name: AppPaths.chooseProduct.path,
             builder: (_, __) => const ChooseProductPage(),
             pageBuilder: GoTransitions.slide.toTop.call,
             routes: [
               GoRoute(
-                path: AppPaths.orderPackageStatus.goRoute,
+                path: AppPaths.orderPackageStatus.goRoute.substring(1),
                 name: AppPaths.orderPackageStatus.path,
                 builder: (_, state) {
                   final statusString =
@@ -165,7 +165,7 @@ GoRouter goRouter(Ref ref) {
             ],
           ),
           GoRoute(
-            path: AppPaths.prePhotosCaptureQrCodeScan.goRoute,
+            path: AppPaths.prePhotosCaptureQrCodeScan.goRoute.substring(1),
             name: AppPaths.prePhotosCaptureQrCodeScan.path,
             builder: (_, state) {
               final transactionCode =
@@ -176,49 +176,49 @@ GoRouter goRouter(Ref ref) {
             },
             routes: [
               GoRoute(
-                path: AppPaths.photosCapture.goRoute,
+                path: AppPaths.photosCapture.goRoute.substring(1),
                 name: AppPaths.photosCapture.path,
                 builder: (_, __) => const PhotosCapturePage(),
               ),
             ],
           ),
           GoRoute(
-            path: AppPaths.preEditingQrCodeScan.goRoute,
+            path: AppPaths.preEditingQrCodeScan.goRoute.substring(1),
             name: AppPaths.preEditingQrCodeScan.path,
             builder: (_, __) => const PreEditingQrCodeScanPage(),
             routes: [
               GoRoute(
-                path: AppPaths.choosePhotos.goRoute,
+                path: AppPaths.choosePhotos.goRoute.substring(1),
                 name: AppPaths.choosePhotos.path,
                 builder: (_, __) => const ChoosePhotosPage(),
                 routes: [
                   GoRoute(
-                    path: AppPaths.editStudio.goRoute,
+                    path: AppPaths.editStudio.goRoute.substring(1),
                     name: AppPaths.editStudio.path,
                     builder: (_, __) => const EditStudioPage(),
                   ),
                   GoRoute(
-                    path: AppPaths.chooseFilter.goRoute,
+                    path: AppPaths.chooseFilter.goRoute.substring(1),
                     name: AppPaths.chooseFilter.path,
                     builder: (_, __) => const ChooseFilterPage(),
                   ),
                   GoRoute(
-                    path: AppPaths.chooseLayout.goRoute,
+                    path: AppPaths.chooseLayout.goRoute.substring(1),
                     name: AppPaths.chooseLayout.path,
                     builder: (_, __) => const ChooseLayoutPage(),
                   ),
                   GoRoute(
-                    path: AppPaths.chooseBackground.goRoute,
+                    path: AppPaths.chooseBackground.goRoute.substring(1),
                     name: AppPaths.chooseBackground.path,
                     builder: (_, __) => const ChooseBackgroundPage(),
                   ),
                   GoRoute(
-                    path: AppPaths.chooseStickers.goRoute,
+                    path: AppPaths.chooseStickers.goRoute.substring(1),
                     name: AppPaths.chooseStickers.path,
                     builder: (_, __) => const ChooseStickersPage(),
                   ),
                   GoRoute(
-                    path: AppPaths.review.goRoute,
+                    path: AppPaths.review.goRoute.substring(1),
                     name: AppPaths.review.path,
                     builder: (_, __) => const ReviewPage(),
                   ),
@@ -247,7 +247,7 @@ GoRouter goRouter(Ref ref) {
         pageBuilder: GoTransitions.slide.toTop.call,
         routes: [
           GoRoute(
-            path: AppPaths.printingInstruction.goRoute,
+            path: AppPaths.printingInstruction.goRoute.substring(1),
             name: AppPaths.printingInstruction.path,
             builder: (_, __) => const PrintingInstructionPage(),
           ),

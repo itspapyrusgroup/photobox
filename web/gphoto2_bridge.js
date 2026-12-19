@@ -4,6 +4,8 @@ let camera;
 let photosDirectoryHandle;
 let mediaStream;
 let mediaVideo;
+let previewCanvas;
+let previewCanvasContext;
 
 const cameraSettingTerms = [
   'iso', 'aperture', 'f-number', 'shutter', 'exposure', 'whitebalance',
@@ -38,6 +40,7 @@ function getCameraSettings(config) {
 }
 
 async function connectBrowserCamera() {
+  if (mediaStream && mediaVideo) return;
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('This browser does not support camera access. Use a current browser over HTTPS or localhost.');
   }
@@ -50,6 +53,21 @@ async function connectBrowserCamera() {
   mediaVideo.playsInline = true;
   mediaVideo.srcObject = mediaStream;
   await mediaVideo.play();
+}
+
+async function connectWebUsbCamera(allowPicker) {
+  if (camera) return { mode: 'webusb' };
+
+  const authorizedDevices = await navigator.usb.getDevices();
+  if (authorizedDevices.length === 0) {
+    if (!allowPicker) return { mode: 'needs-picker' };
+    await Camera.showPicker();
+  }
+
+  const selectedCamera = new Camera();
+  await selectedCamera.connect();
+  camera = selectedCamera;
+  return { mode: 'webusb' };
 }
 
 async function captureBrowserCameraImage() {
@@ -67,6 +85,61 @@ async function captureBrowserCameraImage() {
     0.95,
   ));
   return new File([blob], `browser-camera-${Date.now()}.jpg`, { type: 'image/jpeg' });
+}
+
+async function captureBrowserCameraPreview() {
+  if (!mediaVideo) throw new Error('Connect to a camera before capturing.');
+  if (!mediaVideo.videoWidth || !mediaVideo.videoHeight) {
+    await new Promise((resolve) => mediaVideo.addEventListener('loadeddata', resolve, { once: true }));
+  }
+  const maxDimension = 960;
+  const scale = Math.min(
+    1,
+    maxDimension / Math.max(mediaVideo.videoWidth, mediaVideo.videoHeight),
+  );
+  const width = Math.round(mediaVideo.videoWidth * scale);
+  const height = Math.round(mediaVideo.videoHeight * scale);
+  const canvas = getPreviewCanvas(width, height);
+  previewCanvasContext.drawImage(mediaVideo, 0, 0, width, height);
+  return new Promise((resolve, reject) => canvas.toBlob(
+    (result) => result ? resolve(result) : reject(new Error('Could not capture a preview frame.')),
+    'image/jpeg',
+    0.72,
+  ));
+}
+
+function getPreviewCanvas(width, height) {
+  if (!previewCanvas) {
+    previewCanvas = document.createElement('canvas');
+    previewCanvasContext = previewCanvas.getContext('2d', { alpha: false });
+  }
+  if (previewCanvas.width !== width || previewCanvas.height !== height) {
+    previewCanvas.width = width;
+    previewCanvas.height = height;
+  }
+  return previewCanvas;
+}
+
+async function resizePreviewBlob(image) {
+  const bitmap = await createImageBitmap(image);
+  try {
+    const maxDimension = 960;
+    const scale = Math.min(
+      1,
+      maxDimension / Math.max(bitmap.width, bitmap.height),
+    );
+    const width = Math.round(bitmap.width * scale);
+    const height = Math.round(bitmap.height * scale);
+    const canvas = getPreviewCanvas(width, height);
+    previewCanvasContext.drawImage(bitmap, 0, 0, width, height);
+    return await new Promise((resolve, reject) => canvas.toBlob(
+      (result) => result ? resolve(result) : reject(new Error('Could not resize a preview frame.')),
+      'image/jpeg',
+      0.76,
+    ));
+  } finally {
+    bitmap.close();
+  }
 }
 
 async function blobToBase64(image) {
@@ -161,12 +234,15 @@ window.webGPhoto2 = {
       await connectBrowserCamera();
       return { mode: 'browser' };
     }
+    return connectWebUsbCamera(false);
+  },
+  async connectWithPicker() {
+    if (!navigator.usb || !globalThis.crossOriginIsolated) {
+      await connectBrowserCamera();
+      return { mode: 'browser' };
+    }
     try {
-      await Camera.showPicker();
-      const selectedCamera = new Camera();
-      await selectedCamera.connect();
-      camera = selectedCamera;
-      return { mode: 'webusb' };
+      return await connectWebUsbCamera(true);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (/access denied|securityerror/i.test(message)) {
@@ -191,9 +267,9 @@ window.webGPhoto2 = {
   },
   async capturePreview() {
     const image = camera
-      ? await camera.capturePreviewAsBlob()
-      : await captureBrowserCameraImage();
-    return { base64: await blobToBase64(image) };
+      ? await resizePreviewBlob(await camera.capturePreviewAsBlob())
+      : await captureBrowserCameraPreview();
+    return new Uint8Array(await image.arrayBuffer());
   },
   async getCameraSettings() {
     if (!camera) return JSON.stringify([]);

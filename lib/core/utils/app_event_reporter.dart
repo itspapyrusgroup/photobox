@@ -75,6 +75,9 @@ class AppEventReporter {
 
   /// Dipanggil setelah konfigurasi termuat: kirim alasan berhenti sebelumnya dan event yang tertunda.
   Future<void> start() async {
+    // Endpoint app-events belum dipakai oleh aplikasi web.
+    if (kIsWeb) return;
+
     var exitRecords = 'tidak didukung';
     try {
       await _restorePending();
@@ -219,6 +222,10 @@ class AppEventReporter {
   }
 
   void _enqueue(Map<String, Object?> event) {
+    // Error handler tetap terpasang di web untuk perilaku Flutter bawaan,
+    // tetapi event tidak perlu diantrekan atau dikirim ke BFF.
+    if (kIsWeb) return;
+
     _queue.add(event);
     if (_queue.length > maxPending) {
       _queue.removeRange(0, _queue.length - maxPending);
