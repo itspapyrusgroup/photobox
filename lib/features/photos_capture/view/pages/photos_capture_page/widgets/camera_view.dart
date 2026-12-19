@@ -79,17 +79,21 @@ class CameraView extends ConsumerWidget {
 
     final isIntegratedCameraReady = ref.watch(photosCaptureViewmodelProvider
         .select((v) => v.camController?.value.isInitialized == true));
+    final isWindowsEdsdkCameraConnected = isWindowsPlatform
+        ? ref.watch(windowsEdsdkCameraConnectedProvider)
+        : false;
     final linuxCameraStatus =
         isLinuxPlatform ? ref.watch(linuxGPhoto2CameraStatusProvider) : null;
     final isLinuxGPhoto2CameraAvailable =
         linuxCameraStatus?.valueOrNull == true;
-    final isDedicatedCameraAvailable = isWebPlatform
+    final isDedicatedCameraAvailable = isWebPlatform || isWindowsPlatform
         ? null
         : ref.watch(
             getDedicatedCameraStatusProvider.select((v) => v.valueOrNull));
     final isWebGPhoto2CameraConnected =
         ref.watch(webGPhoto2CameraConnectedProvider);
     final useDedicatedCamera = !isWebPlatform &&
+        !isWindowsPlatform &&
         !isLinuxGPhoto2CameraAvailable &&
         isDedicatedCameraAvailable == true;
 
@@ -106,6 +110,7 @@ class CameraView extends ConsumerWidget {
 
     if (!isWebPlatform &&
         !isLinuxPlatform &&
+        !isWindowsPlatform &&
         isDedicatedCameraAvailable == null) {
       return const Center(
         child: FullscreenProgressIndicator(
@@ -128,7 +133,8 @@ class CameraView extends ConsumerWidget {
     }
 
     final canTakePhoto = !isPhotosQuotaReached &&
-        (isLinuxGPhoto2CameraAvailable ||
+        (isWindowsEdsdkCameraConnected ||
+            isLinuxGPhoto2CameraAvailable ||
             useDedicatedCamera ||
             (isWebPlatform
                 ? isWebGPhoto2CameraConnected
@@ -145,7 +151,7 @@ class CameraView extends ConsumerWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        isWebPlatform
+        isWebPlatform || isWindowsPlatform
             ? const Positioned.fill(
                 child: RepaintBoundary(child: CameraViewfinder()),
               )

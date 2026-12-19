@@ -19,6 +19,7 @@ import 'package:papyrusphotobox/features/camera/linux_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/camera/repositories/dedicated_camera_repository.dart';
 import 'package:papyrusphotobox/features/camera/viewmodel/camera_viewmodel.dart';
 import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
+import 'package:papyrusphotobox/features/camera/windows_edsdk_camera.dart';
 import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
 import 'package:papyrusphotobox/features/editing/repositories/cloud_photo_repository.dart';
 import 'package:papyrusphotobox/features/photos_capture/model/photos_capture_viewmodel_state_model.dart';
@@ -26,6 +27,7 @@ import 'package:papyrusphotobox/features/photos_capture/viewmodel/local_session_
 import 'package:papyrusphotobox/features/system_status/repository/system_status_repository.dart';
 import 'package:papyrusphotobox/features/system_status/viewmodel/system_status_viewmodel.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:path/path.dart' as p;
 
 part 'photos_capture_viewmodel.g.dart';
 
@@ -57,6 +59,7 @@ Future<PhotoFileModel?> getPhotoBytes(Ref ref, String? filePath) async {
 }
 
 final webGPhoto2CameraConnectedProvider = StateProvider<bool>((ref) => false);
+final windowsEdsdkCameraConnectedProvider = StateProvider<bool>((ref) => false);
 final captureErrorProvider = StateProvider<String?>((ref) => null);
 
 final linuxGPhoto2CameraStatusProvider =
@@ -133,7 +136,7 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
   }
 
   void startCameraListener() {
-    if (isLinuxPlatform || isWebPlatform) return;
+    if (isLinuxPlatform || isWebPlatform || isWindowsPlatform) return;
     ref.listen(getCameraStatusProvider, (_, next) {
       if (next.isLoading) return;
       if (next.hasError) {
@@ -305,14 +308,14 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
 
     var bytes = image.bytes;
     if (_cameraRotation.degrees != 0) {
-      final rotated = _cameraRotation.degrees == 90 ||
-              _cameraRotation.degrees == 270
-          ? await image_utils.rotateImageToPortrait(
-              bytes,
-              _cameraRotation.degrees,
-              sourceExtension: extension,
-            )
-          : await image_utils.rotateImage(bytes, _cameraRotation.degrees);
+      final rotated =
+          _cameraRotation.degrees == 90 || _cameraRotation.degrees == 270
+              ? await image_utils.rotateImageToPortrait(
+                  bytes,
+                  _cameraRotation.degrees,
+                  sourceExtension: extension,
+                )
+              : await image_utils.rotateImage(bytes, _cameraRotation.degrees);
       if (rotated == null) {
         throw StateError('Could not rotate the captured camera image.');
       }
@@ -384,6 +387,43 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     return photo;
   }
 
+  Future<PhotoPathModel> _takePhotoWithWindowsEdsdkCamera() async {
+    final image = await const WindowsEdsdkCamera().captureImage();
+    var extension = image.filename.split('.').last.toLowerCase();
+    if (!{'jpg', 'jpeg', 'png'}.contains(extension)) {
+      throw UnsupportedError(
+        'Set the Canon camera image quality to JPEG before capturing.',
+      );
+    }
+
+    var bytes = image.bytes;
+    if (_cameraRotation.degrees != 0) {
+      final rotated =
+          _cameraRotation.degrees == 90 || _cameraRotation.degrees == 270
+              ? await image_utils.rotateImageToPortrait(
+                  bytes,
+                  _cameraRotation.degrees,
+                  sourceExtension: extension,
+                )
+              : await image_utils.rotateImage(bytes, _cameraRotation.degrees);
+      if (rotated == null) {
+        throw StateError('Could not rotate the captured Canon image.');
+      }
+      bytes = rotated;
+      if (_cameraRotation.degrees == 180) extension = 'png';
+    }
+
+    final photosPath =
+        ref.read(photosFolderProvider(state.transaction.transactionCode));
+    final filename =
+        '${state.transaction.transactionCode}_${state.capturedPhotoPaths.length}';
+    final directory = Directory(photosPath);
+    await directory.create(recursive: true);
+    final file = File(p.join(directory.absolute.path, '$filename.$extension'));
+    await file.writeAsBytes(bytes, flush: true);
+    return PhotoPathModel(filePath: file.absolute.path);
+  }
+
   Future<void> capture() async {
     if (!state.isSessionActive) return;
     if (state.isPhotosQuotaReached) return;
@@ -402,13 +442,15 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
         !useLinuxGPhoto2Camera &&
         ref.read(getDedicatedCameraStatusProvider).valueOrNull == true;
 
-    final newPhotoPaths = useLinuxGPhoto2Camera
-        ? await _takePhotoWithLinuxGPhoto2Camera()
-        : useDedicatedCamera
-            ? await _takePhotoWithDedicatedCamera()
-            : isWebPlatform
-                ? await _takePhotoWithWebGPhoto2Camera()
-                : const PhotoPathModel(filePath: '');
+    final newPhotoPaths = isWindowsPlatform
+        ? await _takePhotoWithWindowsEdsdkCamera()
+        : useLinuxGPhoto2Camera
+            ? await _takePhotoWithLinuxGPhoto2Camera()
+            : useDedicatedCamera
+                ? await _takePhotoWithDedicatedCamera()
+                : isWebPlatform
+                    ? await _takePhotoWithWebGPhoto2Camera()
+                    : const PhotoPathModel(filePath: '');
 
     if (newPhotoPaths == null) return;
 
@@ -485,10 +527,10 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
 
   bool get _isInternetConnected =>
       ref
-              .read(networkStatusViewmodelProvider(NetworkType.internet))
-              .valueOrNull
-              ?.isConnected ==
-          true;
+          .read(networkStatusViewmodelProvider(NetworkType.internet))
+          .valueOrNull
+          ?.isConnected ==
+      true;
 
   void recaptureLastPhoto() {
     if (!state.isSessionActive) return;

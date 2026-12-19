@@ -8,6 +8,7 @@ import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator.dart'
 import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture_viewmodel.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
+import 'package:papyrusphotobox/features/camera/windows_edsdk_camera.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class CameraViewfinder extends ConsumerStatefulWidget {
@@ -20,10 +21,12 @@ class CameraViewfinder extends ConsumerStatefulWidget {
 class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
     with WidgetsBindingObserver {
   bool _isConnectingWebCamera = false;
+  bool _isConnectingWindowsCamera = false;
   bool _webPreviewIsRunning = false;
   int _webPreviewGeneration = 0;
   Uint8List? _webPreviewBytes;
   String? _webCameraError;
+  String? _windowsCameraError;
   // CameraController? _controller;
   // final List<File> _capturedImages = [];
   // bool _isCameraInitialized = false;
@@ -39,6 +42,13 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !ref.read(webGPhoto2CameraConnectedProvider)) {
           unawaited(_connectWebCamera());
+        }
+      });
+    }
+    if (isWindowsPlatform) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !ref.read(windowsEdsdkCameraConnectedProvider)) {
+          unawaited(_connectWindowsCamera());
         }
       });
     }
@@ -61,7 +71,7 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
   // }
 
   Future<void> _initializeApp() async {
-    if (isWebPlatform) return;
+    if (isWebPlatform || isWindowsPlatform) return;
     // final isInitialized = ref
     //         .read(photosCaptureViewmodelProvider.)
     //         .camController
@@ -100,6 +110,7 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
   @override
   Widget build(BuildContext context) {
     if (isWebPlatform) return _buildWebGPhoto2Camera();
+    if (isWindowsPlatform) return _buildWindowsEdsdkCamera();
     // final canCapture = ref.watch(
     //   photosCaptureViewmodelProvider.select((v) => !v.isPhotosQuotaReached),
     // );
@@ -136,6 +147,89 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
       aspectRatio: aspectRatio,
       child: CameraPreview(camController),
     );
+  }
+
+  Widget _buildWindowsEdsdkCamera() {
+    final isConnected = ref.watch(windowsEdsdkCameraConnectedProvider);
+    final isCameraBusy = ref.watch(photosCaptureViewmodelProvider.select(
+      (state) => state.isCapturing || state.isPreviewing,
+    ));
+    ref.listen(windowsEdsdkCameraConnectedProvider, (_, connected) {
+      if (connected && !isCameraBusy) {
+        _startWindowsPreview();
+      } else {
+        _stopWebPreview();
+        if (!connected) _webPreviewBytes = null;
+      }
+    });
+    if (isConnected && !isCameraBusy) {
+      _startWindowsPreview();
+    } else {
+      _stopWebPreview();
+    }
+
+    return ColoredBox(
+      color: Colors.black,
+      child: isConnected
+          ? _webPreviewBytes == null
+              ? const Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                )
+              : Image.memory(
+                  _webPreviewBytes!,
+                  width: double.infinity,
+                  height: double.infinity,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                )
+          : Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_isConnectingWindowsCamera)
+                    const CircularProgressIndicator(color: Colors.white)
+                  else
+                    FilledButton.icon(
+                      onPressed: _connectWindowsCamera,
+                      icon: const Icon(Icons.camera_alt),
+                      label: const Text('Hubungkan kamera Canon'),
+                    ),
+                  if (_isConnectingWindowsCamera) ...[
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Menyambungkan kamera Canon...',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ],
+                  if (_windowsCameraError != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _windowsCameraError!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+
+  Future<void> _connectWindowsCamera() async {
+    if (_isConnectingWindowsCamera) return;
+    setState(() => _isConnectingWindowsCamera = true);
+    try {
+      await const WindowsEdsdkCamera().connect();
+      if (mounted) {
+        ref.read(windowsEdsdkCameraConnectedProvider.notifier).state = true;
+      }
+    } catch (error, stackTrace) {
+      debugPrint('[Canon EDSDK] Connection failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (mounted) setState(() => _windowsCameraError = '$error');
+    } finally {
+      if (mounted) setState(() => _isConnectingWindowsCamera = false);
+    }
   }
 
   Widget _buildWebGPhoto2Camera() {
@@ -234,6 +328,40 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
   void _stopWebPreview() {
     _webPreviewIsRunning = false;
     _webPreviewGeneration++;
+  }
+
+  void _startWindowsPreview() {
+    if (_webPreviewIsRunning) return;
+    _webPreviewIsRunning = true;
+    final generation = ++_webPreviewGeneration;
+    unawaited(_updateWindowsPreviewContinuously(generation));
+  }
+
+  Future<void> _updateWindowsPreviewContinuously(int generation) async {
+    while (_webPreviewIsRunning &&
+        generation == _webPreviewGeneration &&
+        mounted) {
+      final frameTimer = Stopwatch()..start();
+      var failed = false;
+      try {
+        final bytes = await const WindowsEdsdkCamera().capturePreview();
+        if (mounted &&
+            _webPreviewIsRunning &&
+            generation == _webPreviewGeneration &&
+            ref.read(windowsEdsdkCameraConnectedProvider)) {
+          setState(() => _webPreviewBytes = bytes);
+        }
+      } catch (error) {
+        failed = true;
+        debugPrint('[Canon EDSDK] Liveview frame failed: $error');
+      }
+      final frameDelay = failed
+          ? const Duration(milliseconds: 500)
+          : const Duration(milliseconds: 67) - frameTimer.elapsed;
+      if (frameDelay > Duration.zero) {
+        await Future<void>.delayed(frameDelay);
+      }
+    }
   }
 
   Future<void> _updateWebPreviewContinuously(int generation) async {

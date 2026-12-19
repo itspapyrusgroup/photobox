@@ -62,6 +62,10 @@ class _PhotosCapturePageState extends ConsumerState<PhotosCapturePage> {
       return _capturePageWithBackButton(capturePage);
     }
 
+    if (isWindowsPlatform) {
+      return _capturePageWithBackButton(capturePage);
+    }
+
     final provider = getCameraStatusProvider;
 
     return PageWrapper(
