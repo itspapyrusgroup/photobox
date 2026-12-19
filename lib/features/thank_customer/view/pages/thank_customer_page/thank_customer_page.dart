@@ -188,13 +188,15 @@ class _ThankCustomerPageState extends ConsumerState<ThankCustomerPage> {
                           child: Text('${i + 1}',
                               style: StudioText.display(26.h)),
                         ),
-                        Text(
+                        Flexible(
+                          child: Text(
                           step,
                           style: StudioText.body(
                             22.h,
                             weight: FontWeight.w700,
                             color: StudioColors.ink,
                           ),
+                        ),
                         ),
                       ],
                     ),

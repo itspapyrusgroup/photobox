@@ -5,13 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/app.dart';
 import 'package:papyrusphotobox/core/utils/app_event_reporter.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/providers/shared_prefs_notifier.dart';
 import 'package:papyrusphotobox/core/widgets/app_initialization_error.dart';
 import 'package:papyrusphotobox/core/widgets/app_initialization_pending.dart';
+import 'package:papyrusphotobox/core/widgets/adaptive_screen_util.dart';
 import 'package:papyrusphotobox/core/widgets/app_initializer.dart';
 import 'package:papyrusphotobox/features/choose_branch/viewmodel/auth_viewmodel.dart';
 import 'package:papyrusphotobox/features/camera/linux_gphoto2_http_server.dart';
@@ -39,14 +39,8 @@ Future<void> main() async {
   // Pasang sedini mungkin agar error saat inisialisasi juga tercatat.
   final appEvents = AppEventReporter(container)..installErrorHandlers();
   appEventReporter = appEvents;
-  final app = ScreenUtilInit(
-    designSize: const Size(1194, 834), // iPad Pro 11"
-    rebuildFactor: (old, data) {
-      // Only rebuild when window height changes because we only use [.h] in the app.
-      final windowHeightChanged = old.size.height != data.size.height;
-      return windowHeightChanged;
-    },
-    fontSizeResolver: FontSizeResolvers.height,
+  // Skala layar menyesuaikan orientasi: landscape 1194x834 (iPad Pro 11"), portrait berdasarkan lebar.
+  final app = AdaptiveScreenUtil(
     child: AppInitializer(
       silentFuture: () => _initSystemMonitoring(container, appEvents),
       future: () => _initialization(container),

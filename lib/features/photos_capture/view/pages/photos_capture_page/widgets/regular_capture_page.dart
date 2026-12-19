@@ -61,8 +61,9 @@ class _PreviewCapturedPhotoDialog extends StatelessWidget {
       child: BaseDialog(
         children: [
           SizedBox(
-            width: isLandscape ? 1206.h : MediaQuery.sizeOf(context).width.h,
-            height: isLandscape ? 800.h : MediaQuery.sizeOf(context).height.h,
+            // Portrait: sebesar layar (tanpa `.h`; skala tinggi membuat dialog lebih besar dari layar dan terpotong).
+            width: isLandscape ? 1206.h : MediaQuery.sizeOf(context).width,
+            height: isLandscape ? 800.h : MediaQuery.sizeOf(context).height,
             child: const _PreviewCapturedPhotoBody(),
           )
         ],

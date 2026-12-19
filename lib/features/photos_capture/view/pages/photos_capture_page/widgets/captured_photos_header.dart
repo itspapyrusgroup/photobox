@@ -18,9 +18,12 @@ class CapturedPhotosHeader extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(30, 30, 30, 0).h,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.start,
+      // Wrap: bila lebar layar tidak cukup (portrait), chip waktu turun ke baris berikutnya, tidak terpotong.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.start,
+        spacing: 16.h,
+        runSpacing: 12.h,
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
