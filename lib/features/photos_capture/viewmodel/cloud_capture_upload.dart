@@ -42,10 +42,10 @@ Future<Either<Failure, int>> uploadCapturedPhotosToCloud(
 
   final capture = ref.read(photosCaptureViewmodelProvider);
   final txId = transactionId ?? capture.transaction.transactionId;
-  final paths = (localPaths ??
-          capture.capturedPhotoPaths.map((p) => p.filePath).toList())
-      .where((p) => p.trim().isNotEmpty)
-      .toList();
+  final paths =
+      (localPaths ?? capture.capturedPhotoPaths.map((p) => p.filePath).toList())
+          .where((p) => p.trim().isNotEmpty)
+          .toList();
   debugPrint('[cloud] foto sesi tidak-kosong=${paths.length}');
   // Mode cloud tanpa foto = ada yang salah. Jangan dianggap sukses: status tidak boleh maju ke EDIT_PHOTO tanpa foto.
   if (paths.isEmpty) return Left(AppFailure('No captured photos to upload'));
@@ -113,7 +113,8 @@ Future<Either<Failure, int>> uploadCapturedPhotosToCloud(
               .toList(),
         ),
       );
-  debugPrint('[cloud] photos/submit: ${submitted.fold((l) => 'GAGAL ${l.message}', (_) => 'OK')}');
+  debugPrint(
+      '[cloud] photos/submit: ${submitted.fold((l) => 'GAGAL ${l.message}', (_) => 'OK')}');
   return submitted.map((_) => paths.length);
 }
 
@@ -222,9 +223,9 @@ Future<Either<Failure, int>> uploadLocalTransactionPhotosToCloud(
     return submitted.map((_) => paths.length);
   }
 
-  if (!isLinuxPlatform) {
+  if (!isLinuxPlatform && !isWindowsPlatform) {
     return Left(
-        AppFailure('Upload folder lokal hanya tersedia di Linux dan Web.'));
+        AppFailure('Upload folder lokal tidak tersedia di platform ini.'));
   }
 
   final env = ref.read(configurationsNotifierProvider).environment;
@@ -411,10 +412,10 @@ Future<void> startBackgroundCloudUpload(
   // Salin data sesi SEKARANG (sinkron); percobaan ulang tidak boleh membaca state yang mungkin sudah direset.
   final capture = container.read(photosCaptureViewmodelProvider);
   final txId = transactionId ?? capture.transaction.transactionId;
-  final statePaths = (localPaths ??
-          capture.capturedPhotoPaths.map((p) => p.filePath).toList())
-      .where((p) => p.trim().isNotEmpty)
-      .toList();
+  final statePaths =
+      (localPaths ?? capture.capturedPhotoPaths.map((p) => p.filePath).toList())
+          .where((p) => p.trim().isNotEmpty)
+          .toList();
   container.read(cloudUploadFailureProvider.notifier).state = null;
 
   final job = () async {
@@ -422,10 +423,12 @@ Future<void> startBackgroundCloudUpload(
     // gagal). Dalam kasus itu, pakai isi folder foto transaksi sebagai sumber kebenaran.
     final paths = await resolveSessionPhotoPaths(
       statePaths: statePaths,
-      folderResolver: () => container.read(photosFolderProvider(transactionCode)),
+      folderResolver: () =>
+          container.read(photosFolderProvider(transactionCode)),
     );
     if (statePaths.isEmpty && paths.isNotEmpty) {
-      debugPrint('[cloud] state foto kosong; memakai ${paths.length} foto dari folder disk');
+      debugPrint(
+          '[cloud] state foto kosong; memakai ${paths.length} foto dari folder disk');
     }
     String lastError = 'Photo upload failed';
     for (var attempt = 1; attempt <= 4; attempt++) {
@@ -442,18 +445,21 @@ Future<void> startBackgroundCloudUpload(
         // terunggah dilewati pada percobaan berikutnya.
         if (statusRes.isRight()) return;
         lastError = statusRes.fold((l) => l.message, (_) => lastError);
-        debugPrint('[cloud] status EDIT_PHOTO gagal (percobaan $attempt/4): $lastError');
+        debugPrint(
+            '[cloud] status EDIT_PHOTO gagal (percobaan $attempt/4): $lastError');
         await Future.delayed(Duration(seconds: attempt * 2));
         continue;
       }
       lastError = res.fold((l) => l.message, (_) => lastError);
-      debugPrint('[cloud] unggah latar belakang gagal (percobaan $attempt/4): $lastError');
+      debugPrint(
+          '[cloud] unggah latar belakang gagal (percobaan $attempt/4): $lastError');
       // 413 (foto terlalu besar) tidak akan berhasil dengan diulang.
       if (lastError.contains('413')) break;
       await Future.delayed(Duration(seconds: attempt * 2));
     }
     // Menyerah: status TIDAK diubah; beri tahu operator agar bisa mencoba lagi (lihat layar terima kasih).
-    container.read(cloudUploadFailureProvider.notifier).state = CloudUploadFailure(
+    container.read(cloudUploadFailureProvider.notifier).state =
+        CloudUploadFailure(
       message: lastError,
       transactionCode: transactionCode,
       transactionId: txId,

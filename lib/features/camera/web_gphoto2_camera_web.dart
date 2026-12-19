@@ -3,23 +3,13 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
-@JS('webGPhoto2.connect')
-external JSPromise<JSObject> _connectCamera();
-
-@JS('webGPhoto2.connectWithPicker')
-external JSPromise<JSObject> _connectCameraWithPicker();
-
-@JS('webGPhoto2.disconnect')
-external JSPromise<JSAny?> _disconnectCamera();
-
-@JS('webGPhoto2.captureImage')
-external JSPromise<JSObject> _captureImage();
-
-@JS('webGPhoto2.capturePreview')
-external JSPromise<JSUint8Array> _capturePreview();
+import 'package:http/http.dart' as http;
 
 @JS('webGPhoto2.choosePhotosDirectory')
 external JSPromise<JSObject> _choosePhotosDirectory();
+
+@JS('window.showDirectoryPicker')
+external JSAny? get _showDirectoryPicker;
 
 @JS('webGPhoto2.savePhotoLocally')
 external JSPromise<JSAny?> _savePhotoLocally(
@@ -27,12 +17,6 @@ external JSPromise<JSAny?> _savePhotoLocally(
   JSString filename,
   JSString encodedBytes,
 );
-
-@JS('webGPhoto2.getCameraSettings')
-external JSPromise<JSString> _getCameraSettings();
-
-@JS('webGPhoto2.setCameraSetting')
-external JSPromise<JSAny?> _setCameraSetting(JSString name, JSString value);
 
 class WebGPhoto2CameraSetting {
   const WebGPhoto2CameraSetting({
@@ -61,34 +45,56 @@ class WebGPhoto2CameraSetting {
 class WebGPhoto2Camera {
   const WebGPhoto2Camera();
 
+  bool get supportsPhotosDirectoryPicker => _showDirectoryPicker != null;
+
+  Uri _endpoint(String path) => Uri(
+        scheme: Uri.base.scheme == 'https' ? 'https' : 'http',
+        host: '127.0.0.1',
+        port: 8083,
+        path: path,
+      );
+
   Future<bool> connect({bool requestUsbPicker = false}) async {
-    final result =
-        await (requestUsbPicker ? _connectCameraWithPicker() : _connectCamera())
-            .toDart;
-    return (result['mode'] as JSString).toDart != 'needs-picker';
+    final response = await http.get(_endpoint('/api/camera/status'));
+    if (response.statusCode != 200) {
+      throw StateError('EDSDK service returned HTTP ${response.statusCode}.');
+    }
+    final status = jsonDecode(response.body) as Map<String, dynamic>;
+    if (status['connected'] != true) {
+      throw StateError(status['error'] as String? ?? 'Canon camera not found.');
+    }
+    return true;
   }
 
   Future<void> disconnect() async {
-    await _disconnectCamera().toDart;
+    // The local EDSDK service keeps the camera session open for the next page.
   }
 
   Future<({Uint8List bytes, String filename})> captureImage() async {
-    final result = await _captureImage().toDart;
-    final encoded = result['base64'] as JSString;
-    final filename = result['filename'] as JSString;
+    final response = await http.post(_endpoint('/api/camera/capture'));
+    if (response.statusCode != 200) {
+      throw StateError('EDSDK capture failed: ${response.body}');
+    }
     return (
-      bytes: base64Decode(encoded.toDart),
-      filename: filename.toDart,
+      bytes: response.bodyBytes,
+      filename: response.headers['x-camera-filename'] ?? 'capture.jpg',
     );
   }
 
   Future<Uint8List> capturePreview() async {
-    return (await _capturePreview().toDart).toDart;
+    final response = await http.get(_endpoint('/api/camera/preview'));
+    if (response.statusCode != 200) {
+      throw StateError('EDSDK preview failed: ${response.body}');
+    }
+    return response.bodyBytes;
   }
 
   Future<List<WebGPhoto2CameraSetting>> getSettings() async {
-    final json = (await _getCameraSettings().toDart).toDart;
-    final values = jsonDecode(json) as List<dynamic>;
+    final response = await http.get(_endpoint('/api/camera/settings'));
+    if (response.statusCode != 200) {
+      throw StateError('Could not read EDSDK settings: ${response.body}');
+    }
+    final values = jsonDecode(response.body) as List<dynamic>;
     return values.map((value) {
       final setting = value as Map<String, dynamic>;
       return WebGPhoto2CameraSetting(
@@ -106,7 +112,14 @@ class WebGPhoto2Camera {
   }
 
   Future<void> setSetting({required String name, required String value}) async {
-    await _setCameraSetting(name.toJS, value.toJS).toDart;
+    final response = await http.post(
+      _endpoint('/api/camera/settings'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'name': name, 'value': value}),
+    );
+    if (response.statusCode != 200) {
+      throw StateError('Could not update EDSDK setting: ${response.body}');
+    }
   }
 
   Future<String> choosePhotosDirectory() async {

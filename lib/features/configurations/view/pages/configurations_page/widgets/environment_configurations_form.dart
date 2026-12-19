@@ -117,18 +117,28 @@ class _EnvironmentConfigurationsFormState
       return;
     }
 
-    final folderPath = isWebPlatform
-        ? _webActiveTransactionPhotoFolder(container)
-        : await _chooseLocalPhotosFolder();
-    if (!mounted || folderPath == null) return;
-
     setState(() => _isRetryingCloudUpload = true);
     try {
       await pendingCloudUpload;
-      final result = await uploadLocalTransactionPhotosToCloud(
-        container,
-        folderPath: folderPath,
-      );
+      final savedFailure = container.read(cloudUploadFailureProvider);
+      final folderPath = savedFailure != null
+          ? null
+          : isWebPlatform || isWindowsPlatform
+              ? _activeTransactionPhotoFolder(container)
+              : await _chooseLocalPhotosFolder();
+      if (!mounted || (savedFailure == null && folderPath == null)) {
+        return;
+      }
+      final result = savedFailure != null
+          ? await uploadCapturedPhotosToCloud(
+              container,
+              transactionId: savedFailure.transactionId,
+              localPaths: savedFailure.localPaths,
+            )
+          : await uploadLocalTransactionPhotosToCloud(
+              container,
+              folderPath: folderPath!,
+            );
       if (!mounted) return;
       var uploadedCount = 0;
       final failure = result.fold((failure) => failure, (count) {
@@ -143,10 +153,11 @@ class _EnvironmentConfigurationsFormState
         return;
       }
 
-      final transactionCode = container
-          .read(photoboothWorkflowViewmodelProvider)
-          .transaction
-          .transactionCode;
+      final transactionCode = savedFailure?.transactionCode ??
+          container
+              .read(photoboothWorkflowViewmodelProvider)
+              .transaction
+              .transactionCode;
       final statusUpdate = await container
           .read(photoboothWorkflowRepositoryProvider)
           .updateNextStatus(
@@ -170,6 +181,9 @@ class _EnvironmentConfigurationsFormState
           ),
         ),
       );
+      if (statusUpdate.isRight()) {
+        container.read(cloudUploadFailureProvider.notifier).state = null;
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -220,7 +234,7 @@ class _EnvironmentConfigurationsFormState
     return null;
   }
 
-  String? _webActiveTransactionPhotoFolder(ProviderContainer container) {
+  String? _activeTransactionPhotoFolder(ProviderContainer container) {
     final transactionCode = container
         .read(photoboothWorkflowViewmodelProvider)
         .transaction
@@ -228,7 +242,7 @@ class _EnvironmentConfigurationsFormState
         .trim();
     if (transactionCode.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Transaksi aktif tidak tersedia di Web.')),
+        const SnackBar(content: Text('Transaksi aktif tidak tersedia.')),
       );
       return null;
     }
@@ -236,9 +250,11 @@ class _EnvironmentConfigurationsFormState
   }
 
   Widget _photosPathField() {
+    final canBrowsePhotosPath =
+        isWebPlatform && const WebGPhoto2Camera().supportsPhotosDirectoryPicker;
     final field = MyTextField(
       controller: _photosPathController,
-      readOnly: isWebPlatform,
+      readOnly: canBrowsePhotosPath,
       label: const Text('Photos Path'),
       showRequiredIndicator: true,
       hintText: isWebPlatform
@@ -254,6 +270,7 @@ class _EnvironmentConfigurationsFormState
       },
     );
     if (!isWebPlatform) return field;
+    if (!canBrowsePhotosPath) return field;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,

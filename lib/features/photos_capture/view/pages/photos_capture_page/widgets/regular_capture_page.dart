@@ -121,6 +121,7 @@ class _ImageForPortrait extends ConsumerWidget {
             data: (data) => Image.memory(
               data!.fileBytes,
               height: 785.h,
+              cacheHeight: 1600,
               fit: BoxFit.contain,
               frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                 if (frame != null) {
@@ -165,6 +166,7 @@ class _ImageForLandscape extends ConsumerWidget {
               data: (data) => Image.memory(
                 data!.fileBytes,
                 height: 785.h,
+                cacheHeight: 1600,
                 fit: BoxFit.contain,
                 frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                   if (frame != null) {

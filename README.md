@@ -95,59 +95,43 @@ fvm flutter pub get
 fvm flutter run -d windows
 ```
 
-## Web DSLR capture
+## Web DSLR capture with Canon EDSDK
 
-The web build uses [`web-gphoto2`](https://github.com/GoogleChromeLabs/web-gphoto2)
-to capture JPEG or PNG photos from supported DSLR cameras over USB in browsers
-that support WebUSB and cross-origin isolation (such as Chrome and Edge). Other
-browsers use the standard browser camera permission (`getUserMedia`) to capture
-from an available webcam. DSLR controls such as ISO and shutter speed require
-the WebUSB path. Camera access requires HTTPS or localhost. The Flutter
-development server adds the cross-origin isolation headers required by
-WebAssembly through `web_dev_config.yaml`; deployed web servers must provide the same headers. Port
-8080 runs the local camera API for storing captured photos and can proxy the
-Flutter development server, but it is not required just to connect a DSLR.
+The web app uses a local Canon EDSDK service instead of browser USB access. The
+camera must be connected to the same computer that runs the browser and the
+service. The service listens on `127.0.0.1:8083`; the web app and photo API are
+served through `127.0.0.1:8080`.
 
-Start the camera API:
+On Windows, install Visual Studio 2022 with the **Desktop development with C++**
+workload, CMake, Node.js, and FVM. On Linux, install CMake, a C++17 compiler,
+Node.js, FVM, and the EDSDK runtime dependencies (`libusb-1.0-0` and `libudev1`).
+The supplied EDSDK binaries support Windows x64 and Linux x64/ARM64.
 
-```bash
-npm ci
-npm run sync:web-gphoto2
-npm run serve:camera-api
-```
-
-In another terminal, run Flutter's web server on port 8081:
+From the project folder, start everything with one command:
 
 ```bash
-fvm flutter run -d web-server --web-hostname 127.0.0.1 --web-port 8081
+npm run web:edsdk
 ```
 
-Open `http://127.0.0.1:8081` to use the Flutter app directly and connect the
-DSLR from the **Camera** settings page. Opening `http://127.0.0.1:8080` instead
-uses the proxy and makes the camera API available on the app's origin for photo
-uploads. Compatibility depends on the camera's PTP support and USB driver.
-**Photos Path** must be a relative folder name, such as
-`photobox`; files are stored under `web-photos/` by default. Set
-`PHOTOBOX_WEB_PHOTOS_DIR` before starting `npm run serve:camera-api` to choose
-another storage directory. Port 8080 must be available.
+The launcher fetches Flutter packages, builds the native bridge, and starts the
+EDSDK service, photo API, and Flutter web server. Open
+`http://127.0.0.1:8080`. Keep the camera set to JPEG image quality for capture.
+Use Ctrl+C to stop the services. The browser still uses its folder picker only
+for the optional extra local copy; photo uploads and the main capture workflow
+use the local photo API.
 
-To run a release web build with the camera API, run
-these commands from the project folder:
+To build and serve the optimized release web app with the same local EDSDK
+service, use:
 
 ```bash
-npm ci
-npm run sync:web-gphoto2
-fvm flutter build web --release
+npm run web:edsdk -- --release
 ```
 
-Start `node server-web.mjs` in one terminal; it serves `build/web` on port
-8082. In another terminal, set `FLUTTER_WEB_PORT` to `8082` and run
-`npm run serve:camera-api` (in PowerShell, first run
-`$env:FLUTTER_WEB_PORT = "8082"`). Open `http://127.0.0.1:8080`; this proxy
-provides the photo upload and preview APIs on the same origin as the web app.
-The Photos Path **Browse** button optionally selects a browser-accessible local
-folder. Captures are stored through the web photo API for the app workflow;
-when browser folder access is available, the app also saves a local copy there.
+This local EDSDK mode requires the browser and camera service on the same
+computer; it does not provide remote camera access to a hosted web app.
+
+Port 8080 must be available. `PHOTOBOX_WEB_PHOTOS_DIR` can select a different
+directory for saved photos.
 
 To create an optimized release build:
 

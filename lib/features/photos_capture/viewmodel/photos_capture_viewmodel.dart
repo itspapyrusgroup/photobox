@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:camera/camera.dart';
 import 'package:papyrusphotobox/core/utils/app_event_reporter.dart';
 import 'package:flutter/foundation.dart';
@@ -24,12 +25,13 @@ import 'package:papyrusphotobox/features/configurations/viewmodel/configurations
 import 'package:papyrusphotobox/features/editing/repositories/cloud_photo_repository.dart';
 import 'package:papyrusphotobox/features/photos_capture/model/photos_capture_viewmodel_state_model.dart';
 import 'package:papyrusphotobox/features/photos_capture/viewmodel/local_session_photos.dart';
-import 'package:papyrusphotobox/features/system_status/repository/system_status_repository.dart';
-import 'package:papyrusphotobox/features/system_status/viewmodel/system_status_viewmodel.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:path/path.dart' as p;
 
 part 'photos_capture_viewmodel.g.dart';
+
+String? _capturedPhotoPreviewPath;
+Uint8List? _capturedPhotoPreviewBytes;
 
 @riverpod
 Future<List<String>> getImageList(Ref ref, String folderPath) async {
@@ -41,6 +43,14 @@ Future<List<String>> getImageList(Ref ref, String folderPath) async {
 @riverpod
 Future<PhotoFileModel?> getPhotoBytes(Ref ref, String? filePath) async {
   if (filePath == null) return null;
+
+  if (_capturedPhotoPreviewPath == filePath &&
+      _capturedPhotoPreviewBytes != null) {
+    return PhotoFileModel(
+      filePath: filePath,
+      fileBytes: _capturedPhotoPreviewBytes!,
+    );
+  }
 
   // Foto booth tersimpan di disk PC ini: baca langsung, jangan lewat Camera API URL di Configurations. Bila URL itu
   // salah/tak terjangkau (mis. https), pratinjau dan daftar foto kosong padahal foto tetap terunggah ke cloud.
@@ -371,19 +381,23 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
               fileExtension: extension,
             );
     final photo = result.fold((failure) => throw failure, (photo) => photo);
+    _capturedPhotoPreviewPath = photo.filePath;
+    _capturedPhotoPreviewBytes = bytes;
 
-    // The same-origin Camera API is the Web equivalent of Linux's configured
-    // photo folder and is required for preview and the later S3 upload. A
-    // browser-selected folder is only an optional extra copy.
-    try {
-      await const WebGPhoto2Camera().savePhotoLocally(
-        path: photosPath,
-        filename: '$filename.$extension',
-        bytes: bytes,
-      );
-    } catch (error) {
-      debugPrint('[Web camera] Optional local copy was skipped: $error');
-    }
+    // The camera API copy above is the durable local copy. A browser-selected
+    // directory is optional; copy it after capture returns so it cannot delay
+    // showing the captured frame.
+    unawaited(Future<void>(() async {
+      try {
+        await const WebGPhoto2Camera().savePhotoLocally(
+          path: photosPath,
+          filename: '$filename.$extension',
+          bytes: bytes,
+        );
+      } catch (error) {
+        debugPrint('[Web camera] Optional local copy was skipped: $error');
+      }
+    }));
     return photo;
   }
 
@@ -427,11 +441,6 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
   Future<void> capture() async {
     if (!state.isSessionActive) return;
     if (state.isPhotosQuotaReached) return;
-    if (!_isInternetConnected) {
-      throw StateError(
-        'Internet terputus. Sambungkan internet sebelum mengambil foto.',
-      );
-    }
 
     _captureToPreviewStopwatch = Stopwatch()..start();
     _captureTimingPhotoPath = null;
@@ -479,11 +488,6 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     if (!state.isSessionActive) return;
     if (state.isCaptureCountdownRunning) return;
     if (state.isPhotosQuotaReached) return;
-    if (!_isInternetConnected) {
-      ref.read(captureErrorProvider.notifier).state =
-          'Internet terputus. Sambungkan internet sebelum mengambil foto.';
-      return;
-    }
 
     ref.read(captureErrorProvider.notifier).state = null;
     _currentCaptureTimerSeconds = state.captureTimerSeconds;
@@ -524,13 +528,6 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
       }
     });
   }
-
-  bool get _isInternetConnected =>
-      ref
-          .read(networkStatusViewmodelProvider(NetworkType.internet))
-          .valueOrNull
-          ?.isConnected ==
-      true;
 
   void recaptureLastPhoto() {
     if (!state.isSessionActive) return;

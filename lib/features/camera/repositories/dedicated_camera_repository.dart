@@ -291,5 +291,18 @@ class DedicatedCameraRepository {
   }
 }
 
-String _cameraApiUrl(String configuredUrl) =>
-    configuredUrl;
+String _cameraApiUrl(String configuredUrl) {
+  if (!isWebPlatform) return configuredUrl;
+
+  final configuredUri = Uri.tryParse(configuredUrl);
+  final appUri = Uri.base;
+  final isConfiguredLoopback = configuredUri != null &&
+      const {'127.0.0.1', 'localhost', '::1'}.contains(configuredUri.host) &&
+      configuredUri.port == LinuxGPhoto2HttpServer.port;
+  if (isConfiguredLoopback &&
+      appUri.port == LinuxGPhoto2HttpServer.port &&
+      const {'127.0.0.1', 'localhost', '::1'}.contains(appUri.host)) {
+    return appUri.replace(path: '', query: null, fragment: null).toString();
+  }
+  return configuredUrl;
+}

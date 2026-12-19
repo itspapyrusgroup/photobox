@@ -4,6 +4,7 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
+    "web:edsdk": "node scripts/run-web-edsdk.mjs",
     "sync:web-gphoto2": "node scripts/copy-web-gphoto2.mjs",
     "serve:camera-api": "node scripts/serve-camera-api.mjs"
   },

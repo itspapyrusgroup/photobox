@@ -117,7 +117,7 @@ class _CameraExposureSettingsState extends State<CameraExposureSettings> {
         children: [
           const Expanded(
             child:
-                Text('This camera does not expose ISO or exposure controls.'),
+                Text('This camera does not expose adjustable camera controls.'),
           ),
           IconButton(onPressed: _loadSettings, icon: const Icon(Icons.refresh)),
         ],

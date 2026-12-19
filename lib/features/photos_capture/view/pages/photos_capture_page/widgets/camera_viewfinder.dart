@@ -273,8 +273,8 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
                     FilledButton.icon(
                       onPressed: () =>
                           _connectWebCamera(requestUsbPicker: true),
-                      icon: const Icon(Icons.usb),
-                      label: const Text('Pilih kamera'),
+                      icon: const Icon(Icons.camera_alt),
+                      label: const Text('Hubungkan kamera Canon'),
                     ),
                   if (_isConnectingWebCamera) ...[
                     const SizedBox(height: 12),
@@ -308,7 +308,7 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
         ref.read(webGPhoto2CameraConnectedProvider.notifier).state = true;
       }
     } catch (error, stackTrace) {
-      debugPrint('[WebUSB camera] Connection failed: $error');
+      debugPrint('[Canon EDSDK web] Connection failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
         setState(() => _webCameraError = 'Gagal menyambungkan kamera: $error');

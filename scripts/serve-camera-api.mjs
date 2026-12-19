@@ -32,6 +32,14 @@ const imageTypes = new Map([
   ['.jpeg', 'image/jpeg'],
   ['.png', 'image/png'],
 ]);
+const allowedWebOrigins = new Set([
+  'http://127.0.0.1:8080',
+  'http://localhost:8080',
+  'http://[::1]:8080',
+  'http://127.0.0.1:8081',
+  'http://localhost:8081',
+  'http://[::1]:8081',
+]);
 
 if (
   !Number.isInteger(flutterPort) ||
@@ -78,13 +86,13 @@ function sendError(response, status, message) {
 
 function validateOrigin(request) {
   const hostHeader = request.headers.host?.toLowerCase();
-  if (hostHeader !== '127.0.0.1:8080') {
-    throw Object.assign(new Error('Use 127.0.0.1:8080.'), {
+  if (!['127.0.0.1:8080', 'localhost:8080', '[::1]:8080'].includes(hostHeader)) {
+    throw Object.assign(new Error('Use localhost:8080 or 127.0.0.1:8080.'), {
       status: 403,
     });
   }
   const origin = request.headers.origin;
-  if (origin && origin !== `http://${hostHeader}`) {
+  if (origin && !allowedWebOrigins.has(origin)) {
     throw Object.assign(new Error('Cross-origin requests are not allowed.'), {
       status: 403,
     });
@@ -318,7 +326,20 @@ function proxyWebSocket(request, socket, head) {
 
 async function handle(request, response) {
   try {
+    const origin = request.headers.origin;
+    if (allowedWebOrigins.has(origin)) {
+      response.setHeader('Access-Control-Allow-Origin', origin);
+      response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      response.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept');
+      response.setHeader('Access-Control-Expose-Headers', 'x-camera-filename');
+      response.setHeader('Vary', 'Origin');
+    }
     validateOrigin(request);
+    if (request.method === 'OPTIONS') {
+      response.writeHead(204);
+      response.end();
+      return;
+    }
     const url = new URL(request.url, `http://${host}:${port}`);
     if (request.method === 'POST' && url.pathname === '/api/upload') {
       await uploadImage(url, request, response);
@@ -346,7 +367,7 @@ async function handle(request, response) {
 await mkdir(photoRoot, { recursive: true });
 photoRoot = await realpath(photoRoot);
 
-const server = createServer((request, response) => {
+const handleRequest = (request, response) => {
   void handle(request, response).catch((error) => {
     console.error('[web camera API] Request failed:', error);
     if (!response.headersSent) {
@@ -355,11 +376,22 @@ const server = createServer((request, response) => {
       response.destroy(error);
     }
   });
-});
+};
+
+const server = createServer(handleRequest);
 
 server.on('upgrade', proxyWebSocket);
 server.listen(port, host, () => {
   console.log(`Web camera API listening at http://${host}:${port}`);
   console.log(`Flutter web server proxy target: http://${host}:${flutterPort}`);
   console.log(`Web camera photos are stored under ${photoRoot}`);
+});
+
+const localhostServer = createServer(handleRequest);
+localhostServer.on('upgrade', proxyWebSocket);
+localhostServer.on('error', (error) => {
+  console.warn(`[web camera API] IPv6 localhost listener unavailable: ${error.message}`);
+});
+localhostServer.listen(port, '::1', () => {
+  console.log(`Web camera API also listening at http://[::1]:${port}`);
 });
