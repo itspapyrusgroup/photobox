@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/widgets/studio/motion.dart';
 import 'package:papyrusphotobox/core/widgets/studio/studio_text.dart';
 import 'package:papyrusphotobox/core/widgets/themed_button.dart';
@@ -58,6 +57,7 @@ class _GreetingState extends State<Greeting> {
 
   @override
   Widget build(BuildContext context) {
+    final u = studioUnit(context);
     final customerName = widget.customerName;
     final onStartButtonPressed = widget.onStartButtonPressed;
     final onBackButtonPressed = widget.onBackButtonPressed;
@@ -74,11 +74,11 @@ class _GreetingState extends State<Greeting> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Halo,', style: StudioText.body(26.h)),
-        SizedBox(height: 24.h),
+        Text('Halo,', style: StudioText.body(26 * u)),
+        SizedBox(height: 24 * u),
         Text.rich(
           textAlign: TextAlign.center,
-          style: StudioText.display(96.h),
+          style: StudioText.display(96 * u),
           TextSpan(
             children: [
               TextSpan(text: firstName),
@@ -86,18 +86,18 @@ class _GreetingState extends State<Greeting> {
             ],
           ),
         ),
-        SizedBox(height: 24.h),
+        SizedBox(height: 24 * u),
         Text(
           'Kode ditemukan. Tekan Mulai kalau sudah siap.',
           textAlign: TextAlign.center,
-          style: StudioText.body(24.h),
+          style: StudioText.body(24 * u),
         ),
-        SizedBox(height: 50.h),
+        SizedBox(height: 50 * u),
         ThemedButton.primary(
           title: 'Mulai',
           onPressed: onStartButtonPressed,
         ),
-        SizedBox(height: 16.h),
+        SizedBox(height: 16 * u),
         TextButton.icon(
           onPressed: onBackButtonPressed,
           icon: const Icon(Icons.arrow_back_rounded),

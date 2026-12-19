@@ -140,7 +140,7 @@ class _ScanningSectionState extends ConsumerState<Scanner> {
               Text(
                 'Scan QR dari WhatsApp',
                 textAlign: TextAlign.center,
-                style: StudioText.display(64.h),
+                style: StudioText.display(64 * studioUnit(context)),
               ),
               SizedBox(height: 30.h),
               if (!_scannerActive)

@@ -124,6 +124,8 @@ class _PulseRingState extends State<PulseRing>
 
     return RepaintBoundary(
       child: Stack(
+        // passthrough: bila induknya memberi lebar pasti, tombol di dalamnya ikut selebar itu.
+        fit: StackFit.passthrough,
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
@@ -404,11 +406,24 @@ class _SlowPanImageState extends State<SlowPanImage>
 }
 
 /// Potongan kertas pastel yang melayang pelan di tepi layar (dekorasi layar awal booth). Tidak menangkap sentuhan.
+/// Landscape: di tepi kiri/kanan. Portrait: hanya di empat sudut dan lebih kecil (judul memenuhi lebar layar).
 class FloatingScraps extends StatefulWidget {
   const FloatingScraps({super.key});
 
   @override
   State<FloatingScraps> createState() => _FloatingScrapsState();
+}
+
+class _Scrap {
+  const _Scrap(this.x, this.y, this.w, this.h, this.angle, this.color, this.phase);
+
+  final double x;
+  final double y;
+  final double w;
+  final double h;
+  final double angle;
+  final Color color;
+  final double phase;
 }
 
 class _FloatingScrapsState extends State<FloatingScraps>
@@ -417,22 +432,21 @@ class _FloatingScrapsState extends State<FloatingScraps>
       AnimationController(vsync: this, duration: const Duration(seconds: 8))
         ..repeat();
 
-  // Posisi pecahan (0..1) di tepi kiri/kanan agar tidak menimpa isi layar.
-  static const _scraps = <({
-    double x,
-    double y,
-    double w,
-    double h,
-    double angle,
-    Color color,
-    double phase
-  })>[
-    (x: 0.04, y: 0.14, w: 84, h: 108, angle: -0.26, color: StudioColors.pink, phase: 0.0),
-    (x: 0.10, y: 0.62, w: 64, h: 82, angle: 0.30, color: StudioColors.sky, phase: 0.25),
-    (x: 0.03, y: 0.84, w: 52, h: 66, angle: -0.12, color: StudioColors.butter, phase: 0.55),
-    (x: 0.90, y: 0.10, w: 72, h: 92, angle: 0.22, color: StudioColors.lilac, phase: 0.40),
-    (x: 0.86, y: 0.52, w: 88, h: 112, angle: -0.30, color: StudioColors.mint, phase: 0.70),
-    (x: 0.92, y: 0.82, w: 58, h: 74, angle: 0.18, color: StudioColors.rose, phase: 0.10),
+  // Posisi pecahan (0..1) di tepi kiri/kanan agar tidak menimpa isi layar (landscape).
+  static const _landscape = <_Scrap>[
+    _Scrap(0.04, 0.14, 84, 108, -0.26, StudioColors.pink, 0.0),
+    _Scrap(0.10, 0.62, 64, 82, 0.30, StudioColors.sky, 0.25),
+    _Scrap(0.03, 0.84, 52, 66, -0.12, StudioColors.butter, 0.55),
+    _Scrap(0.90, 0.10, 72, 92, 0.22, StudioColors.lilac, 0.40),
+    _Scrap(0.86, 0.52, 88, 112, -0.30, StudioColors.mint, 0.70),
+    _Scrap(0.92, 0.82, 58, 74, 0.18, StudioColors.rose, 0.10),
+  ];
+
+  static const _portrait = <_Scrap>[
+    _Scrap(0.0, 0.0, 64, 82, -0.26, StudioColors.pink, 0.0),
+    _Scrap(0.93, 0.0, 56, 72, 0.22, StudioColors.lilac, 0.40),
+    _Scrap(0.0, 0.93, 50, 64, -0.12, StudioColors.butter, 0.55),
+    _Scrap(0.93, 0.92, 58, 74, 0.18, StudioColors.mint, 0.70),
   ];
 
   @override
@@ -448,40 +462,45 @@ class _FloatingScrapsState extends State<FloatingScraps>
     return IgnorePointer(
       child: RepaintBoundary(
         child: LayoutBuilder(
-          builder: (context, constraints) => AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) {
-              final t = still ? 0.0 : _controller.value;
-              return Stack(
-                children: [
-                  for (final s in _scraps)
-                    Positioned(
-                      left: constraints.maxWidth * s.x,
-                      top: constraints.maxHeight * s.y +
-                          math.sin((t + s.phase) * 2 * math.pi) * 18,
-                      child: Transform.rotate(
-                        angle: s.angle +
-                            math.sin((t + s.phase) * 2 * math.pi) * 0.06,
-                        child: Container(
-                          width: s.w,
-                          height: s.h,
-                          decoration: BoxDecoration(
-                            color: s.color.withValues(alpha: 0.9),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.12),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
+          builder: (context, constraints) {
+            final portrait = constraints.maxHeight > constraints.maxWidth;
+            final scraps = portrait ? _portrait : _landscape;
+
+            return AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final t = still ? 0.0 : _controller.value;
+                return Stack(
+                  children: [
+                    for (final s in scraps)
+                      Positioned(
+                        left: constraints.maxWidth * s.x,
+                        top: constraints.maxHeight * s.y +
+                            math.sin((t + s.phase) * 2 * math.pi) * 14,
+                        child: Transform.rotate(
+                          angle: s.angle +
+                              math.sin((t + s.phase) * 2 * math.pi) * 0.06,
+                          child: Container(
+                            width: s.w,
+                            height: s.h,
+                            decoration: BoxDecoration(
+                              color: s.color.withValues(alpha: 0.9),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.12),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              );
-            },
-          ),
+                  ],
+                );
+              },
+            );
+          },
         ),
       ),
     );
