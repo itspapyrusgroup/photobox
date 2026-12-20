@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
+import 'package:papyrusphotobox/features/camera/edsdk_camera.dart';
 import 'package:papyrusphotobox/features/camera/linux_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
 
@@ -46,7 +47,21 @@ class _CameraExposureSettingsState extends State<CameraExposureSettings> {
                     rangeValue: setting.rangeValue,
                   ))
               .toList()
-          : (await _camera.getSettings())
+          : isWindowsPlatform
+              ? (await const EdsdkCamera().getSettings())
+                  .map((setting) => _CameraSetting(
+                        name: setting.name,
+                        label: setting.label,
+                        value: setting.value,
+                        choices: setting.choices,
+                        isRange: setting.isRange,
+                        rangeMin: setting.rangeMin,
+                        rangeMax: setting.rangeMax,
+                        rangeStep: setting.rangeStep,
+                        rangeValue: setting.rangeValue,
+                      ))
+                  .toList()
+              : (await _camera.getSettings())
               .map((setting) => _CameraSetting(
                     name: setting.name,
                     label: setting.label,
@@ -84,6 +99,9 @@ class _CameraExposureSettingsState extends State<CameraExposureSettings> {
     try {
       if (isWebPlatform) {
         await const WebGPhoto2Camera()
+            .setSetting(name: setting.name, value: value);
+      } else if (isWindowsPlatform) {
+        await const EdsdkCamera()
             .setSetting(name: setting.name, value: value);
       } else {
         await _camera.setSetting(name: setting.name, value: value);

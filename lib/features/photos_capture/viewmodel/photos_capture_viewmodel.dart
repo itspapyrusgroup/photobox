@@ -20,7 +20,7 @@ import 'package:papyrusphotobox/features/camera/linux_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/camera/repositories/dedicated_camera_repository.dart';
 import 'package:papyrusphotobox/features/camera/viewmodel/camera_viewmodel.dart';
 import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
-import 'package:papyrusphotobox/features/camera/windows_edsdk_camera.dart';
+import 'package:papyrusphotobox/features/camera/edsdk_camera.dart';
 import 'package:papyrusphotobox/features/configurations/viewmodel/configurations_viewmodel.dart';
 import 'package:papyrusphotobox/features/editing/repositories/cloud_photo_repository.dart';
 import 'package:papyrusphotobox/features/photos_capture/model/photos_capture_viewmodel_state_model.dart';
@@ -69,7 +69,7 @@ Future<PhotoFileModel?> getPhotoBytes(Ref ref, String? filePath) async {
 }
 
 final webGPhoto2CameraConnectedProvider = StateProvider<bool>((ref) => false);
-final windowsEdsdkCameraConnectedProvider = StateProvider<bool>((ref) => false);
+final edsdkCameraConnectedProvider = StateProvider<bool>((ref) => false);
 final captureErrorProvider = StateProvider<String?>((ref) => null);
 
 final linuxGPhoto2CameraStatusProvider =
@@ -401,8 +401,8 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     return photo;
   }
 
-  Future<PhotoPathModel> _takePhotoWithWindowsEdsdkCamera() async {
-    final image = await const WindowsEdsdkCamera().captureImage();
+  Future<PhotoPathModel> _takePhotoWithEdsdkCamera() async {
+    final image = await const EdsdkCamera().captureImage();
     var extension = image.filename.split('.').last.toLowerCase();
     if (!{'jpg', 'jpeg', 'png'}.contains(extension)) {
       throw UnsupportedError(
@@ -452,7 +452,7 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
         ref.read(getDedicatedCameraStatusProvider).valueOrNull == true;
 
     final newPhotoPaths = isWindowsPlatform
-        ? await _takePhotoWithWindowsEdsdkCamera()
+        ? await _takePhotoWithEdsdkCamera()
         : useLinuxGPhoto2Camera
             ? await _takePhotoWithLinuxGPhoto2Camera()
             : useDedicatedCamera

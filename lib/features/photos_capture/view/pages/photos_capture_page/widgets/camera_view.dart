@@ -79,8 +79,8 @@ class CameraView extends ConsumerWidget {
 
     final isIntegratedCameraReady = ref.watch(photosCaptureViewmodelProvider
         .select((v) => v.camController?.value.isInitialized == true));
-    final isWindowsEdsdkCameraConnected = isWindowsPlatform
-        ? ref.watch(windowsEdsdkCameraConnectedProvider)
+    final isEdsdkCameraConnected = isWindowsPlatform
+        ? ref.watch(edsdkCameraConnectedProvider)
         : false;
     final linuxCameraStatus =
         isLinuxPlatform ? ref.watch(linuxGPhoto2CameraStatusProvider) : null;
@@ -133,7 +133,7 @@ class CameraView extends ConsumerWidget {
     }
 
     final canTakePhoto = !isPhotosQuotaReached &&
-        (isWindowsEdsdkCameraConnected ||
+        (isEdsdkCameraConnected ||
             isLinuxGPhoto2CameraAvailable ||
             useDedicatedCamera ||
             (isWebPlatform

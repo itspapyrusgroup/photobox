@@ -1,6 +1,7 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <objbase.h>
 #else
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -89,10 +90,19 @@ bool connect_camera(std::string* model, std::string* error) {
   EdsCameraListRef list = nullptr;
   EdsUInt32 count = 0;
   result = EdsGetCameraList(&list);
-  if (result == EDS_ERR_OK) result = EdsGetChildCount(list, &count);
+  if (result != EDS_ERR_OK) {
+    if (list) EdsRelease(list);
+    *error = error_text(result);
+    EdsTerminateSDK();
+    sdk_started = false;
+    return false;
+  }
+  result = EdsGetChildCount(list, &count);
   if (result != EDS_ERR_OK || count == 0) {
     if (list) EdsRelease(list);
-    *error = count == 0 ? "No Canon camera is connected." : error_text(result);
+    *error = result == EDS_ERR_OK
+        ? "No Canon camera is connected."
+        : error_text(result);
     EdsTerminateSDK();
     sdk_started = false;
     return false;
@@ -475,8 +485,16 @@ void serve_client(Socket client) {
 
 int main() {
 #ifdef _WIN32
+  const HRESULT com_result = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  if (FAILED(com_result)) {
+    std::cerr << "Could not initialize the Canon EDSDK COM apartment." << std::endl;
+    return 2;
+  }
   WSADATA data{};
-  if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return 2;
+  if (WSAStartup(MAKEWORD(2, 2), &data) != 0) {
+    CoUninitialize();
+    return 2;
+  }
 #endif
   Socket server = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
   if (server < 0) return 3;

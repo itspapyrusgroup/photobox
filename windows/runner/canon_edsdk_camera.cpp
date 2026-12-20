@@ -70,7 +70,9 @@ void CanonEdsdkCamera::Enqueue(Task task) {
 }
 
 void CanonEdsdkCamera::WorkerLoop() {
-  CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+  // Canon EDSDK requires COM to be initialized as an STA on any thread that
+  // accesses the camera. MTA initialization can leave EdsGetCameraList empty.
+  CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   while (true) {
     Task task;
     {

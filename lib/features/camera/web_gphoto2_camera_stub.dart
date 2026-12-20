@@ -26,6 +26,9 @@ class WebGPhoto2CameraSetting {
 class WebGPhoto2Camera {
   const WebGPhoto2Camera();
 
+  // The directory picker is only available in browsers that expose the API.
+  bool get supportsPhotosDirectoryPicker => false;
+
   Future<bool> connect({bool requestUsbPicker = false}) async {
     throw UnsupportedError('Web-gPhoto2 is only available in a browser.');
   }
