@@ -57,11 +57,11 @@ class WebGPhoto2Camera {
   Future<bool> connect({bool requestUsbPicker = false}) async {
     final response = await http.get(_endpoint('/api/camera/status'));
     if (response.statusCode != 200) {
-      throw StateError('EDSDK service returned HTTP ${response.statusCode}.');
+      throw StateError('Camera service returned HTTP ${response.statusCode}.');
     }
     final status = jsonDecode(response.body) as Map<String, dynamic>;
     if (status['connected'] != true) {
-      throw StateError(status['error'] as String? ?? 'Canon camera not found.');
+      throw StateError(status['error'] as String? ?? 'Camera not found.');
     }
     return true;
   }
@@ -73,7 +73,7 @@ class WebGPhoto2Camera {
   Future<({Uint8List bytes, String filename})> captureImage() async {
     final response = await http.post(_endpoint('/api/camera/capture'));
     if (response.statusCode != 200) {
-      throw StateError('EDSDK capture failed: ${response.body}');
+      throw StateError('Camera capture failed: ${response.body}');
     }
     return (
       bytes: response.bodyBytes,
@@ -84,7 +84,7 @@ class WebGPhoto2Camera {
   Future<Uint8List> capturePreview() async {
     final response = await http.get(_endpoint('/api/camera/preview'));
     if (response.statusCode != 200) {
-      throw StateError('EDSDK preview failed: ${response.body}');
+      throw StateError('Camera preview failed: ${response.body}');
     }
     return response.bodyBytes;
   }
@@ -92,7 +92,7 @@ class WebGPhoto2Camera {
   Future<List<WebGPhoto2CameraSetting>> getSettings() async {
     final response = await http.get(_endpoint('/api/camera/settings'));
     if (response.statusCode != 200) {
-      throw StateError('Could not read EDSDK settings: ${response.body}');
+      throw StateError('Could not read camera settings: ${response.body}');
     }
     final values = jsonDecode(response.body) as List<dynamic>;
     return values.map((value) {
@@ -118,7 +118,7 @@ class WebGPhoto2Camera {
       body: jsonEncode({'name': name, 'value': value}),
     );
     if (response.statusCode != 200) {
-      throw StateError('Could not update EDSDK setting: ${response.body}');
+      throw StateError('Could not update camera setting: ${response.body}');
     }
   }
 

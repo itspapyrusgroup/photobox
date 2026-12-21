@@ -16,7 +16,7 @@ dependencies:
   dart_mappable: ^4.3.0
   # disk_space: ^0.2.1
   easy_lut: ^0.2.1
-  file_picker: ^10.3.8
+  file_picker: ^11.0.3
   flutter:
     sdk: flutter
   flutter_animate: ^4.5.2

@@ -147,8 +147,16 @@ install(TARGETS papyrus_edsdk_bridge
 install(FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/../edsdk/windows-x64/bin/EDSDK.dll"
   "${CMAKE_CURRENT_SOURCE_DIR}/../edsdk/windows-x64/bin/EdsImage.dll"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../edsdk/nikon/windows-x64/bin/ControlServiceLayer.dll"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../edsdk/nikon/windows-x64/bin/NkdPTP.dll"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../edsdk/nikon/windows-x64/bin/NkRoyalmile.dll"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../edsdk/nikon/windows-x64/bin/dnssd.dll"
   DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../edsdk/nikon/windows-x64/bin/type-modules/"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../edsdk/nikon/windows-x64/config/"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}/Nikon" COMPONENT Runtime)
 
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   COMPONENT Runtime)

@@ -30,6 +30,8 @@ class PreEditingQrCodeScanPage extends ConsumerWidget {
                     .setTransaction(transaction),
                 onStartSessionButtonPressed: () =>
                     context.goNamed(AppPaths.choosePhotos.path),
+                onBackButtonPressed: () =>
+                    context.goNamed(AppPaths.customerHome.path),
               ),
             ),
           ),

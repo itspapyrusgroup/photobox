@@ -17,6 +17,8 @@ import 'package:papyrusphotobox/features/photos_capture/view/pages/photos_captur
 import 'package:papyrusphotobox/features/system_status/repository/system_status_repository.dart';
 import 'package:papyrusphotobox/features/system_status/viewmodel/system_status_viewmodel.dart';
 import 'package:papyrusphotobox/features/photos_capture/viewmodel/photos_capture_viewmodel.dart';
+import 'package:papyrusphotobox/features/camera/edsdk_camera.dart';
+import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
 
 class CameraView extends ConsumerWidget {
   const CameraView({super.key});
@@ -35,6 +37,25 @@ class CameraView extends ConsumerWidget {
       );
       return;
     }
+
+    try {
+      if (isWindowsPlatform && !ref.read(edsdkCameraConnectedProvider)) {
+        await const EdsdkCamera().connect();
+        ref.read(edsdkCameraConnectedProvider.notifier).state = true;
+      } else if (isWebPlatform &&
+          !ref.read(webGPhoto2CameraConnectedProvider)) {
+        await const WebGPhoto2Camera().connect();
+        ref.read(webGPhoto2CameraConnectedProvider.notifier).state = true;
+      }
+    } catch (error) {
+      ScaffoldMessenger.of(ref.context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Kamera belum bisa terhubung: $error')),
+        );
+      return;
+    }
+
     ref.read(photosCaptureViewmodelProvider.notifier).startCaptureWithTimer();
   }
 
@@ -133,7 +154,9 @@ class CameraView extends ConsumerWidget {
     }
 
     final canTakePhoto = !isPhotosQuotaReached &&
-        (isEdsdkCameraConnected ||
+        (isWindowsPlatform ||
+            isWebPlatform ||
+            isEdsdkCameraConnected ||
             isLinuxGPhoto2CameraAvailable ||
             useDedicatedCamera ||
             (isWebPlatform

@@ -199,12 +199,12 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
                     FilledButton.icon(
                       onPressed: _connectEdsdkCamera,
                       icon: const Icon(Icons.camera_alt),
-                      label: const Text('Hubungkan kamera Canon'),
+                      label: const Text('Sambungkan ulang kamera'),
                     ),
                   if (_isConnectingEdsdkCamera) ...[
                     const SizedBox(height: 12),
                     const Text(
-                      'Menyambungkan kamera Canon...',
+                      'Menyambungkan kamera...',
                       style: TextStyle(color: Colors.white),
                     ),
                   ],
@@ -231,7 +231,7 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
         ref.read(edsdkCameraConnectedProvider.notifier).state = true;
       }
     } catch (error, stackTrace) {
-      debugPrint('[Canon EDSDK] Connection failed: $error');
+      debugPrint('[Camera SDK] Connection failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (mounted) setState(() => _windowsCameraError = '$error');
     } finally {
@@ -286,7 +286,7 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
                       onPressed: () =>
                           _connectWebCamera(requestUsbPicker: true),
                       icon: const Icon(Icons.camera_alt),
-                      label: const Text('Hubungkan kamera Canon'),
+                      label: const Text('Sambungkan ulang kamera'),
                     ),
                   if (_isConnectingWebCamera) ...[
                     const SizedBox(height: 12),
@@ -320,7 +320,7 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
         ref.read(webGPhoto2CameraConnectedProvider.notifier).state = true;
       }
     } catch (error, stackTrace) {
-      debugPrint('[Canon EDSDK web] Connection failed: $error');
+      debugPrint('[Camera SDK web] Connection failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
         setState(() => _webCameraError = 'Gagal menyambungkan kamera: $error');
@@ -365,7 +365,7 @@ class _CameraViewfinderState extends ConsumerState<CameraViewfinder>
         }
       } catch (error) {
         failed = true;
-        debugPrint('[Canon EDSDK] Liveview frame failed: $error');
+        debugPrint('[Camera SDK] Liveview frame failed: $error');
       }
       final frameDelay = failed
           ? const Duration(milliseconds: 500)

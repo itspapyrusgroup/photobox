@@ -15,6 +15,7 @@ class TransactionQrScan<T> extends StatefulWidget {
     required this.transactionStatus,
     this.onTransactionStatusFound,
     this.onStartSessionButtonPressed,
+    this.onBackButtonPressed,
     this.intsructionAdditionalWidget,
   });
 
@@ -22,6 +23,7 @@ class TransactionQrScan<T> extends StatefulWidget {
   final TransactionStatus transactionStatus;
   final void Function(TransactionModel transaction)? onTransactionStatusFound;
   final void Function()? onStartSessionButtonPressed;
+  final void Function()? onBackButtonPressed;
   final Widget? intsructionAdditionalWidget;
 
   @override
@@ -78,7 +80,8 @@ class _TransactionQrScanState extends State<TransactionQrScan> {
         Greeting(
           customerName: customerName,
           onStartButtonPressed: widget.onStartSessionButtonPressed,
-          onBackButtonPressed: () => setState(() => _step = Step.scanner),
+          onBackButtonPressed: widget.onBackButtonPressed ??
+              () => setState(() => _step = Step.instruction),
         ),
       ],
     );

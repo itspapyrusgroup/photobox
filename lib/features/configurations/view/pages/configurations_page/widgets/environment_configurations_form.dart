@@ -95,7 +95,7 @@ class _EnvironmentConfigurationsFormState
   Future<void> _browsePhotosPath() async {
     try {
       if (isWindowsPlatform) {
-        final selectedPath = await FilePicker.platform.getDirectoryPath();
+        final selectedPath = await FilePicker.getDirectoryPath();
         if (selectedPath != null && mounted) {
           _photosPathController.text = selectedPath;
         }

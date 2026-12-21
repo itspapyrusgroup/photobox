@@ -14,8 +14,13 @@
 #include <cctype>
 #include <cstdint>
 #include <cstring>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <iostream>
 #include <map>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -25,6 +30,10 @@
 using WCHAR = wchar_t;
 #endif
 #include "EDSDK.h"
+#ifdef _WIN32
+#include "Maid3.h"
+#include "Maid3d1.h"
+#endif
 
 namespace {
 #ifdef _WIN32
@@ -41,6 +50,149 @@ bool session_open = false;
 std::vector<uint8_t> captured;
 bool capture_done = false;
 EdsError capture_error = EDS_ERR_OK;
+
+#ifdef _WIN32
+using NikonInitialize = LPMAIDInitializeSDKProc;
+using NikonFree = LPMAIDFreeSDKProc;
+using NikonConnect = LPMAIDConnectDeviceProc;
+using NikonDisconnect = LPMAIDDisconnectDeviceProc;
+using NikonShoot = LPMAIDStartShooting;
+using NikonLiveStart = LPMAIDStartLiveView;
+using NikonLiveStop = LPMAIDStopLiveView;
+using NikonLiveStatus = LPMAIDGetLiveViewStatus;
+using NikonDevices = LPMAIDEnumDevices;
+HMODULE nikon_module = nullptr;
+NikonInitialize nikon_initialize = nullptr;
+NikonFree nikon_free = nullptr;
+NikonConnect nikon_connect = nullptr;
+NikonDisconnect nikon_disconnect = nullptr;
+NikonShoot nikon_shoot = nullptr;
+NikonLiveStart nikon_live_start = nullptr;
+NikonLiveStop nikon_live_stop = nullptr;
+NikonLiveStatus nikon_live_status = nullptr;
+NikonDevices nikon_enum_devices = nullptr;
+LPNkMAIDEnumDevices nikon_device_list = nullptr;
+bool nikon_initialized = false;
+bool nikon_connected = false;
+bool nikon_live = false;
+bool nikon_backend = false;
+std::string nikon_model;
+std::vector<uint8_t> nikon_preview;
+std::mutex nikon_mutex;
+std::filesystem::path nikon_capture_directory;
+
+void* CALLPASCAL CALLBACK nikon_alloc(size_t size) { return std::malloc(size); }
+void CALLPASCAL CALLBACK nikon_free_memory(void* memory) { std::free(memory); }
+NKERROR CALLPASCAL CALLBACK nikon_live_data(NKREF, LPNkMAIDLiveViewData data) {
+  if (data == nullptr || data->pImageData == nullptr || data->ulLvImageSize == 0) return kNkMAIDResult_NoError;
+  std::lock_guard<std::mutex> lock(nikon_mutex);
+  const auto* begin = static_cast<const uint8_t*>(data->pImageData);
+  nikon_preview.assign(begin, begin + data->ulLvImageSize);
+  return kNkMAIDResult_NoError;
+}
+
+bool initialize_nikon(std::string* error) {
+  if (nikon_connected) { nikon_backend = true; return true; }
+  if (const wchar_t* local_app_data = _wgetenv(L"LOCALAPPDATA")) {
+    const auto source = std::filesystem::current_path() / L"Nikon";
+    const auto destination = std::filesystem::path(local_app_data) / L"Nikon" / L"NXTether";
+    std::error_code fs_error;
+    std::filesystem::create_directories(destination, fs_error);
+    for (const wchar_t* name : {L"DC_PTP_Config.config", L"MaidLayer.config", L"RangeValue.config"}) {
+      std::filesystem::copy_file(source / name, destination / name,
+          std::filesystem::copy_options::overwrite_existing, fs_error);
+      fs_error.clear();
+    }
+  }
+  if (nikon_module == nullptr) {
+    nikon_module = LoadLibraryW(L"ControlServiceLayer.dll");
+    if (nikon_module == nullptr) { *error = "Nikon MAID3 runtime is unavailable."; return false; }
+#define NIKON_LOAD(field, type, name) field = reinterpret_cast<type>(GetProcAddress(nikon_module, name)); if (field == nullptr) { *error = std::string("Nikon SDK is missing ") + name; return false; }
+    NIKON_LOAD(nikon_initialize, NikonInitialize, "InitializeSDK")
+    NIKON_LOAD(nikon_free, NikonFree, "FreeSDK")
+    NIKON_LOAD(nikon_connect, NikonConnect, "ConnectDevice")
+    NIKON_LOAD(nikon_disconnect, NikonDisconnect, "DisconnectDevice")
+    NIKON_LOAD(nikon_shoot, NikonShoot, "StartShooting")
+    NIKON_LOAD(nikon_live_start, NikonLiveStart, "StartLiveView")
+    NIKON_LOAD(nikon_live_stop, NikonLiveStop, "StopLiveView")
+    NIKON_LOAD(nikon_live_status, NikonLiveStatus, "GetLiveViewStatus")
+    NIKON_LOAD(nikon_enum_devices, NikonDevices, "EnumDevices")
+#undef NIKON_LOAD
+  }
+  if (!nikon_initialized) {
+    NkMAIDCSCallback callback{};
+    callback.pLiveViewDataProc = reinterpret_cast<LPNKFUNC>(nikon_live_data);
+    LPNkMAIDEnumCapInfo caps = nullptr;
+    const NKERROR init = nikon_initialize(nikon_alloc, nikon_free_memory, &callback, &nikon_device_list, &caps);
+    if (init != kNkMAIDResult_NoError) { *error = "Nikon MAID3 could not initialize (" + std::to_string(init) + ")."; return false; }
+    nikon_initialized = true;
+  }
+  if (nikon_device_list == nullptr) {
+    *error = "Nikon camera was not found by MAID3.";
+    return false;
+  }
+  ULONG selected = 0;
+  for (ULONG i = 0; i < nikon_device_list->ulElements; ++i) if (nikon_device_list->pDeviceData[i].Availability) { selected = i; break; }
+  if (nikon_device_list->ulElements == 0 || !nikon_device_list->pDeviceData[selected].Availability) { *error = "No available Nikon camera is connected."; return false; }
+  LPNkMAIDEnumCapInfo caps = nullptr;
+  const NkMAIDDeviceInfo info = nikon_device_list->pDeviceData[selected];
+  const NKERROR connected = nikon_connect(info.ID, &caps);
+  if (connected != kNkMAIDResult_NoError) { *error = "Nikon MAID3 could not connect (" + std::to_string(connected) + ")."; return false; }
+  nikon_connected = true;
+  nikon_backend = true;
+  nikon_model = info.Name;
+  const auto root = std::filesystem::temp_directory_path() / L"papyrus-nikon-captures";
+  std::error_code fs_error;
+  std::filesystem::create_directories(root, fs_error);
+  nikon_capture_directory = root;
+  *error = nikon_model;
+  return true;
+}
+
+bool nikon_preview_image(std::vector<uint8_t>* bytes, std::string* error) {
+  if (!nikon_live) {
+    const NKERROR result = nikon_live_start(nullptr, nullptr);
+    if (result != kNkMAIDResult_NoError) { *error = "Nikon live view could not start (" + std::to_string(result) + ")."; return false; }
+    nikon_live = true;
+  }
+  for (int attempt = 0; attempt < 20; ++attempt) {
+    { std::lock_guard<std::mutex> lock(nikon_mutex); if (!nikon_preview.empty()) { *bytes = nikon_preview; return true; } }
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  }
+  *error = "Nikon live view did not return an image.";
+  return false;
+}
+
+bool nikon_capture_image(std::vector<uint8_t>* bytes, std::string* error) {
+  const auto before = std::filesystem::file_time_type::clock::now();
+  MAIDShootingStructure shooting{};
+  shooting.ShootingType = kNkSDKShootingTypeSingle;
+  shooting.bAutoFocus = true;
+  const auto destination = nikon_capture_directory.wstring();
+  wcsncpy_s(shooting.ImageSavePath, destination.c_str(), _TRUNCATE);
+  const NKERROR result = nikon_shoot(shooting, nullptr, nullptr);
+  if (result != kNkMAIDResult_NoError) { *error = "Nikon capture failed (" + std::to_string(result) + ")."; return false; }
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(40);
+  std::filesystem::path newest;
+  while (std::chrono::steady_clock::now() < deadline) {
+    std::error_code fs_error;
+    for (const auto& item : std::filesystem::directory_iterator(nikon_capture_directory, fs_error)) {
+      if (!item.is_regular_file() || item.last_write_time() < before) continue;
+      const auto extension = item.path().extension().wstring();
+      if (_wcsicmp(extension.c_str(), L".jpg") && _wcsicmp(extension.c_str(), L".jpeg")) continue;
+      if (newest.empty() || item.last_write_time() > std::filesystem::last_write_time(newest)) newest = item.path();
+    }
+    if (!newest.empty() && std::filesystem::file_size(newest, fs_error) > 0) {
+      std::ifstream file(newest, std::ios::binary);
+      bytes->assign(std::istreambuf_iterator<char>(file), {});
+      if (!bytes->empty()) return true;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+  }
+  *error = "Nikon capture did not produce a JPEG file. Select JPEG image quality on the camera.";
+  return false;
+}
+#endif
 
 std::string error_text(EdsError error) {
   return "Canon EDSDK error 0x" + std::to_string(error);
@@ -83,6 +235,11 @@ EdsError EDSCALLBACK on_object(EdsObjectEvent event, EdsBaseRef object,
 }
 
 bool connect_camera(std::string* model, std::string* error) {
+#ifdef _WIN32
+  if (initialize_nikon(error)) { *model = nikon_model; return true; }
+  // Keep the existing Canon path available when a Nikon camera is absent.
+  error->clear();
+#endif
   if (camera != nullptr) return true;
   EdsError result = EdsInitializeSDK();
   if (result != EDS_ERR_OK) { *error = error_text(result); return false; }
@@ -151,6 +308,9 @@ bool connect_camera(std::string* model, std::string* error) {
 }
 
 bool preview(std::vector<uint8_t>* bytes, std::string* error) {
+#ifdef _WIN32
+  if (nikon_backend) return nikon_preview_image(bytes, error);
+#endif
   EdsStreamRef stream = nullptr;
   EdsEvfImageRef image = nullptr;
   EdsError result = EdsCreateMemoryStream(2 * 1024 * 1024, &stream);
@@ -165,6 +325,9 @@ bool preview(std::vector<uint8_t>* bytes, std::string* error) {
 }
 
 bool capture(std::vector<uint8_t>* bytes, std::string* error) {
+#ifdef _WIN32
+  if (nikon_backend) return nikon_capture_image(bytes, error);
+#endif
   captured.clear(); capture_done = false; capture_error = EDS_ERR_OK;
   EdsError result = EdsSendCommand(camera, kEdsCameraCommand_TakePicture, 0);
   if (result != EDS_ERR_OK) { *error = error_text(result); return false; }
@@ -305,6 +468,9 @@ std::string setting_value_label(EdsPropertyID property, EdsUInt32 value) {
 }
 
 std::string settings_json() {
+#ifdef _WIN32
+  if (nikon_backend) return "[]";
+#endif
   std::ostringstream json;
   json << '[';
   bool first_setting = true;
@@ -349,6 +515,9 @@ std::string request_field(const std::string& request, const std::string& name) {
 }
 
 EdsError set_camera_setting(const std::string& name, const std::string& label) {
+#ifdef _WIN32
+  if (nikon_backend) return EDS_ERR_PROPERTIES_MISMATCH;
+#endif
   for (const auto& property : setting_properties()) {
     if (name != property.name) continue;
     EdsPropertyDesc description{};

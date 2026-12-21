@@ -406,7 +406,7 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     var extension = image.filename.split('.').last.toLowerCase();
     if (!{'jpg', 'jpeg', 'png'}.contains(extension)) {
       throw UnsupportedError(
-        'Set the Canon camera image quality to JPEG before capturing.',
+        'Set the camera image quality to JPEG before capturing.',
       );
     }
 
@@ -421,7 +421,7 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
                 )
               : await image_utils.rotateImage(bytes, _cameraRotation.degrees);
       if (rotated == null) {
-        throw StateError('Could not rotate the captured Canon image.');
+        throw StateError('Could not rotate the captured camera image.');
       }
       bytes = rotated;
       if (_cameraRotation.degrees == 180) extension = 'png';

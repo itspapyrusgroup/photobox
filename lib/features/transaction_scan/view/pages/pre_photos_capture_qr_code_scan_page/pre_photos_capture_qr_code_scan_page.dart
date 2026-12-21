@@ -57,6 +57,10 @@ class _PrePhotosCaptureQrCodeScanPageState
                               .setTransaction(transaction),
                           onStartSessionButtonPressed: () =>
                               context.goNamed(AppPaths.photosCapture.path),
+                          onBackButtonPressed: directOrder
+                              ? () =>
+                                  context.goNamed(AppPaths.customerHome.path)
+                              : null,
                         ),
                       ),
                     ),

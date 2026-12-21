@@ -46,26 +46,32 @@ class CameraRotationSetting extends ConsumerWidget {
     return Column(
       spacing: 15.h,
       children: [
-        Center(
-          child: isCameraAvailable
-              ? SizedBox.square(
-                  dimension: 300.h,
-                  child: isWebPlatform
-                      ? const CameraViewfinder()
-                      : isWindowsPlatform
-                          ? const CameraViewfinder()
-                          : isLinuxPlatform
-                              ? const LinuxGPhoto2Viewfinder()
-                              : const DedicatedCameraViewfinder(),
-                )
-              : Transform.rotate(
-                  angle: rotationDegrees * (pi / 180),
-                  child: Icon(
-                    Icons.photo_camera_back,
-                    size: 300.h,
-                    color: MyColors.mineSharft,
-                  ),
-                ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final previewWidth = constraints.maxWidth;
+            return SizedBox(
+              width: previewWidth,
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: isCameraAvailable
+                    ? isWebPlatform || isWindowsPlatform
+                        ? const CameraViewfinder()
+                        : isLinuxPlatform
+                            ? const LinuxGPhoto2Viewfinder()
+                            : const DedicatedCameraViewfinder()
+                    : Center(
+                        child: Transform.rotate(
+                          angle: rotationDegrees * (pi / 180),
+                          child: Icon(
+                            Icons.photo_camera_back,
+                            size: previewWidth * 0.3,
+                            color: MyColors.mineSharft,
+                          ),
+                        ),
+                      ),
+              ),
+            );
+          },
         ),
         Row(
           mainAxisSize: MainAxisSize.min,

@@ -50,16 +50,16 @@ class EdsdkCamera {
     if (response.statusCode != 200 || body['connected'] != true) {
       throw StateError(
         body['error'] as String? ??
-            'Canon EDSDK service returned HTTP ${response.statusCode}.',
+            'Camera SDK service returned HTTP ${response.statusCode}.',
       );
     }
-    return body['model'] as String? ?? 'Canon camera';
+    return body['model'] as String? ?? 'Camera';
   }
 
   Future<Uint8List> capturePreview() async {
     final response = await appHttp.get(_baseUri.resolve('/api/camera/preview'));
     if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
-      throw StateError('Canon EDSDK preview failed: ${response.body}');
+      throw StateError('Camera preview failed: ${response.body}');
     }
     return response.bodyBytes;
   }
@@ -69,7 +69,7 @@ class EdsdkCamera {
       _baseUri.resolve('/api/camera/capture'),
     );
     if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
-      throw StateError('Canon EDSDK capture failed: ${response.body}');
+      throw StateError('Camera capture failed: ${response.body}');
     }
     return EdsdkCameraImage(
       bytes: response.bodyBytes,
@@ -80,7 +80,7 @@ class EdsdkCamera {
   Future<List<EdsdkCameraSetting>> getSettings() async {
     final response = await appHttp.get(_baseUri.resolve('/api/camera/settings'));
     if (response.statusCode != 200) {
-      throw StateError('Could not read Canon camera settings: ${response.body}');
+      throw StateError('Could not read camera settings: ${response.body}');
     }
     final values = jsonDecode(response.body) as List<dynamic>;
     return values.map((value) {
@@ -106,7 +106,7 @@ class EdsdkCamera {
       body: jsonEncode({'name': name, 'value': value}),
     );
     if (response.statusCode != 200) {
-      throw StateError('Could not update Canon camera setting: ${response.body}');
+      throw StateError('Could not update camera setting: ${response.body}');
     }
   }
 
@@ -116,9 +116,9 @@ class EdsdkCamera {
     try {
       return jsonDecode(body) as Map<String, dynamic>;
     } on FormatException {
-      throw FormatException('Invalid Canon EDSDK service response: $body');
+      throw FormatException('Invalid camera SDK service response: $body');
     } on TypeError {
-      throw FormatException('Invalid Canon EDSDK service response: $body');
+      throw FormatException('Invalid camera SDK service response: $body');
     }
   }
 }
