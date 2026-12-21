@@ -86,14 +86,29 @@ GSETTINGS_SCHEMA_DIR=/usr/share/glib-2.0/schemas fvm flutter run -d linux
 ## Windows desktop
 
 Install the Flutter Windows desktop prerequisites: Visual Studio 2022 with the
-**Desktop development with C++** workload, and the Windows 10/11 SDK. Then run
-these commands from this folder in PowerShell:
+**Desktop development with C++** workload, the Windows 10/11 SDK, CMake, and
+Node.js. Then run these commands from this folder in PowerShell:
 
 ```powershell
-fvm install
-fvm flutter pub get
-fvm flutter run -d windows
+npm run windows:run
 ```
+
+The launcher uses FVM when available; otherwise it runs Flutter directly from
+`PATH`. Install packages once with `fvm flutter pub get` or `flutter pub get`,
+depending on your setup. `npm run windows:run` launches the Windows desktop
+app. The app bundle includes
+the Canon EDSDK service and starts it automatically; it does not start Flutter
+web or the web photo API on port 8080. You can also double-click
+`run-windows.bat` to start the app from Explorer. Closing the app stops its
+EDSDK service.
+
+Build the release app with `fvm flutter build windows --release` or
+`flutter build windows --release`, then launch
+`build/windows/x64/runner/Release/papyrusphotobox.exe`. The bundled service
+starts automatically with the app.
+
+The desktop app uses the service's `/api/camera/status`, `/api/camera/preview`,
+and `/api/camera/capture` endpoints.
 
 ## Web DSLR capture with Canon EDSDK
 

@@ -8,6 +8,7 @@ if(WIN32)
   target_link_libraries(papyrus_edsdk_bridge PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../edsdk/windows-x64/lib/EDSDK.lib"
     ws2_32
+    ole32
   )
   add_custom_command(TARGET papyrus_edsdk_bridge POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different

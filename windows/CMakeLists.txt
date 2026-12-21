@@ -52,6 +52,11 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
+# Build the Canon EDSDK HTTP service as part of the Windows desktop bundle.
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../edsdk"
+  "${CMAKE_CURRENT_BINARY_DIR}/edsdk")
+add_dependencies(${BINARY_NAME} papyrus_edsdk_bridge)
+
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
@@ -135,6 +140,14 @@ set(INSTALL_BUNDLE_DATA_DIR "${CMAKE_INSTALL_PREFIX}/data")
 set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}")
 
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
+  COMPONENT Runtime)
+install(TARGETS papyrus_edsdk_bridge
+  RUNTIME DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
+install(FILES
+  "${CMAKE_CURRENT_SOURCE_DIR}/../edsdk/windows-x64/bin/EDSDK.dll"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../edsdk/windows-x64/bin/EdsImage.dll"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"

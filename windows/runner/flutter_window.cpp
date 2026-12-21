@@ -1,6 +1,8 @@
 #include "flutter_window.h"
 
+#include <filesystem>
 #include <optional>
+#include <string>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -24,6 +26,34 @@ bool FlutterWindow::OnCreate() {
   if (!flutter_controller_->engine() || !flutter_controller_->view()) {
     return false;
   }
+
+  wchar_t executable_path[MAX_PATH] = {};
+  const DWORD executable_length =
+      GetModuleFileNameW(nullptr, executable_path, MAX_PATH);
+  if (executable_length > 0 && executable_length < MAX_PATH) {
+    const std::filesystem::path application_directory =
+        std::filesystem::path(executable_path).parent_path();
+    const std::filesystem::path service_path =
+        application_directory / L"papyrus_edsdk_bridge.exe";
+    if (std::filesystem::exists(service_path)) {
+      std::wstring command_line = L"\"" + service_path.wstring() + L"\"";
+      STARTUPINFOW startup_info{};
+      startup_info.cb = sizeof(startup_info);
+      PROCESS_INFORMATION process_info{};
+      if (CreateProcessW(service_path.c_str(), command_line.data(), nullptr,
+                         nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
+                         application_directory.c_str(), &startup_info,
+                         &process_info)) {
+        CloseHandle(process_info.hThread);
+        edsdk_service_process_ = process_info.hProcess;
+      } else {
+        OutputDebugStringW(L"Could not start the bundled Canon EDSDK service.\n");
+      }
+    } else {
+      OutputDebugStringW(L"Bundled Canon EDSDK service was not found.\n");
+    }
+  }
+
   RegisterPlugins(flutter_controller_->engine());
   canon_edsdk_camera_ = std::make_unique<CanonEdsdkCamera>(
       flutter_controller_->engine()->messenger());
@@ -42,12 +72,23 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  StopEdsdkService();
   canon_edsdk_camera_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
 
   Win32Window::OnDestroy();
+}
+
+void FlutterWindow::StopEdsdkService() {
+  if (edsdk_service_process_ == nullptr) return;
+  if (WaitForSingleObject(edsdk_service_process_, 0) == WAIT_TIMEOUT) {
+    TerminateProcess(edsdk_service_process_, 0);
+    WaitForSingleObject(edsdk_service_process_, 2000);
+  }
+  CloseHandle(edsdk_service_process_);
+  edsdk_service_process_ = nullptr;
 }
 
 LRESULT

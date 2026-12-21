@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
 import 'package:papyrusphotobox/core/providers/configurations_notifier.dart';
@@ -93,6 +94,13 @@ class _EnvironmentConfigurationsFormState
 
   Future<void> _browsePhotosPath() async {
     try {
+      if (isWindowsPlatform) {
+        final selectedPath = await FilePicker.platform.getDirectoryPath();
+        if (selectedPath != null && mounted) {
+          _photosPathController.text = selectedPath;
+        }
+        return;
+      }
       final folderName = await const WebGPhoto2Camera().choosePhotosDirectory();
       if (mounted) _photosPathController.text = folderName;
     } catch (error) {
@@ -250,8 +258,9 @@ class _EnvironmentConfigurationsFormState
   }
 
   Widget _photosPathField() {
-    final canBrowsePhotosPath =
-        isWebPlatform && const WebGPhoto2Camera().supportsPhotosDirectoryPicker;
+    final canBrowsePhotosPath = isWindowsPlatform ||
+        (isWebPlatform &&
+            const WebGPhoto2Camera().supportsPhotosDirectoryPicker);
     final field = MyTextField(
       controller: _photosPathController,
       readOnly: canBrowsePhotosPath,
@@ -259,7 +268,9 @@ class _EnvironmentConfigurationsFormState
       showRequiredIndicator: true,
       hintText: isWebPlatform
           ? 'E.g., photobox (relative to the web photo folder)'
-          : 'E.g., /photobox (home-relative on Linux)',
+          : isWindowsPlatform
+              ? r'E.g., C:\Users\Name\Pictures\Photobox'
+              : 'E.g., /photobox (home-relative on Linux)',
       keyboardType: TextInputType.url,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       validator: (value) {
@@ -269,7 +280,7 @@ class _EnvironmentConfigurationsFormState
         return null;
       },
     );
-    if (!isWebPlatform) return field;
+    if (!isWindowsPlatform && !isWebPlatform) return field;
     if (!canBrowsePhotosPath) return field;
 
     return Row(

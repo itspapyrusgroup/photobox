@@ -6,6 +6,7 @@ import 'package:papyrusphotobox/core/failure/failure.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
 import 'package:papyrusphotobox/features/camera/viewmodel/camera_viewmodel.dart';
+import 'package:papyrusphotobox/features/camera/edsdk_camera.dart';
 import 'package:papyrusphotobox/features/camera/web_gphoto2_camera.dart';
 import 'package:papyrusphotobox/features/configurations/view/pages/configurations_page/widgets/camera_disconnected_message.dart';
 import 'package:papyrusphotobox/features/configurations/view/pages/configurations_page/widgets/camera_exposure_settings.dart';
@@ -21,15 +22,17 @@ class CameraConfigurationsBody extends ConsumerWidget {
     final provider = getCameraStatusProvider;
     final cameraStatus = isWebPlatform
         ? const _WebCameraConnectionStatus()
-        : isLinuxPlatform
-            ? AsyncValueWidget<String?>(
-                value: ref.watch(linuxGPhoto2CameraModelProvider),
-                refreshAction: () =>
-                    ref.invalidate(linuxGPhoto2CameraModelProvider),
-                data: (model) => model == null
-                    ? const CameraDisconnectedMessage()
-                    : _cameraName(model),
-              )
+        : isWindowsPlatform
+            ? const _WindowsCameraConnectionStatus()
+            : isLinuxPlatform
+                ? AsyncValueWidget<String?>(
+                    value: ref.watch(linuxGPhoto2CameraModelProvider),
+                    refreshAction: () =>
+                        ref.invalidate(linuxGPhoto2CameraModelProvider),
+                    data: (model) => model == null
+                        ? const CameraDisconnectedMessage()
+                        : _cameraName(model),
+                  )
             : AsyncValueWidget(
                 value: ref.watch(provider),
                 refreshAction: () => ref.invalidate(provider),
@@ -47,7 +50,7 @@ class CameraConfigurationsBody extends ConsumerWidget {
       children: [
         Section(
           title: 'Connected Camera',
-          onRefreshPressed: isWebPlatform
+          onRefreshPressed: isWebPlatform || isWindowsPlatform
               ? null
               : () {
                   if (isLinuxPlatform) {
@@ -62,7 +65,7 @@ class CameraConfigurationsBody extends ConsumerWidget {
           title: 'Camera Rotation',
           child: CameraRotationSetting(),
         ),
-        if (isLinuxPlatform ||
+        if (isLinuxPlatform || isWindowsPlatform ||
             (isWebPlatform && ref.watch(webGPhoto2CameraConnectedProvider)))
           const Section(
             title: 'Camera Image & Exposure Settings',
@@ -80,6 +83,58 @@ class CameraConfigurationsBody extends ConsumerWidget {
           fontSize: 18.h,
         ),
       );
+}
+
+class _WindowsCameraConnectionStatus extends ConsumerStatefulWidget {
+  const _WindowsCameraConnectionStatus();
+
+  @override
+  ConsumerState<_WindowsCameraConnectionStatus> createState() =>
+      _WindowsCameraConnectionStatusState();
+}
+
+class _WindowsCameraConnectionStatusState
+    extends ConsumerState<_WindowsCameraConnectionStatus> {
+  bool _isConnecting = false;
+  String? _cameraModel;
+
+  Future<void> _connectCamera() async {
+    setState(() => _isConnecting = true);
+    try {
+      final model = await const EdsdkCamera().connect();
+      ref.read(edsdkCameraConnectedProvider.notifier).state = true;
+      if (mounted) setState(() => _cameraModel = model);
+    } catch (error, stackTrace) {
+      debugPrint('[Canon EDSDK] Connection failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not connect to the camera: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isConnecting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isConnected = ref.watch(edsdkCameraConnectedProvider);
+    if (isConnected) {
+      return Text(_cameraModel ?? 'Canon camera connected');
+    }
+    return FilledButton.icon(
+      onPressed: _isConnecting ? null : _connectCamera,
+      icon: _isConnecting
+          ? SizedBox(
+              width: 18.h,
+              height: 18.h,
+              child: const CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.photo_camera),
+      label: Text(_isConnecting ? 'Connecting...' : 'Connect Canon camera'),
+    );
+  }
 }
 
 class _WebCameraConnectionStatus extends ConsumerStatefulWidget {

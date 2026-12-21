@@ -37,9 +37,11 @@ class CameraRotationSetting extends ConsumerWidget {
         );
     final isCameraAvailable = isWebPlatform
         ? ref.watch(webGPhoto2CameraConnectedProvider)
-        : isLinuxPlatform
-            ? isGPhoto2CameraAvailable
-            : ref.watch(getCameraStatusProvider.select((v) => v is AsyncData));
+        : isWindowsPlatform
+            ? ref.watch(edsdkCameraConnectedProvider)
+            : isLinuxPlatform
+                ? isGPhoto2CameraAvailable
+                : ref.watch(getCameraStatusProvider.select((v) => v is AsyncData));
 
     return Column(
       spacing: 15.h,
@@ -50,9 +52,11 @@ class CameraRotationSetting extends ConsumerWidget {
                   dimension: 300.h,
                   child: isWebPlatform
                       ? const CameraViewfinder()
-                      : isLinuxPlatform
-                          ? const LinuxGPhoto2Viewfinder()
-                          : const DedicatedCameraViewfinder(),
+                      : isWindowsPlatform
+                          ? const CameraViewfinder()
+                          : isLinuxPlatform
+                              ? const LinuxGPhoto2Viewfinder()
+                              : const DedicatedCameraViewfinder(),
                 )
               : Transform.rotate(
                   angle: rotationDegrees * (pi / 180),
