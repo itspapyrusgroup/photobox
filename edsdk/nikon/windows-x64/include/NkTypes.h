@@ -31,9 +31,9 @@ typedef	short	SWORD;
 // LPCTSTR typedef already defined
 // BYTE typedef already defined
 // FAR macro already defined
-	typedef	_TUCHAR	UCHAR;
+	typedef unsigned char UCHAR;
 	typedef	_TSCHAR	SCHAR;
- 	typedef	_TCHAR	CHAR;
+ 	typedef char CHAR;
 	typedef	SIZE_T	NK_SIZE_T;
 	typedef SSIZE_T	NK_SSIZE_T;
 	typedef unsigned __int64 NK_UINT_64;
