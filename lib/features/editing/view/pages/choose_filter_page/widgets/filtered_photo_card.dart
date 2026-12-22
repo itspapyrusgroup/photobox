@@ -16,6 +16,8 @@ class FilteredPhotoCard extends StatelessWidget {
     return Image.memory(
       imageBytes,
       cacheHeight: 471.h.toInt(),
+      // Gambar lama tetap tampil sampai byte baru selesai didecode (tanpa kedip putih).
+      gaplessPlayback: true,
       fit: BoxFit.cover,
     );
   }

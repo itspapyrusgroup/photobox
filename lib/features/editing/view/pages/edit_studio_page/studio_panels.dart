@@ -25,9 +25,6 @@ class FilterPreviewGrid extends ConsumerWidget {
       editingViewmodelProvider
           .select((v) => v.filteredSelectedPhotos ?? v.selectedPhotos),
     );
-    final filterId = ref.watch(
-      editingViewmodelProvider.select((v) => v.ui.selectedFilterId),
-    );
 
     final count = photos.length;
     final columns = count <= 1 ? 1 : (count <= 4 ? 2 : 3);
@@ -56,9 +53,9 @@ class FilterPreviewGrid extends ConsumerWidget {
                       children: [
                         for (var c = 0; c < columns; c++)
                           Expanded(
+                            // Tanpa key per filter: ubah filter tidak membuang elemen (dan decode) pratinjau.
                             child: r * columns + c < count
                                 ? _FilterTile(
-                                    key: ValueKey('$filterId-${r * columns + c}'),
                                     bytes: photos[r * columns + c].fileBytes,
                                   )
                                 : const SizedBox.shrink(),
