@@ -13,7 +13,6 @@ import 'package:papyrusphotobox/core/model/photo_path_model.dart';
 import 'package:papyrusphotobox/core/model/transaction_model.dart';
 import 'package:papyrusphotobox/core/providers/photos_folder.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
-import 'package:papyrusphotobox/core/utils/temp_file.dart';
 import 'package:papyrusphotobox/core/utils/image.dart' as image_utils;
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:papyrusphotobox/features/camera/linux_gphoto2_camera.dart';
@@ -227,29 +226,6 @@ class PhotosCaptureViewmodel extends _$PhotosCaptureViewmodel {
     state = state.copyWith(
       remainingSessionSeconds: 0,
     );
-  }
-
-  Future<Uint8List?> _takePhotoWithIntegratedCamera() async {
-    if (state.camController!.value.isTakingPicture) {
-      debugPrint(
-          '[_takePhotoWithIntegratedCamera()] Stopped because it is already taking photo');
-      return null;
-    }
-
-    try {
-      final xFile = await state.camController!.takePicture();
-      final bytes = await xFile.readAsBytes();
-
-      // Delete the file because it will no longer be used
-      await deleteTemporaryFile(xFile.path);
-
-      return bytes;
-    } on CameraException catch (e) {
-      debugPrint(
-          '[_takePhotoWithIntegratedCamera()] CameraException: ${e.description ?? e.code}');
-    }
-
-    return null;
   }
 
   Future<PhotoPathModel?> _takePhotoWithDedicatedCamera() async {

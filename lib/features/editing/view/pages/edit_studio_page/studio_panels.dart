@@ -70,7 +70,7 @@ class FilterPreviewGrid extends ConsumerWidget {
 }
 
 class _FilterTile extends StatelessWidget {
-  const _FilterTile({super.key, required this.bytes});
+  const _FilterTile({required this.bytes});
 
   final Uint8List bytes;
 

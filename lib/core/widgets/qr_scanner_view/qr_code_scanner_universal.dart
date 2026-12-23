@@ -123,7 +123,7 @@ class _QrCodeScannerUniversalState extends State<QrCodeScannerUniversal> {
       image?.dispose();
       try {
         // Delete the temporary photo after its pixels have been decoded.
-        if (framePath != null) await deleteTemporaryFile(framePath!);
+        if (framePath != null) await deleteTemporaryFile(framePath);
       } catch (_) {}
     }
 

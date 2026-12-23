@@ -96,7 +96,6 @@ class _StickersLayerState extends ConsumerState<StickersLayer> {
   Offset? _initialPosition;
   Size? _initialSize;
   double? _initialRotation;
-  double? _initialScale; // For pinch-to-zoom
 
   // Key for the canvas to calculate local positions
   final GlobalKey _canvasKey = GlobalKey();
@@ -576,21 +575,15 @@ class _StickersLayerState extends ConsumerState<StickersLayer> {
         _initialPosition = selectedItem.position;
         _initialSize = selectedItem.size;
         _initialRotation = selectedItem.rotation;
-        _initialScale = 1.0; // Reset scale factor for scaling/rotation
-        _lastPanDelta = Offset.zero; // For tracking drag
       });
     }
   }
-
-  // Stores the last pan delta to calculate relative movement
-  Offset? _lastPanDelta;
 
   // Handle gesture update (scale/rotate/drag)
   void _handleScaleUpdate(ScaleUpdateDetails details) {
     if (_selectedImageIndex == -1 ||
         _initialSize == null ||
         _initialRotation == null ||
-        // _initialScale is used for scaling, not strictly needed for drag check
         _initialPosition == null ||
         _initialFocalPoint == null) return;
 
@@ -666,7 +659,5 @@ class _StickersLayerState extends ConsumerState<StickersLayer> {
     _initialPosition = null;
     _initialSize = null;
     _initialRotation = null;
-    _initialScale = null;
-    _lastPanDelta = null; // Reset pan delta tracker
   }
 }
