@@ -572,11 +572,14 @@ class EditingViewmodel extends _$EditingViewmodel {
   ) async {
     if (photos.isEmpty) return const [];
 
+    final results = List<PreparedPhoto?>.filled(photos.length, null);
     final missing = <int>[];
     for (var i = 0; i < photos.length; i++) {
       final entry = _preparedPhotosByPath[photos[i].filePath];
-      if (entry == null ||
-          entry.sourceByteLength != photos[i].fileBytes.length) {
+      if (entry != null &&
+          entry.sourceByteLength == photos[i].fileBytes.length) {
+        results[i] = entry.photo;
+      } else {
         missing.add(i);
       }
     }
@@ -593,6 +596,7 @@ class EditingViewmodel extends _$EditingViewmodel {
       );
       for (var k = 0; k < missing.length; k++) {
         final photo = photos[missing[k]];
+        results[missing[k]] = prepared[k];
         _preparedPhotosByPath[photo.filePath] = _PreparedPhotoEntry(
           photo: prepared[k],
           sourceByteLength: photo.fileBytes.length,
@@ -600,9 +604,9 @@ class EditingViewmodel extends _$EditingViewmodel {
       }
     }
 
-    return [
-      for (final photo in photos) _preparedPhotosByPath[photo.filePath]!.photo,
-    ];
+    // Hasil cache-hit disalin ke [results] sebelum await, jadi tetap aman meski map dibersihkan
+    // (mis. sesi reset) selama persiapan berjalan.
+    return [for (final photo in results) photo!];
   }
 
   /// Menerapkan LUT pada foto kerja dan mengekodenya ke JPEG, paralel per foto. Ringan: tanpa decode
