@@ -213,6 +213,29 @@ class _StudioBackgroundPanelState extends ConsumerState<StudioBackgroundPanel> {
                   ],
                 ),
               ),
+              if (widget.applyLayout)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 30).h,
+                  child: Row(
+                    spacing: 8.h,
+                    children: [
+                      Icon(
+                        Icons.swap_horiz_rounded,
+                        size: 20.h,
+                        color: Colors.black45,
+                      ),
+                      Expanded(
+                        child: Text(
+                          'Tekan lama foto di kanvas, lalu tarik ke slot lain untuk menukar posisi foto.',
+                          style: TextStyle(
+                            color: Colors.black54,
+                            fontSize: 14.h,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               Expanded(
                 child: visible.isEmpty
                     ? Center(

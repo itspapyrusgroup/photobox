@@ -30,6 +30,8 @@ class PhotoboothCanvas extends StatelessWidget {
     this.onPhotoPressed,
     this.onPhotoSettingsUpdated,
     this.onStickersUpdated,
+    this.enablePhotoSwitch = false,
+    this.onPhotoSwapped,
   });
 
   final LayoutModel layout;
@@ -50,6 +52,11 @@ class PhotoboothCanvas extends StatelessWidget {
   final void Function(int photoIndex, CanvasPhotoSettingsModel settings)?
       onPhotoSettingsUpdated;
   final void Function(List<CanvasStickerModel> stickers)? onStickersUpdated;
+
+  /// Bila true, foto di slot dapat ditarik (tekan lama) lalu dilepas ke slot lain untuk
+  /// menukar posisi foto antar slot.
+  final bool enablePhotoSwitch;
+  final void Function(int fromPhotoIndex, int toPhotoIndex)? onPhotoSwapped;
 
   @override
   Widget build(BuildContext context) {
@@ -117,35 +124,20 @@ class PhotoboothCanvas extends StatelessWidget {
                         //       },
                         //     ),
                         //   ),
-                        Pressable(
-                          onTap: photos?[photo.zIndex]?.imageByte == null ||
-                                  onPhotoPressed == null
-                              ? null
-                              : () => onPhotoPressed?.call(photo.zIndex, photo),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: selectedPhotoIndex == photo.zIndex
-                                  ? Border.all(
-                                      color: MyColors.lightWisteria,
-                                      width: 8,
-                                      strokeAlign:
-                                          BorderSide.strokeAlignOutside,
-                                    )
-                                  : null,
-                            ),
-                            child: ImageDragAndDropDestination(
-                              imageByte: showPhotos
-                                  ? (photos?[photo.zIndex]?.imageByte)
-                                  : null,
-                              onImageDropped: (imageByte) =>
-                                  onPhotoDropped?.call(photo.zIndex, imageByte),
-                              canvasPhotoSettings:
-                                  photos?[photo.zIndex]?.settings,
-                              onSettingsUpdated: (settings) =>
-                                  onPhotoSettingsUpdated?.call(
-                                      photo.zIndex, settings),
-                            ),
-                          ),
+                        _PhotoSlotContent(
+                          photo: photo,
+                          photoBytes: showPhotos
+                              ? photos?[photo.zIndex]?.imageByte
+                              : null,
+                          settings: photos?[photo.zIndex]?.settings,
+                          selectedPhotoIndex: selectedPhotoIndex,
+                          onPhotoDropped: onPhotoDropped,
+                          onPhotoPressed: onPhotoPressed,
+                          onPhotoSettingsUpdated: onPhotoSettingsUpdated,
+                          enablePhotoSwitch: enablePhotoSwitch,
+                          onPhotoSwapped: onPhotoSwapped,
+                          slotWidth: photo.width * scaleFactor,
+                          slotHeight: photo.height * scaleFactor,
                         ),
                         if (onPhotoRemoved != null &&
                             showPhotos &&
@@ -198,6 +190,108 @@ class PhotoboothCanvas extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PhotoSlotContent extends StatelessWidget {
+  const _PhotoSlotContent({
+    required this.photo,
+    required this.photoBytes,
+    required this.settings,
+    required this.selectedPhotoIndex,
+    required this.onPhotoDropped,
+    required this.onPhotoPressed,
+    required this.onPhotoSettingsUpdated,
+    required this.enablePhotoSwitch,
+    required this.onPhotoSwapped,
+    required this.slotWidth,
+    required this.slotHeight,
+  });
+
+  final TemplatePhotoModel photo;
+  final Uint8List? photoBytes;
+  final CanvasPhotoSettingsModel? settings;
+  final int? selectedPhotoIndex;
+  final void Function(int zIndex, Uint8List imageByte)? onPhotoDropped;
+  final void Function(int photoIndex, TemplatePhotoModel photo)? onPhotoPressed;
+  final void Function(int photoIndex, CanvasPhotoSettingsModel settings)?
+      onPhotoSettingsUpdated;
+  final bool enablePhotoSwitch;
+  final void Function(int fromPhotoIndex, int toPhotoIndex)? onPhotoSwapped;
+  final double slotWidth;
+  final double slotHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget buildBaseSlot() => Pressable(
+          onTap: photoBytes == null || onPhotoPressed == null
+              ? null
+              : () => onPhotoPressed!(photo.zIndex, photo),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: selectedPhotoIndex == photo.zIndex
+                  ? Border.all(
+                      color: MyColors.lightWisteria,
+                      width: 8,
+                      strokeAlign: BorderSide.strokeAlignOutside,
+                    )
+                  : null,
+            ),
+            child: ImageDragAndDropDestination(
+              imageByte: photoBytes,
+              onImageDropped: (imageByte) =>
+                  onPhotoDropped?.call(photo.zIndex, imageByte),
+              canvasPhotoSettings: settings,
+              onSettingsUpdated: (settings) =>
+                  onPhotoSettingsUpdated?.call(photo.zIndex, settings),
+            ),
+          ),
+        );
+
+    final bytes = photoBytes;
+    if (!enablePhotoSwitch || bytes == null || onPhotoSwapped == null) {
+      return buildBaseSlot();
+    }
+
+    return DragTarget<int>(
+      onWillAcceptWithDetails: (details) => details.data != photo.zIndex,
+      onAcceptWithDetails: (details) =>
+          onPhotoSwapped!(details.data, photo.zIndex),
+      builder: (context, candidateData, rejectedData) {
+        final highlighted = candidateData.isNotEmpty;
+        return LongPressDraggable<int>(
+          data: photo.zIndex,
+          feedback: SizedBox(
+            width: slotWidth,
+            height: slotHeight,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: .85,
+                child: Image.memory(bytes, fit: BoxFit.cover),
+              ),
+            ),
+          ),
+          childWhenDragging: Opacity(opacity: .35, child: buildBaseSlot()),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              buildBaseSlot(),
+              if (highlighted)
+                IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: MyColors.lightWisteria,
+                        width: 8,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

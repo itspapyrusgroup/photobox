@@ -304,6 +304,14 @@ class EditingViewmodel extends _$EditingViewmodel {
   /// pelanggan tidak menata foto manual). Selama true, foto kanvas disegarkan saat pilihan/filter berubah.
   bool _autoPlacedPhotos = false;
 
+  /// Indeks foto terpilih (urutan `selectedPhotos`) yang mengisi tiap slot kanvas: kunci
+  /// `kanvas:zIndexSlot`. Menjaga tukar posisi foto buatan pelanggan tetap bertahan saat filter
+  /// atau pilihan berganti (reflow memakai sumber yang sama).
+  final Map<String, int> _slotPhotoSource = {};
+
+  String _slotSourceKey(int canvasIndex, int photoIndex) =>
+      '$canvasIndex:$photoIndex';
+
   final _initialState = const EditingViewmodelStateModel(
     sessionTimerSeconds: 0,
     additionalSessionTimerSeconds: 0,
@@ -480,6 +488,7 @@ class EditingViewmodel extends _$EditingViewmodel {
     // Foto sesi berganti: foto kerja lama tidak berlaku lagi.
     _preparedPhotosByPath.clear();
     _autoPlacedPhotos = false;
+    _slotPhotoSource.clear();
     state = _withFilterReset(state.copyWith(capturedPhotos: [...photos]));
   }
 
@@ -517,7 +526,9 @@ class EditingViewmodel extends _$EditingViewmodel {
         selectedFilter: _initialState.selectedFilter,
         filteredSelectedPhotos: _initialState.filteredSelectedPhotos,
       );
-      state = _autoPlacedPhotos ? _withAutoPlacedPhotos(next) : next;
+      state = _autoPlacedPhotos
+          ? _withAutoPlacedPhotos(next, preserveMapping: true)
+          : next;
       return;
     }
 
@@ -528,7 +539,9 @@ class EditingViewmodel extends _$EditingViewmodel {
         selectedFilter: filter,
         filteredSelectedPhotos: state.cachedFilteredSelectedPhotos[filter],
       );
-      state = _autoPlacedPhotos ? _withAutoPlacedPhotos(next) : next;
+      state = _autoPlacedPhotos
+          ? _withAutoPlacedPhotos(next, preserveMapping: true)
+          : next;
       stopwatch.stop();
       debugPrint(
           'applyFilter took ${stopwatch.elapsedMilliseconds}ms (cached)');
@@ -569,7 +582,9 @@ class EditingViewmodel extends _$EditingViewmodel {
       cache.remove(cache.keys.first);
     }
     next = next.copyWith(cachedFilteredSelectedPhotos: cache);
-    state = _autoPlacedPhotos ? _withAutoPlacedPhotos(next) : next;
+    state = _autoPlacedPhotos
+        ? _withAutoPlacedPhotos(next, preserveMapping: true)
+        : next;
 
     stopwatch.stop();
     debugPrint('applyFilter took ${stopwatch.elapsedMilliseconds}ms');
@@ -759,28 +774,97 @@ class EditingViewmodel extends _$EditingViewmodel {
   /// Mengisi slot semua kanvas dari foto terpilih berurutan (berulang bila slot lebih banyak
   /// daripada foto, sama seperti pelanggan menekan ulang foto yang sama di alur lama). Foto yang
   /// sudah difilter dipakai bila ada, sehingga hasil filter terbaru selalu ikut ke kanvas.
+  ///
+  /// [preserveMapping] true dipakai saat filter berganti: tiap slot memakai ulang sumber foto
+  /// yang sama (termasuk hasil tukar posisi oleh pelanggan) alih-alih mengurutkan ulang.
   EditingViewmodelStateModel _withAutoPlacedPhotos(
-    EditingViewmodelStateModel model,
-  ) {
+    EditingViewmodelStateModel model, {
+    bool preserveMapping = false,
+  }) {
     if (model.canvases.isEmpty) return model;
     final pool = model.filteredSelectedPhotos ?? model.selectedPhotos;
-    var photoIndex = 0;
-    final canvases = model.canvases.map((canvas) {
+    if (pool.isEmpty) {
+      _slotPhotoSource.clear();
+      return model.copyWith(canvases: [
+        for (final canvas in model.canvases) canvas.copyWith(photos: {}),
+      ]);
+    }
+
+    if (!preserveMapping) _slotPhotoSource.clear();
+    var sequential = 0;
+    final canvases =
+        model.canvases.mapIndexed((canvasIndex, canvas) {
       final frames = [...canvas.layout.template.elements.photo]
         ..sort((a, b) => a.photoNumber.compareTo(b.photoNumber));
       final photos = <int, CanvasPhotoModel>{};
       for (final frame in frames) {
-        if (pool.isEmpty) break;
+        final key = _slotSourceKey(canvasIndex, frame.zIndex);
+        final mapped = preserveMapping ? _slotPhotoSource[key] : null;
+        final source =
+            mapped != null && mapped < pool.length ? mapped : sequential % pool.length;
+        _slotPhotoSource[key] = source;
         photos[frame.zIndex] = CanvasPhotoModel(
           id: frame.zIndex,
-          imageByte: pool[photoIndex % pool.length].fileBytes,
-          settings: const CanvasPhotoSettingsModel(),
+          imageByte: pool[source].fileBytes,
+          settings: preserveMapping
+              ? (canvas.photos[frame.zIndex]?.settings ??
+                  const CanvasPhotoSettingsModel())
+              : const CanvasPhotoSettingsModel(),
         );
-        photoIndex++;
+        sequential++;
       }
       return canvas.copyWith(photos: photos);
     }).toList();
     return model.copyWith(canvases: canvases);
+  }
+
+  /// Menukar posisi foto antar dua slot pada kanvas yang sama (drag & drop di kanvas). Bila slot
+  /// tujuan kosong, foto dipindahkan ke sana. Sumber foto tiap slot ikut ditukar supaya hasil
+  /// tukar posisi tetap bertahan saat filter diganti.
+  void swapCanvasPhotos(int canvasIndex, int fromPhotoIndex, int toPhotoIndex) {
+    if (fromPhotoIndex == toPhotoIndex) return;
+    if (canvasIndex < 0 || canvasIndex >= state.canvases.length) return;
+
+    final canvas = state.canvases[canvasIndex];
+    final from = canvas.photos[fromPhotoIndex];
+    if (from == null) return;
+    final to = canvas.photos[toPhotoIndex];
+
+    final photos = {...canvas.photos}..remove(fromPhotoIndex);
+    photos[toPhotoIndex] = CanvasPhotoModel(
+      id: toPhotoIndex,
+      imageByte: from.imageByte,
+      settings: from.settings,
+    );
+    if (to != null) {
+      photos[fromPhotoIndex] = CanvasPhotoModel(
+        id: fromPhotoIndex,
+        imageByte: to.imageByte,
+        settings: to.settings,
+      );
+    }
+
+    final fromKey = _slotSourceKey(canvasIndex, fromPhotoIndex);
+    final toKey = _slotSourceKey(canvasIndex, toPhotoIndex);
+    final fromSource = _slotPhotoSource[fromKey];
+    final toSource = _slotPhotoSource[toKey];
+    if (fromSource != null) {
+      _slotPhotoSource[toKey] = fromSource;
+    } else {
+      _slotPhotoSource.remove(toKey);
+    }
+    if (to != null && toSource != null) {
+      _slotPhotoSource[fromKey] = toSource;
+    } else {
+      _slotPhotoSource.remove(fromKey);
+    }
+
+    state = state.copyWith(
+      canvases: state.canvases
+          .mapIndexed((i, c) => i == canvasIndex ? c.copyWith(photos: photos) : c)
+          .toList(),
+      ui: state.ui.copyWith(selectedCanvasPhoto: null),
+    );
   }
 
   void setCanvasStickers(int canvasIndex, List<CanvasStickerModel> stickers) {
@@ -892,6 +976,7 @@ class EditingViewmodel extends _$EditingViewmodel {
     _preparedPhotosByPath.clear();
     _parsedLutByBytes.clear();
     _autoPlacedPhotos = false;
+    _slotPhotoSource.clear();
     state = _initialState;
   }
 }

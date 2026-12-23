@@ -218,4 +218,85 @@ void main() {
     final photos = container.read(editingViewmodelProvider).canvases.single.photos;
     expect(photos.keys.toSet(), {20, 21});
   });
+
+  test('swapCanvasPhotos menukar foto antar slot', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final vm = container.read(editingViewmodelProvider.notifier);
+    vm.addCapturedPhotos([for (var i = 0; i < 4; i++) _photo(i)]);
+    for (var i = 0; i < 4; i++) {
+      vm.addSelectedPhotoIndex(i);
+    }
+    final layout = _layout(1, [0, 1, 2, 3]);
+    vm.setCanvases([_canvas('canvas-0', layout)]);
+    vm.applyLayoutForBackground(0, layout);
+
+    vm.swapCanvasPhotos(0, 0, 2);
+
+    final state = container.read(editingViewmodelProvider);
+    final selected = state.selectedPhotos;
+    final photos = state.canvases.single.photos;
+    expect(photos[0]!.imageByte, same(selected[2].fileBytes));
+    expect(photos[2]!.imageByte, same(selected[0].fileBytes));
+    expect(photos[1]!.imageByte, same(selected[1].fileBytes));
+    expect(photos[3]!.imageByte, same(selected[3].fileBytes));
+  });
+
+  test('tukar posisi tetap bertahan setelah ganti filter (termasuk cache)', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final vm = container.read(editingViewmodelProvider.notifier);
+    vm.addCapturedPhotos([for (var i = 0; i < 4; i++) _photo(i)]);
+    for (var i = 0; i < 4; i++) {
+      vm.addSelectedPhotoIndex(i);
+    }
+    final layout = _layout(1, [0, 1, 2, 3]);
+    vm.setCanvases([_canvas('canvas-0', layout)]);
+    vm.applyLayoutForBackground(0, layout);
+    vm.swapCanvasPhotos(0, 0, 2);
+
+    final lut = _lutAtlas();
+    await vm.applyFilter(lut);
+
+    var state = container.read(editingViewmodelProvider);
+    var filtered = state.filteredSelectedPhotos!;
+    expect(state.canvases.single.photos[0]!.imageByte,
+        same(filtered[2].fileBytes));
+    expect(state.canvases.single.photos[2]!.imageByte,
+        same(filtered[0].fileBytes));
+
+    // Jalur cache filter yang sama juga mempertahankan posisi.
+    await vm.applyFilter(lut);
+    state = container.read(editingViewmodelProvider);
+    filtered = state.filteredSelectedPhotos!;
+    expect(state.canvases.single.photos[0]!.imageByte,
+        same(filtered[2].fileBytes));
+    expect(state.canvases.single.photos[2]!.imageByte,
+        same(filtered[0].fileBytes));
+  });
+
+  test('swapCanvasPhotos memindahkan foto ke slot kosong', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final vm = container.read(editingViewmodelProvider.notifier);
+    final photo = _photo(0);
+    vm.addCapturedPhotos([photo]);
+    vm.addSelectedPhotoIndex(0);
+    vm.setCanvases([_canvas('canvas-0', _layout(1, [0, 1, 2]))]);
+    vm.setCanvasPhoto(
+      0,
+      CanvasPhotoModel(
+        id: 2,
+        imageByte: photo.fileBytes,
+        settings: const CanvasPhotoSettingsModel(),
+      ),
+    );
+
+    vm.swapCanvasPhotos(0, 2, 0);
+
+    final photos =
+        container.read(editingViewmodelProvider).canvases.single.photos;
+    expect(photos.keys.toSet(), {0});
+    expect(photos[0]!.imageByte, same(photo.fileBytes));
+  });
 }

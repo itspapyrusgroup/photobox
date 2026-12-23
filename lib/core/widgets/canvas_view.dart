@@ -22,6 +22,7 @@ class CanvasView extends ConsumerWidget {
     this.viewMode = false,
     this.enablePhotoSetting = false,
     this.enablePhotoRemove = false,
+    this.enablePhotoSwitch = false,
   });
 
   final bool showBackground;
@@ -32,6 +33,9 @@ class CanvasView extends ConsumerWidget {
 
   /// Tampilkan tombol X pada slot berisi foto untuk mengeluarkan foto dari layout (halaman pilih layout).
   final bool enablePhotoRemove;
+
+  /// Izinkan tukar posisi foto antar slot lewat drag & drop (tekan lama lalu tarik ke slot lain).
+  final bool enablePhotoSwitch;
 
   /// Freezes elements to prevent moving elements by accident. Defaults to true.
   /// Enables widget capturing which is need when exporting the widget.
@@ -220,6 +224,16 @@ class CanvasView extends ConsumerWidget {
                             selectedCanvasIndex,
                             stickers,
                           ),
+                          enablePhotoSwitch: enablePhotoSwitch,
+                          onPhotoSwapped: enablePhotoSwitch
+                              ? (fromPhotoIndex, toPhotoIndex) => ref
+                                  .read(editingViewmodelProvider.notifier)
+                                  .swapCanvasPhotos(
+                                    selectedCanvasIndex,
+                                    fromPhotoIndex,
+                                    toPhotoIndex,
+                                  )
+                              : null,
                           showBackground: showBackground,
                           showPlaceholder: showPlaceholder,
                           showPhotos: showPhotos,

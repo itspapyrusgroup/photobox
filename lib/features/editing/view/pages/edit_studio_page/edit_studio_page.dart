@@ -260,13 +260,17 @@ class _Preview extends StatelessWidget {
     return switch (tool) {
       EditStudioTool.filter => const FilterPreviewGrid(),
       EditStudioTool.background => backgroundActive
-          ? const CanvasView(showStickers: false)
+          ? const CanvasView(
+              showStickers: false,
+              enablePhotoSwitch: true,
+            )
           : const CanvasView(
               showBackground: false,
               showPlaceholder: true,
               showStickers: false,
               enablePhotoSetting: true,
               enablePhotoRemove: true,
+              enablePhotoSwitch: true,
             ),
       EditStudioTool.stickers => const CanvasView(),
     };
