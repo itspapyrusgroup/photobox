@@ -57,7 +57,7 @@ class _FilterListState extends ConsumerState<FilterList> {
 
       await ref
           .read(editingViewmodelProvider.notifier)
-          .applyFilter(selectedFilterBytes);
+          .applyFilter(selectedFilterBytes, lutKey: selectedFilter.fileUrl);
       ref.read(editingViewmodelProvider.notifier).setUiSelectedFilterId(id);
     } catch (error) {
       debugPrint('Error in _onFilterSelected: $error');
@@ -94,6 +94,11 @@ class _FilterListState extends ConsumerState<FilterList> {
       ),
       data: (data) {
         if (data.isEmpty) return const SizedBox.shrink();
+        // Baca + urai LUT filter yang terlihat di latar belakang agar tap pertama tidak menunggu.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          ref.read(editingViewmodelProvider.notifier).prefetchFilterLuts(data);
+        });
 
         return SizedBox(
           height: 140.h,
