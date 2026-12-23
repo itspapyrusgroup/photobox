@@ -2,27 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/studio_colors.dart';
+import 'package:papyrusphotobox/core/providers/device_configurations_notifier.dart';
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
+import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/widgets/canvas_view.dart';
 import 'package:papyrusphotobox/core/widgets/editor_header.dart';
 import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
 import 'package:papyrusphotobox/features/editing/model/edit_studio_tool.dart';
-import 'package:papyrusphotobox/features/editing/view/pages/choose_background_page/widgets/background_selector.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_filter_page/widgets/filter_selector.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_layout_page/widgets/canvas_photo_settings.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_stickers_page/widgets/sticker_selector.dart';
+import 'package:papyrusphotobox/features/editing/view/pages/edit_studio_page/studio_background_panel.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/edit_studio_page/studio_panels.dart';
 import 'package:papyrusphotobox/features/editing/view/widget/editor_page_wrapper.dart';
 import 'package:papyrusphotobox/features/editing/view/widget/next_button.dart';
 import 'package:papyrusphotobox/features/editing/view/widget/prev_button.dart';
 import 'package:papyrusphotobox/features/editing/viewmodel/editing_viewmodel.dart';
 
-/// Satu layar edit dengan tab Filter / Layout / Latar / Stiker (konsep "Studio Kertas").
+/// Satu layar edit dengan tab Filter / Latar / Stiker (konsep "Studio Kertas").
 ///
 /// Menggantikan 4 halaman terpisah: pelanggan bisa bolak-balik antar alat tanpa pindah halaman, pratinjau selalu
-/// terlihat di kiri. Widget tiap alat memakai ulang widget halaman lama, jadi perilakunya (filter LUT, drag foto ke
-/// slot, background per layout, stiker) tetap sama. Hanya isi tab yang sedang aktif yang dibangun, supaya memori tab
-/// tidak menampung keempat alat sekaligus.
+/// terlihat di kiri. Tab Latar menggabungkan layout & background: memilih latar sekaligus menentukan layout
+/// (susunan slot foto) dan mengisi foto terpilih ke slot secara otomatis, sehingga tahapannya menjadi
+/// Pilih Foto -> Filter -> Latar -> Stiker -> selesai. Hanya isi tab yang sedang aktif yang dibangun, supaya
+/// memori tab tidak menampung semua alat sekaligus.
 class EditStudioPage extends ConsumerStatefulWidget {
   const EditStudioPage({super.key});
 
@@ -33,7 +36,7 @@ class EditStudioPage extends ConsumerStatefulWidget {
 class _EditStudioPageState extends ConsumerState<EditStudioPage> {
   EditStudioTool? _active;
   final Set<EditStudioTool> _started = {};
-  int? _backgroundListenerLayoutId;
+  bool _layoutsStarted = false;
 
   @override
   void initState() {
@@ -41,19 +44,25 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final tools = ref.read(editStudioToolsProvider);
-      // Layout bawaan untuk setiap kanvas dipasang saat daftar layout termuat (sama seperti halaman layout lama).
-      if (tools.contains(EditStudioTool.layout)) {
-        ref.read(editingViewmodelProvider.notifier).startLayoutsListener();
-        _started.add(EditStudioTool.layout);
+      // Kanvas (layout bawaan) dibutuhkan tab Latar & Stiker: pasang listener layout sekali.
+      if (tools.any((tool) => tool != EditStudioTool.filter)) {
+        _ensureLayoutsListener();
       }
       if (tools.isNotEmpty) _activate(tools.first);
     });
   }
 
+  void _ensureLayoutsListener() {
+    if (_layoutsStarted) return;
+    ref.read(editingViewmodelProvider.notifier).startLayoutsListener();
+    _layoutsStarted = true;
+  }
+
   void _activate(EditStudioTool tool) {
-    final notifier = ref.read(editingViewmodelProvider.notifier);
+    if (tool != EditStudioTool.filter) _ensureLayoutsListener();
 
     if (!_started.contains(tool)) {
+      final notifier = ref.read(editingViewmodelProvider.notifier);
       switch (tool) {
         case EditStudioTool.filter:
           notifier.startFilterCategoriesListener();
@@ -61,25 +70,9 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
         case EditStudioTool.stickers:
           notifier.startStickerCategoriesListener();
           _started.add(tool);
-        case EditStudioTool.layout:
-          notifier.startLayoutsListener();
-          _started.add(tool);
         case EditStudioTool.background:
-          // Dipasang di bawah, per layout.
+          // Latar memakai katalog gabungan; listener kategori per layout tidak diperlukan lagi.
           break;
-      }
-    }
-
-    // Kategori background bergantung pada layout kanvas: pasang ulang bila layout berubah sejak terakhir dibuka.
-    if (tool == EditStudioTool.background) {
-      final state = ref.read(editingViewmodelProvider);
-      final layoutId = state.canvases
-          .elementAtOrNull(state.ui.selectedCanvasIndex)
-          ?.layout
-          .layoutId;
-      if (layoutId != null && layoutId != _backgroundListenerLayoutId) {
-        notifier.startBackgroundCategoriesListener();
-        _backgroundListenerLayoutId = layoutId;
       }
     }
 
@@ -89,7 +82,14 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
   @override
   Widget build(BuildContext context) {
     final tools = ref.watch(editStudioToolsProvider);
+    final service = ref.watch(
+        deviceConfigurationsNotifierProvider.select((v) => v.serviceType));
     final active = _active ?? (tools.isEmpty ? null : tools.first);
+
+    bool activeForCustomer(bool? flag) => isCustomerPlatform || (flag ?? false);
+    final layoutActive = activeForCustomer(service?.layoutPageActive);
+    final backgroundActive = activeForCustomer(service?.backgroundPageActive);
+
     final (layoutDone, backgroundDone, hasCanvas, hasSelectedCanvasPhoto) =
         ref.watch(editingViewmodelProvider.select((v) => (
               v.isLayoutPageCompleted,
@@ -98,9 +98,8 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
               v.ui.selectedCanvasPhoto != null,
             )));
 
-    final needsLayout = tools.contains(EditStudioTool.layout) && !layoutDone;
-    final needsBackground =
-        tools.contains(EditStudioTool.background) && !backgroundDone;
+    final needsLayout = layoutActive && !layoutDone;
+    final needsBackground = backgroundActive && !backgroundDone;
     final screenWidth = MediaQuery.sizeOf(context).width.h;
 
     return EditorPageWrapper(
@@ -121,13 +120,25 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
                       children: [
                         // Filter: pratinjau diberi lebih banyak ruang (±55%) agar semua foto terlihat utuh.
                         if (active == EditStudioTool.filter)
-                          Expanded(flex: 11, child: _Preview(tool: active))
+                          Expanded(
+                            flex: 11,
+                            child: _Preview(
+                              tool: active,
+                              backgroundActive: backgroundActive,
+                            ),
+                          )
                         else
                           LimitedBox(
                             maxWidth: screenWidth / 3,
-                            child: _Preview(tool: active),
+                            child: _Preview(
+                              tool: active,
+                              backgroundActive: backgroundActive,
+                            ),
                           ),
-                        if (active == EditStudioTool.layout &&
+                        // Fallback layanan lama yang hanya punya tab layout (tanpa latar):
+                        // tetap tampilkan pengaturan foto kanvas.
+                        if (active == EditStudioTool.background &&
+                            !backgroundActive &&
                             hasSelectedCanvasPhoto)
                           SizedBox(
                             width: 300.h,
@@ -143,8 +154,7 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
                                 tools: tools,
                                 active: active,
                                 incomplete: {
-                                  if (needsLayout) EditStudioTool.layout,
-                                  if (needsBackground)
+                                  if (needsLayout || needsBackground)
                                     EditStudioTool.background,
                                 },
                                 onSelected: _activate,
@@ -153,6 +163,8 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
                                 child: _ToolPanel(
                                   tool: active,
                                   hasCanvas: hasCanvas,
+                                  backgroundActive: backgroundActive,
+                                  applyLayoutFromBackground: layoutActive,
                                 ),
                               ),
                             ],
@@ -163,10 +175,10 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
             ),
             _Footer(
               canProceed: !needsLayout && !needsBackground,
-              hint: needsLayout
-                  ? 'Lengkapi semua slot foto di tab Layout'
-                  : needsBackground
-                      ? 'Pilih latar di tab Latar'
+              hint: needsBackground
+                  ? 'Pilih latar di tab Latar'
+                  : needsLayout
+                      ? 'Lengkapi semua slot foto di tab Latar'
                       : 'Semua siap. Lanjutkan kalau sudah puas.',
               hintIsWarning: needsLayout || needsBackground,
             ),
@@ -177,34 +189,45 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
   }
 }
 
-/// Pratinjau di kiri. Filter: foto terpilih dengan filter aktif (layout belum tentu terisi). Alat lain: kanvas.
+/// Pratinjau di kiri. Filter: foto terpilih dengan filter aktif (layout belum tentu terisi).
+/// Latar: kanvas dengan latar hasil pilihan (atau kanvas layout pada layanan lama tanpa latar).
+/// Alat lain: kanvas.
 class _Preview extends StatelessWidget {
-  const _Preview({required this.tool});
+  const _Preview({required this.tool, required this.backgroundActive});
 
   final EditStudioTool tool;
+  final bool backgroundActive;
 
   @override
   Widget build(BuildContext context) {
     return switch (tool) {
       EditStudioTool.filter => const FilterPreviewGrid(),
-      EditStudioTool.layout => const CanvasView(
-          showBackground: false,
-          showPlaceholder: true,
-          showStickers: false,
-          enablePhotoSetting: true,
-          enablePhotoRemove: true,
-        ),
-      EditStudioTool.background => const CanvasView(showStickers: false),
+      EditStudioTool.background => backgroundActive
+          ? const CanvasView(showStickers: false)
+          : const CanvasView(
+              showBackground: false,
+              showPlaceholder: true,
+              showStickers: false,
+              enablePhotoSetting: true,
+              enablePhotoRemove: true,
+            ),
       EditStudioTool.stickers => const CanvasView(),
     };
   }
 }
 
 class _ToolPanel extends StatelessWidget {
-  const _ToolPanel({required this.tool, required this.hasCanvas});
+  const _ToolPanel({
+    required this.tool,
+    required this.hasCanvas,
+    required this.backgroundActive,
+    required this.applyLayoutFromBackground,
+  });
 
   final EditStudioTool tool;
   final bool hasCanvas;
+  final bool backgroundActive;
+  final bool applyLayoutFromBackground;
 
   @override
   Widget build(BuildContext context) {
@@ -212,13 +235,16 @@ class _ToolPanel extends StatelessWidget {
       EditStudioTool.filter => const SingleChildScrollView(
           child: FilterSelector(),
         ),
-      EditStudioTool.layout => const StudioLayoutPanel(),
-      EditStudioTool.background => hasCanvas
-          ? const BackgroundSelector()
-          : const _Hint(text: 'Pilih layout dulu di tab Layout.'),
+      EditStudioTool.background => backgroundActive
+          ? StudioBackgroundPanel(
+              applyLayout: applyLayoutFromBackground,
+            )
+          : hasCanvas
+              ? const StudioLayoutPanel()
+              : const _Hint(text: 'Selesaikan tab Latar dulu.'),
       EditStudioTool.stickers => hasCanvas
           ? const StickerSelector()
-          : const _Hint(text: 'Pilih layout dulu di tab Layout.'),
+          : const _Hint(text: 'Pilih latar dulu di tab Latar.'),
     };
   }
 }

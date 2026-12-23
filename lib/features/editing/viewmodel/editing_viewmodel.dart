@@ -300,6 +300,10 @@ class EditingViewmodel extends _$EditingViewmodel {
   /// supaya penerapan berikutnya tidak mengurai ulang teks/atlas LUT.
   final Map<Uint8List, ParsedLut> _parsedLutByBytes = {};
 
+  /// True bila slot foto kanvas diisi otomatis dari foto terpilih (alur baru: latar menentukan layout,
+  /// pelanggan tidak menata foto manual). Selama true, foto kanvas disegarkan saat pilihan/filter berubah.
+  bool _autoPlacedPhotos = false;
+
   final _initialState = const EditingViewmodelStateModel(
     sessionTimerSeconds: 0,
     additionalSessionTimerSeconds: 0,
@@ -475,21 +479,24 @@ class EditingViewmodel extends _$EditingViewmodel {
   void addCapturedPhotos(List<PhotoFileModel> photos) {
     // Foto sesi berganti: foto kerja lama tidak berlaku lagi.
     _preparedPhotosByPath.clear();
+    _autoPlacedPhotos = false;
     state = _withFilterReset(state.copyWith(capturedPhotos: [...photos]));
   }
 
   void addSelectedPhotoIndex(int index) {
-    state = _withFilterReset(state.copyWith(
+    final next = _withFilterReset(state.copyWith(
       selectedPhotoIndexes: [...state.selectedPhotoIndexes, index],
     ));
+    state = _autoPlacedPhotos ? _withAutoPlacedPhotos(next) : next;
   }
 
   void removeSelectedPhotoIndex(int index) {
-    state = _withFilterReset(state.copyWith(
+    final next = _withFilterReset(state.copyWith(
       selectedPhotoIndexes: state.selectedPhotoIndexes
           .where((element) => element != index)
           .toList(),
     ));
+    state = _autoPlacedPhotos ? _withAutoPlacedPhotos(next) : next;
   }
 
   /// Hasil filter (dan cache-nya) dihitung dari kumpulan foto terpilih saat itu. Bila foto terpilih berubah (mis. 5 foto
@@ -506,20 +513,22 @@ class EditingViewmodel extends _$EditingViewmodel {
 
   Future<void> applyFilter(Uint8List? filter) async {
     if (filter == null) {
-      state = state.copyWith(
+      final next = state.copyWith(
         selectedFilter: _initialState.selectedFilter,
         filteredSelectedPhotos: _initialState.filteredSelectedPhotos,
       );
+      state = _autoPlacedPhotos ? _withAutoPlacedPhotos(next) : next;
       return;
     }
 
     final stopwatch = Stopwatch()..start();
 
     if (state.cachedFilteredSelectedPhotos.containsKey(filter)) {
-      state = state.copyWith(
+      final next = state.copyWith(
         selectedFilter: filter,
         filteredSelectedPhotos: state.cachedFilteredSelectedPhotos[filter],
       );
+      state = _autoPlacedPhotos ? _withAutoPlacedPhotos(next) : next;
       stopwatch.stop();
       debugPrint(
           'applyFilter took ${stopwatch.elapsedMilliseconds}ms (cached)');
@@ -541,7 +550,7 @@ class EditingViewmodel extends _$EditingViewmodel {
       lut: parsedLut,
       prepared: preparedPhotos,
     );
-    state = state.copyWith(
+    var next = state.copyWith(
       selectedFilter: filter,
       filteredSelectedPhotos: filteredPhotoBytes
           .mapIndexed((i, e) => PhotoFileModel(
@@ -553,13 +562,14 @@ class EditingViewmodel extends _$EditingViewmodel {
 
     // Simpan hasil 4 filter terakhir saja (urutan penyisipan = urutan pakai); hasil penuh tiap filter besar.
     final cache = {
-      ...state.cachedFilteredSelectedPhotos,
-      filter: state.filteredSelectedPhotos!,
+      ...next.cachedFilteredSelectedPhotos,
+      filter: next.filteredSelectedPhotos!,
     };
     while (cache.length > 4) {
       cache.remove(cache.keys.first);
     }
-    state = state.copyWith(cachedFilteredSelectedPhotos: cache);
+    next = next.copyWith(cachedFilteredSelectedPhotos: cache);
+    state = _autoPlacedPhotos ? _withAutoPlacedPhotos(next) : next;
 
     stopwatch.stop();
     debugPrint('applyFilter took ${stopwatch.elapsedMilliseconds}ms');
@@ -712,6 +722,67 @@ class EditingViewmodel extends _$EditingViewmodel {
     );
   }
 
+  /// Menerapkan latar yang sekaligus menentukan layout kanvas (pelanggan tidak memilih layout
+  /// terpisah). Layout baru mengganti template slot dan mengisi foto terpilih ke slot secara
+  /// otomatis; latar hanya mengganti gambar latar bila layoutnya sama.
+  Future<void> applyBackgroundWithLayout({
+    required int canvasIndex,
+    required LayoutModel layout,
+    required LayoutBackgroundModel background,
+  }) async {
+    if (canvasIndex < 0 || canvasIndex >= state.canvases.length) return;
+    applyLayoutForBackground(canvasIndex, layout);
+    await setCanvasBackground(canvasIndex, background);
+  }
+
+  /// Mengganti layout kanvas dari latar terpilih lalu mengisi slot foto otomatis. Sinkron; gambar
+  /// latar dimuat terpisah secara async oleh [setCanvasBackground].
+  void applyLayoutForBackground(int canvasIndex, LayoutModel layout) {
+    if (canvasIndex < 0 || canvasIndex >= state.canvases.length) return;
+
+    _autoPlacedPhotos = true;
+    final current = state.canvases[canvasIndex];
+    final layoutChanged = current.layout.layoutId != layout.layoutId;
+    if (layoutChanged) {
+      state = state.copyWith(
+        canvases: state.canvases.mapIndexed((i, c) {
+          if (i != canvasIndex) return c;
+          return c.copyWith(layout: layout, background: null, photos: {});
+        }).toList(),
+      );
+    }
+    if (layoutChanged || state.canvases[canvasIndex].photos.isEmpty) {
+      state = _withAutoPlacedPhotos(state);
+    }
+  }
+
+  /// Mengisi slot semua kanvas dari foto terpilih berurutan (berulang bila slot lebih banyak
+  /// daripada foto, sama seperti pelanggan menekan ulang foto yang sama di alur lama). Foto yang
+  /// sudah difilter dipakai bila ada, sehingga hasil filter terbaru selalu ikut ke kanvas.
+  EditingViewmodelStateModel _withAutoPlacedPhotos(
+    EditingViewmodelStateModel model,
+  ) {
+    if (model.canvases.isEmpty) return model;
+    final pool = model.filteredSelectedPhotos ?? model.selectedPhotos;
+    var photoIndex = 0;
+    final canvases = model.canvases.map((canvas) {
+      final frames = [...canvas.layout.template.elements.photo]
+        ..sort((a, b) => a.photoNumber.compareTo(b.photoNumber));
+      final photos = <int, CanvasPhotoModel>{};
+      for (final frame in frames) {
+        if (pool.isEmpty) break;
+        photos[frame.zIndex] = CanvasPhotoModel(
+          id: frame.zIndex,
+          imageByte: pool[photoIndex % pool.length].fileBytes,
+          settings: const CanvasPhotoSettingsModel(),
+        );
+        photoIndex++;
+      }
+      return canvas.copyWith(photos: photos);
+    }).toList();
+    return model.copyWith(canvases: canvases);
+  }
+
   void setCanvasStickers(int canvasIndex, List<CanvasStickerModel> stickers) {
     state = state.copyWith(
       canvases: state.canvases.mapIndexed((i, c) {
@@ -820,6 +891,7 @@ class EditingViewmodel extends _$EditingViewmodel {
     _sessionTimer?.cancel();
     _preparedPhotosByPath.clear();
     _parsedLutByBytes.clear();
+    _autoPlacedPhotos = false;
     state = _initialState;
   }
 }
