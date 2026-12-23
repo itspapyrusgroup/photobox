@@ -127,7 +127,7 @@ class PhotoboothCanvas extends StatelessWidget {
                         _PhotoSlotContent(
                           photo: photo,
                           photoBytes: showPhotos
-                              ? photos?[photo.zIndex]?.imageByte
+                              ? (photos?[photo.zIndex]?.imageByte)
                               : null,
                           settings: photos?[photo.zIndex]?.settings,
                           selectedPhotoIndex: selectedPhotoIndex,
