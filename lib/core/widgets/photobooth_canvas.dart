@@ -30,6 +30,8 @@ class PhotoboothCanvas extends StatelessWidget {
     this.onPhotoPressed,
     this.onPhotoSettingsUpdated,
     this.onStickersUpdated,
+    this.enablePhotoSwitch = false,
+    this.onPhotoSwapped,
   });
 
   final LayoutModel layout;
@@ -50,6 +52,11 @@ class PhotoboothCanvas extends StatelessWidget {
   final void Function(int photoIndex, CanvasPhotoSettingsModel settings)?
       onPhotoSettingsUpdated;
   final void Function(List<CanvasStickerModel> stickers)? onStickersUpdated;
+
+  /// Bila true, foto di slot dapat ditarik (tekan lama) lalu dilepas ke slot lain untuk
+  /// menukar posisi foto antar slot.
+  final bool enablePhotoSwitch;
+  final void Function(int fromPhotoIndex, int toPhotoIndex)? onPhotoSwapped;
 
   @override
   Widget build(BuildContext context) {
@@ -117,35 +124,20 @@ class PhotoboothCanvas extends StatelessWidget {
                         //       },
                         //     ),
                         //   ),
-                        Pressable(
-                          onTap: photos?[photo.zIndex]?.imageByte == null ||
-                                  onPhotoPressed == null
-                              ? null
-                              : () => onPhotoPressed?.call(photo.zIndex, photo),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: selectedPhotoIndex == photo.zIndex
-                                  ? Border.all(
-                                      color: MyColors.lightWisteria,
-                                      width: 8,
-                                      strokeAlign:
-                                          BorderSide.strokeAlignOutside,
-                                    )
-                                  : null,
-                            ),
-                            child: ImageDragAndDropDestination(
-                              imageByte: showPhotos
-                                  ? (photos?[photo.zIndex]?.imageByte)
-                                  : null,
-                              onImageDropped: (imageByte) =>
-                                  onPhotoDropped?.call(photo.zIndex, imageByte),
-                              canvasPhotoSettings:
-                                  photos?[photo.zIndex]?.settings,
-                              onSettingsUpdated: (settings) =>
-                                  onPhotoSettingsUpdated?.call(
-                                      photo.zIndex, settings),
-                            ),
-                          ),
+                        _PhotoSlotContent(
+                          photo: photo,
+                          photoBytes: showPhotos
+                              ? (photos?[photo.zIndex]?.imageByte)
+                              : null,
+                          settings: photos?[photo.zIndex]?.settings,
+                          selectedPhotoIndex: selectedPhotoIndex,
+                          onPhotoDropped: onPhotoDropped,
+                          onPhotoPressed: onPhotoPressed,
+                          onPhotoSettingsUpdated: onPhotoSettingsUpdated,
+                          enablePhotoSwitch: enablePhotoSwitch,
+                          onPhotoSwapped: onPhotoSwapped,
+                          slotWidth: photo.width * scaleFactor,
+                          slotHeight: photo.height * scaleFactor,
                         ),
                         if (onPhotoRemoved != null &&
                             showPhotos &&
@@ -198,6 +190,186 @@ class PhotoboothCanvas extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PhotoSlotContent extends StatelessWidget {
+  const _PhotoSlotContent({
+    required this.photo,
+    required this.photoBytes,
+    required this.settings,
+    required this.selectedPhotoIndex,
+    required this.onPhotoDropped,
+    required this.onPhotoPressed,
+    required this.onPhotoSettingsUpdated,
+    required this.enablePhotoSwitch,
+    required this.onPhotoSwapped,
+    required this.slotWidth,
+    required this.slotHeight,
+  });
+
+  final TemplatePhotoModel photo;
+  final Uint8List? photoBytes;
+  final CanvasPhotoSettingsModel? settings;
+  final int? selectedPhotoIndex;
+  final void Function(int zIndex, Uint8List imageByte)? onPhotoDropped;
+  final void Function(int photoIndex, TemplatePhotoModel photo)? onPhotoPressed;
+  final void Function(int photoIndex, CanvasPhotoSettingsModel settings)?
+      onPhotoSettingsUpdated;
+  final bool enablePhotoSwitch;
+  final void Function(int fromPhotoIndex, int toPhotoIndex)? onPhotoSwapped;
+  final double slotWidth;
+  final double slotHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final switchEnabled = enablePhotoSwitch && onPhotoSwapped != null;
+    final bytes = photoBytes;
+
+    Widget buildBaseSlot({required bool wrapLegacyDropTarget}) => Pressable(
+          onTap: bytes == null || onPhotoPressed == null
+              ? null
+              : () => onPhotoPressed!(photo.zIndex, photo),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: selectedPhotoIndex == photo.zIndex
+                  ? Border.all(
+                      color: MyColors.lightWisteria,
+                      width: 8,
+                      strokeAlign: BorderSide.strokeAlignOutside,
+                    )
+                  : null,
+            ),
+            child: ImageDragAndDropDestination(
+              imageByte: bytes,
+              acceptDrops: wrapLegacyDropTarget,
+              onImageDropped: (imageByte) =>
+                  onPhotoDropped?.call(photo.zIndex, imageByte),
+              canvasPhotoSettings: settings,
+              onSettingsUpdated: onPhotoSettingsUpdated == null
+                  ? null
+                  : (settings) =>
+                      onPhotoSettingsUpdated!.call(photo.zIndex, settings),
+            ),
+          ),
+        );
+
+    // Alur lama (galeri foto di halaman layout): target drop Uint8List standar.
+    if (!switchEnabled) return buildBaseSlot(wrapLegacyDropTarget: true);
+
+    final animatedSlot = bytes == null
+        ? buildBaseSlot(wrapLegacyDropTarget: false)
+        : AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            layoutBuilder: (currentChild, previousChildren) => Stack(
+              fit: StackFit.expand,
+              alignment: Alignment.center,
+              children: [
+                ...previousChildren,
+                if (currentChild != null) currentChild,
+              ],
+            ),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.9, end: 1.0).animate(animation),
+                child: child,
+              ),
+            ),
+            child: KeyedSubtree(
+              key: ValueKey(bytes),
+              child: buildBaseSlot(wrapLegacyDropTarget: false),
+            ),
+          );
+
+    // Satu DragTarget<Object> untuk semua payload slot: int (tukar/mindah foto antar slot) atau
+    // Uint8List (drop foto dari galeri). Menghindari DragTarget bertipe beda bersarang yang
+    // saling melempar cast error / memicu rebuild berulang saat drop.
+    return DragTarget<Object>(
+      onWillAcceptWithDetails: (details) {
+        final data = details.data;
+        if (data is int) return data != photo.zIndex;
+        if (data is Uint8List) return onPhotoDropped != null;
+        return false;
+      },
+      onAcceptWithDetails: (details) {
+        final data = details.data;
+        if (data is int) {
+          onPhotoSwapped!(data, photo.zIndex);
+        } else if (data is Uint8List) {
+          onPhotoDropped?.call(photo.zIndex, data);
+        }
+      },
+      builder: (context, candidateData, rejectedData) {
+        final highlighted = candidateData.isNotEmpty;
+        Widget slot = animatedSlot;
+        if (bytes != null) {
+          // Feedback drag kecil (±120 px sisi terpanjang) agar slot tujuan tetap terlihat.
+          final maxSide = slotWidth > slotHeight ? slotWidth : slotHeight;
+          final feedbackScale = maxSide > 120 ? 120 / maxSide : 1.0;
+          final feedbackWidth = slotWidth * feedbackScale;
+          final feedbackHeight = slotHeight * feedbackScale;
+          slot = Draggable<int>(
+            data: photo.zIndex,
+            maxSimultaneousDrags: 1,
+            dragAnchorStrategy: (draggable, context, position) =>
+                Offset(feedbackWidth / 2, feedbackHeight / 2),
+            feedback: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0.85, end: 1.0),
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOut,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: SizedBox(
+                width: feedbackWidth,
+                height: feedbackHeight,
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Colors.black26,
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Opacity(
+                    opacity: .92,
+                    child: Image.memory(bytes, fit: BoxFit.cover),
+                  ),
+                ),
+              ),
+            ),
+            childWhenDragging: Opacity(
+              opacity: .35,
+              child: buildBaseSlot(wrapLegacyDropTarget: false),
+            ),
+            child: animatedSlot,
+          );
+        }
+        if (!highlighted) return slot;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            slot,
+            IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: MyColors.lightWisteria,
+                    width: 8,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -12,6 +12,7 @@ class ImageDragAndDropDestination extends StatelessWidget {
     this.onImageDropped,
     this.canvasPhotoSettings,
     this.onSettingsUpdated,
+    this.acceptDrops = true,
   });
 
   final Uint8List? imageByte;
@@ -19,10 +20,27 @@ class ImageDragAndDropDestination extends StatelessWidget {
   final CanvasPhotoSettingsModel? canvasPhotoSettings;
   final void Function(CanvasPhotoSettingsModel settings)? onSettingsUpdated;
 
+  /// Bila false, target drop generik (Uint8List) tidak dipasang: dipakai alur tukar foto
+  /// kanvas yang menangani drop lewat satu DragTarget<Object> di [PhotoboothCanvas].
+  final bool acceptDrops;
+
   @override
   Widget build(BuildContext context) {
     final double placeholderHeight = 332.0.h;
-    // final double _placeholderWidth = 200.0.h;
+
+    Widget buildContent() {
+      if (imageByte == null) {
+        return SizedBox(height: placeholderHeight);
+      }
+      return CanvasPhoto(
+        bytes: imageByte!,
+        height: placeholderHeight.h,
+        settings: canvasPhotoSettings,
+        onSettingsUpdated: onSettingsUpdated,
+      );
+    }
+
+    if (!acceptDrops) return buildContent();
 
     return DragTarget<Uint8List>(
       onWillAcceptWithDetails: (details) => details.data.isNotEmpty,
@@ -33,7 +51,6 @@ class ImageDragAndDropDestination extends StatelessWidget {
             opacity: .2,
             child: Image.memory(
               candidateData[0]!,
-              // cacheWidth: _placeholderWidth.h.toInt(),
               cacheHeight: placeholderHeight.h.toInt(),
               fit: BoxFit.cover,
             ),
@@ -43,7 +60,6 @@ class ImageDragAndDropDestination extends StatelessWidget {
         if (rejectedData.isNotEmpty) {
           return Container(
             color: Colors.red.shade300,
-            // width: _placeholderWidth,
             height: placeholderHeight,
             child: const Center(
               child: Text(
@@ -54,20 +70,7 @@ class ImageDragAndDropDestination extends StatelessWidget {
           );
         }
 
-        if (imageByte == null) {
-          return SizedBox(
-            // width: _placeholderWidth,
-            height: placeholderHeight,
-          );
-        }
-
-        return CanvasPhoto(
-          bytes: imageByte!,
-          // cacheWidth: _placeholderWidth.h.toInt(),
-          height: placeholderHeight.h,
-          settings: canvasPhotoSettings,
-          onSettingsUpdated: onSettingsUpdated,
-        );
+        return buildContent();
       },
     );
   }

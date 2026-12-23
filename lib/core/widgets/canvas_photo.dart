@@ -47,6 +47,26 @@ class _CanvasPhotoState extends State<CanvasPhoto> {
       );
     }
 
+    final transformed = Transform(
+      transform: Matrix4.identity()
+        ..translate(settings.offset.dx, settings.offset.dy)
+        ..scale(settings.scale)
+        ..rotateZ(settings.rotation),
+      alignment: Alignment.center,
+      child: Image.memory(
+        widget.bytes,
+        height: widget.height,
+        width: widget.width,
+        fit: BoxFit.cover,
+      ),
+    );
+
+    // Tanpa callback pengaturan (mis. pratinjau Latar/Stiker), jangan pasang GestureDetector:
+    // ia menangkap gesture scale/drag dan membuat drag tukar foto terasa berat/tertunda.
+    if (widget.onSettingsUpdated == null) {
+      return ClipRect(clipBehavior: Clip.hardEdge, child: transformed);
+    }
+
     return ClipRect(
       clipBehavior: Clip.hardEdge,
       child: GestureDetector(
@@ -86,19 +106,7 @@ class _CanvasPhotoState extends State<CanvasPhoto> {
             widget.onSettingsUpdated?.call(newSettings);
           });
         },
-        child: Transform(
-          transform: Matrix4.identity()
-            ..translate(settings.offset.dx, settings.offset.dy)
-            ..scale(settings.scale)
-            ..rotateZ(settings.rotation),
-          alignment: Alignment.center,
-          child: Image.memory(
-            widget.bytes,
-            height: widget.height,
-            width: widget.width,
-            fit: BoxFit.cover,
-          ),
-        ),
+        child: transformed,
       ),
     );
   }

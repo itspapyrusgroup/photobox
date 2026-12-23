@@ -196,6 +196,22 @@ class AppEventReporter {
     });
   }
 
+  /// Melaporkan event diagnostik umum (mis. `filter_perf` saat tap filter lambat). Tanpa
+  /// deduplikasi karena nilainya berubah tiap kejadian; tetap dibatasi [maxPerSession].
+  void reportEvent({
+    required String type,
+    required String message,
+  }) {
+    if (_reportedThisSession >= maxPerSession) return;
+    _reportedThisSession++;
+    _enqueue({
+      'type': type,
+      'message': message,
+      'timestamp': DateTime.now().toUtc().toIso8601String(),
+      'transaction_code': _activeTransactionCode(),
+    });
+  }
+
   /// Mengantrekan alasan berhenti yang belum dilaporkan; mengembalikan jumlah catatan yang dibaca dari Android
   /// (0 di Android < 11), atau -1 bila bukan Android.
   Future<int> _queuePreviousExits() async {

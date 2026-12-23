@@ -4,9 +4,10 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:image/image.dart' as img;
 
-/// Batas sisi terpanjang foto kerja pemfilteran. Hasil filter dipakai ulang sebagai foto di kanvas,
-/// jadi resolusinya sama dengan perilaku lama (1400 px) agar hasil cetak tidak menurun.
-const int kFilterWorkingDimension = 1400;
+/// Batas sisi terpanjang foto kerja pemfilteran. Hasil filter dipakai ulang sebagai foto di kanvas;
+/// ekspor kanvas Android maks 2048 px (slot foto terbesar ±820 px, desktop 4000 px ±1070 px) sehingga
+/// 1200 px sudah cukup tajam untuk cetak dan lebih ringan di-encode/didecode tiap tap filter.
+const int kFilterWorkingDimension = 1200;
 
 /// LUT 3D siap pakai: nilai RGB 0-255 hasil penguraian berkas .cube teks atau atlas PNG. Diurai sekali
 /// per filter lalu disimpan pemanggil dan dikirim ke isolate sebagai Uint8List (murah disalin),
@@ -139,20 +140,86 @@ PreparedPhoto _preparePhoto(Uint8List bytes, int? maxDimension) {
   return PreparedPhoto(width: image.width, height: image.height, rgba: rgba);
 }
 
-/// Entry isolate: menerapkan [ParsedLut] pada [PreparedPhoto] dan mengekodenya ke JPEG/PNG.
-/// 'jpg' = keluaran JPEG (jauh lebih cepat dienkode dan ±8x lebih kecil daripada PNG, cukup untuk foto);
-/// bawaan PNG (tanpa kehilangan) dipertahankan untuk pemanggil lain dan tes.
+/// Entry isolate: menerapkan [ParsedLut] pada [PreparedPhoto] dan mengkodenya ke format keluaran.
+/// - 'jpg' = JPEG q92 (pemanggil lama / tes).
+/// - 'bmp' = BMP 24-bit lossless: diterapkan+dienkode dalam satu lintasan tanpa encoder JPEG pure-Dart
+///   yang lambat, sehingga tap filter di tab tetap responsif (gambar didukung Image.memory).
+/// - bawaan PNG (tanpa kehilangan) dipertahankan untuk pemanggil lain dan tes.
 List<Uint8List> applyLutToPreparedPhotos(Map<String, Object?> parameters) {
   final lut = ParsedLut(
     size: parameters['lutSize']! as int,
     values: parameters['lutValues']! as Uint8List,
   );
   final prepared = parameters['preparedList']! as List<PreparedPhoto>;
-  final jpeg = parameters['format'] == 'jpg';
+  final format = (parameters['format'] as String?) ?? 'png';
 
   return [
-    for (final photo in prepared) _applyParsedLut(lut, photo, jpeg: jpeg),
+    for (final photo in prepared)
+      if (format == 'bmp')
+        _applyLutToBmp(lut, photo)
+      else
+        _applyParsedLut(lut, photo, jpeg: format == 'jpg'),
   ];
+}
+
+const int _bmpHeaderSize = 54;
+
+/// Menerapkan LUT langsung ke baris BGR BMP 24-bit (tanpa buffer RGBA perantara dan tanpa encoder
+/// JPEG): satu lintasan per piksel. Baris disimpan bottom-up sesuai standar BMP.
+Uint8List _applyLutToBmp(ParsedLut lut, PreparedPhoto photo) {
+  final timer = Stopwatch()..start();
+  final width = photo.width;
+  final height = photo.height;
+  final rowBytes = (width * 3 + 3) & ~3;
+  final pixelBytes = rowBytes * height;
+  final out = Uint8List(_bmpHeaderSize + pixelBytes);
+  final header = ByteData.sublistView(out);
+
+  // BITMAPFILEHEADER
+  out[0] = 0x42; // 'B'
+  out[1] = 0x4D; // 'M'
+  header.setUint32(2, out.length, Endian.little);
+  header.setUint32(10, _bmpHeaderSize, Endian.little);
+
+  // BITMAPINFOHEADER (24-bit BI_RGB)
+  header.setUint32(14, 40, Endian.little);
+  header.setInt32(18, width, Endian.little);
+  header.setInt32(22, height, Endian.little);
+  header.setUint16(26, 1, Endian.little); // planes
+  header.setUint16(28, 24, Endian.little); // bit per piksel
+  header.setUint32(30, 0, Endian.little); // BI_RGB
+  header.setUint32(34, pixelBytes, Endian.little);
+  header.setInt32(38, 2835, Endian.little); // 72 DPI
+  header.setInt32(42, 2835, Endian.little);
+
+  final size = lut.size;
+  final scale = (size - 1) / 255;
+  final values = lut.values;
+  final rgba = photo.rgba;
+  final rowStride = width * 4;
+  final rowPadding = rowBytes - width * 3;
+  var dst = _bmpHeaderSize;
+  for (var y = height - 1; y >= 0; y--) {
+    var src = y * rowStride;
+    for (var x = 0; x < width; x++) {
+      final red = (rgba[src] * scale).toInt();
+      final green = (rgba[src + 1] * scale).toInt();
+      final blue = (rgba[src + 2] * scale).toInt();
+      final lutIndex = ((blue * size + green) * size + red) * 3;
+      out[dst] = values[lutIndex + 2]; // B
+      out[dst + 1] = values[lutIndex + 1]; // G
+      out[dst + 2] = values[lutIndex]; // R
+      dst += 3;
+      src += 4;
+    }
+    dst += rowPadding;
+  }
+  timer.stop();
+  debugPrint(
+    '[filter] bmp lut+encode ${timer.elapsedMilliseconds}ms, '
+    '${width}x$height, ${out.length} bytes',
+  );
+  return out;
 }
 
 Uint8List _applyParsedLut(

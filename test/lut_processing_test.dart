@@ -169,4 +169,30 @@ void main() {
     // Foto kerja tidak berubah: tap filter berikutnya memakai data yang sama.
     expect(prepared.rgba, rgbaSebelum);
   });
+
+  test('format bmp menghasilkan BMP 24-bit lossless yang bisa dibaca', () {
+    final lutBytes = buildInversionLutAtlas();
+    final photoBytes = buildRedPhotoBytes(width: 16, height: 16);
+
+    final result = applyLutToImages({
+      'lutBytes': lutBytes,
+      'imageBytesList': [photoBytes],
+      'format': 'bmp',
+    });
+
+    final bytes = result.single;
+    expect(bytes[0], 0x42); // 'B'
+    expect(bytes[1], 0x4D); // 'M'
+    final width = bytes[18] | (bytes[19] << 8);
+    final height = bytes[22] | (bytes[23] << 8);
+    expect(width, 16);
+    expect(height, 16);
+
+    final decoded = img.decodeBmp(bytes);
+    expect(decoded, isNotNull);
+    final pixel = decoded!.getPixel(8, 8);
+    expect(pixel.r.round(), lessThan(12));
+    expect(pixel.g.round(), lessThan(12));
+    expect(pixel.b.round(), lessThan(12));
+  });
 }

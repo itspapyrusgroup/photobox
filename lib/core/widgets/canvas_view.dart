@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/image.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/utils/app_event_reporter.dart';
 import 'package:papyrusphotobox/core/widgets/drag-n-drop-sticker/models/canvas_sticker_model.dart';
 import 'package:papyrusphotobox/core/widgets/error_message.dart';
 import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator.dart';
@@ -22,6 +23,7 @@ class CanvasView extends ConsumerWidget {
     this.viewMode = false,
     this.enablePhotoSetting = false,
     this.enablePhotoRemove = false,
+    this.enablePhotoSwitch = false,
   });
 
   final bool showBackground;
@@ -32,6 +34,9 @@ class CanvasView extends ConsumerWidget {
 
   /// Tampilkan tombol X pada slot berisi foto untuk mengeluarkan foto dari layout (halaman pilih layout).
   final bool enablePhotoRemove;
+
+  /// Izinkan tukar posisi foto antar slot lewat drag & drop (tekan lama lalu tarik ke slot lain).
+  final bool enablePhotoSwitch;
 
   /// Freezes elements to prevent moving elements by accident. Defaults to true.
   /// Enables widget capturing which is need when exporting the widget.
@@ -220,6 +225,30 @@ class CanvasView extends ConsumerWidget {
                             selectedCanvasIndex,
                             stickers,
                           ),
+                          enablePhotoSwitch: enablePhotoSwitch,
+                          onPhotoSwapped: enablePhotoSwitch
+                              ? (fromPhotoIndex, toPhotoIndex) {
+                                  final timing = Stopwatch()..start();
+                                  ref
+                                      .read(editingViewmodelProvider.notifier)
+                                      .swapCanvasPhotos(
+                                        selectedCanvasIndex,
+                                        fromPhotoIndex,
+                                        toPhotoIndex,
+                                      );
+                                  final syncMs = timing.elapsedMilliseconds;
+                                  WidgetsBinding.instance.endOfFrame.then((_) {
+                                    final totalMs = timing.elapsedMilliseconds;
+                                    if (totalMs >= 350) {
+                                      appEventReporter?.reportEvent(
+                                        type: 'swap_perf',
+                                        message:
+                                            'sync=${syncMs}ms frame=${totalMs}ms',
+                                      );
+                                    }
+                                  });
+                                }
+                              : null,
                           showBackground: showBackground,
                           showPlaceholder: showPlaceholder,
                           showPhotos: showPhotos,

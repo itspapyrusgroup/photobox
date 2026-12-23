@@ -4,10 +4,11 @@ import 'package:papyrusphotobox/core/constants/studio_colors.dart';
 import 'package:papyrusphotobox/core/providers/device_configurations_notifier.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 
-/// Alat di halaman edit gabungan (menggantikan 4 halaman terpisah: filter, layout, background, stiker).
+/// Alat di halaman edit gabungan. Layout digabung ke Latar: memilih latar sekaligus menentukan
+/// layout (template slot foto) yang dipakai latar tersebut, sehingga pelanggan tidak memilih
+/// layout terpisah.
 enum EditStudioTool {
   filter('Filter', Icons.auto_awesome_outlined, StudioColors.pink),
-  layout('Layout', Icons.dashboard_outlined, StudioColors.lilac),
   background('Latar', Icons.wallpaper_outlined, StudioColors.mint),
   stickers('Stiker', Icons.emoji_emotions_outlined, StudioColors.butter);
 
@@ -26,10 +27,13 @@ final editStudioToolsProvider = Provider<List<EditStudioTool>>((ref) {
 
   bool active(bool? flag) => isCustomerPlatform || (flag ?? false);
 
+  final layoutActive = active(service?.layoutPageActive);
+  final backgroundActive = active(service?.backgroundPageActive);
+
   return [
     if (active(service?.filterPageActive)) EditStudioTool.filter,
-    if (active(service?.layoutPageActive)) EditStudioTool.layout,
-    if (active(service?.backgroundPageActive)) EditStudioTool.background,
+    // Latar & layout satu tab: latar menentukan layout.
+    if (layoutActive || backgroundActive) EditStudioTool.background,
     if (active(service?.stickerPageActive)) EditStudioTool.stickers,
   ];
 });
