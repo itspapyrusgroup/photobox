@@ -183,9 +183,25 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
                         else
                           LimitedBox(
                             maxWidth: screenWidth / 3,
-                            child: _Preview(
-                              tool: active,
-                              backgroundActive: backgroundActive,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                _Preview(
+                                  tool: active,
+                                  backgroundActive: backgroundActive,
+                                ),
+                                if (active == EditStudioTool.background &&
+                                    backgroundActive &&
+                                    hasSelectedCanvasPhoto)
+                                  Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 10.h,
+                                    child: const Center(
+                                      child: _PhotoAdjustBar(),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         // Fallback layanan lama yang hanya punya tab layout (tanpa latar):
@@ -263,6 +279,7 @@ class _Preview extends StatelessWidget {
           ? const CanvasView(
               showStickers: false,
               enablePhotoSwitch: true,
+              enablePhotoSetting: true,
             )
           : const CanvasView(
               showBackground: false,
@@ -494,6 +511,122 @@ class _Hint extends StatelessWidget {
           fontWeight: FontWeight.w600,
         ),
       ),
+    );
+  }
+}
+
+/// Pill toolbar kecil yang mengambang di bawah pratinjau kanvas saat sebuah foto dipilih:
+/// geser/cubit langsung pada foto di kanvas, Reset untuk kembali ke posisi awal, Selesai untuk
+/// melepas pilihan. Tidak memakan ruang layout.
+class _PhotoAdjustBar extends ConsumerWidget {
+  const _PhotoAdjustBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(
+        editingViewmodelProvider.select((v) => v.ui.selectedCanvasPhoto));
+    if (selected == null) return const SizedBox.shrink();
+
+    final settings = ref.watch(editingViewmodelProvider.select((v) => v
+        .canvases
+        .elementAtOrNull(selected.canvasIndex)
+        ?.photos[selected.photoIndex]
+        ?.settings));
+    if (settings == null) return const SizedBox.shrink();
+
+    final hasChanges = (settings.scale - 1).abs() > .001 ||
+        settings.rotation.abs() > .001 ||
+        settings.offset.distance > .5;
+
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6).h,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .96),
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: const [
+            BoxShadow(
+              color: Colors.black26,
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6.h,
+          children: [
+            Icon(Icons.open_with_rounded, size: 18.h, color: StudioColors.ink),
+            Text(
+              'Geser / cubit foto',
+              style: TextStyle(
+                color: StudioColors.ink,
+                fontSize: 13.h,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            SizedBox(width: 2.h),
+            _AdjustAction(
+              label: 'Reset',
+              onTap: hasChanges
+                  ? () => ref
+                      .read(editingViewmodelProvider.notifier)
+                      .setCanvasPhotoSettings(
+                        selected.canvasIndex,
+                        selected.photoIndex,
+                        (old) => old.copyWith(
+                          scale: 1.0,
+                          rotation: 0.0,
+                          offset: Offset.zero,
+                        ),
+                      )
+                  : null,
+            ),
+            _AdjustAction(
+              label: 'Selesai',
+              primary: true,
+              onTap: () => ref
+                  .read(editingViewmodelProvider.notifier)
+                  .setUiSelectedCanvasPhoto(null),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AdjustAction extends StatelessWidget {
+  const _AdjustAction({
+    required this.label,
+    this.onTap,
+    this.primary = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor:
+            primary ? StudioColors.paper : (enabled ? StudioColors.ink : null),
+        backgroundColor: primary
+            ? StudioColors.ink
+            : (enabled ? StudioColors.paperDark : null),
+        disabledForegroundColor: StudioColors.muted,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6).h,
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: const StadiumBorder(),
+        textStyle: TextStyle(fontSize: 13.h, fontWeight: FontWeight.w700),
+      ),
+      child: Text(label),
     );
   }
 }

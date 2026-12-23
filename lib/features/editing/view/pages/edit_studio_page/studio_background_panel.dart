@@ -240,9 +240,9 @@ class _StudioBackgroundPanelState extends ConsumerState<StudioBackgroundPanel> {
                         ),
                         Expanded(
                           child: Text(
-                            'Foto bisa dipindah antar kolom foto: tarik sebuah '
-                            'foto di kanvas ke kolom foto lain untuk '
-                            'memindahkan atau menukar posisinya.',
+                            'Tarik foto ke kolom lain untuk memindahkan/menukar '
+                            'posisi. Ketuk foto untuk menggeser atau pinch-zoom '
+                            'agar pas dengan latar, lalu tekan Selesai.',
                             style: TextStyle(
                               color: Colors.black54,
                               fontSize: 14.h,

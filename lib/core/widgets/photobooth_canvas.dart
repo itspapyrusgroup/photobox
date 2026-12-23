@@ -32,6 +32,7 @@ class PhotoboothCanvas extends StatelessWidget {
     this.onStickersUpdated,
     this.enablePhotoSwitch = false,
     this.onPhotoSwapped,
+    this.onEmptyTap,
   });
 
   final LayoutModel layout;
@@ -58,6 +59,9 @@ class PhotoboothCanvas extends StatelessWidget {
   final bool enablePhotoSwitch;
   final void Function(int fromPhotoIndex, int toPhotoIndex)? onPhotoSwapped;
 
+  /// Tap di area kanvas kosong (bukan slot foto), mis. untuk melepas pilihan foto.
+  final VoidCallback? onEmptyTap;
+
   @override
   Widget build(BuildContext context) {
     final scaleFactor = .9;
@@ -67,9 +71,11 @@ class PhotoboothCanvas extends StatelessWidget {
     final sortedPhotos = List<TemplatePhotoModel>.from(template.elements.photo)
       ..sort((a, b) => a.zIndex.compareTo(b.zIndex));
 
-    return ColoredBox(
-      color: template.template.backgroundColor.toColor,
-      child: SizedBox(
+    return GestureDetector(
+      onTap: onEmptyTap,
+      child: ColoredBox(
+        color: template.template.backgroundColor.toColor,
+        child: SizedBox(
         width: template.template.width * scaleFactor,
         height: template.template.height * scaleFactor,
         child: Stack(
@@ -190,6 +196,7 @@ class PhotoboothCanvas extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }
@@ -226,6 +233,10 @@ class _PhotoSlotContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final switchEnabled = enablePhotoSwitch && onPhotoSwapped != null;
     final bytes = photoBytes;
+    // Hanya foto terpilih (mode atur) yang menerima gesture geser/cubit/putar; foto lain tetap
+    // bisa ditarik untuk tukar posisi.
+    final editable = onPhotoSettingsUpdated != null &&
+        selectedPhotoIndex == photo.zIndex;
 
     Widget buildBaseSlot({required bool wrapLegacyDropTarget}) => Pressable(
           onTap: bytes == null || onPhotoPressed == null
@@ -247,10 +258,10 @@ class _PhotoSlotContent extends StatelessWidget {
               onImageDropped: (imageByte) =>
                   onPhotoDropped?.call(photo.zIndex, imageByte),
               canvasPhotoSettings: settings,
-              onSettingsUpdated: onPhotoSettingsUpdated == null
-                  ? null
-                  : (settings) =>
-                      onPhotoSettingsUpdated!.call(photo.zIndex, settings),
+              onSettingsUpdated: editable
+                  ? (settings) =>
+                      onPhotoSettingsUpdated!.call(photo.zIndex, settings)
+                  : null,
             ),
           ),
         );
@@ -306,7 +317,7 @@ class _PhotoSlotContent extends StatelessWidget {
       builder: (context, candidateData, rejectedData) {
         final highlighted = candidateData.isNotEmpty;
         Widget slot = animatedSlot;
-        if (bytes != null) {
+        if (bytes != null && !editable) {
           // Feedback drag kecil (±120 px sisi terpanjang) agar slot tujuan tetap terlihat.
           final maxSide = slotWidth > slotHeight ? slotWidth : slotHeight;
           final feedbackScale = maxSide > 120 ? 120 / maxSide : 1.0;

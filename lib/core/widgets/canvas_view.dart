@@ -249,6 +249,11 @@ class CanvasView extends ConsumerWidget {
                                   });
                                 }
                               : null,
+                          onEmptyTap: enablePhotoSetting
+                              ? () => ref
+                                  .read(editingViewmodelProvider.notifier)
+                                  .setUiSelectedCanvasPhoto(null)
+                              : null,
                           showBackground: showBackground,
                           showPlaceholder: showPlaceholder,
                           showPhotos: showPhotos,
