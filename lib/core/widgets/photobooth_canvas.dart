@@ -243,8 +243,10 @@ class _PhotoSlotContent extends StatelessWidget {
               onImageDropped: (imageByte) =>
                   onPhotoDropped?.call(photo.zIndex, imageByte),
               canvasPhotoSettings: settings,
-              onSettingsUpdated: (settings) =>
-                  onPhotoSettingsUpdated?.call(photo.zIndex, settings),
+              onSettingsUpdated: onPhotoSettingsUpdated == null
+                  ? null
+                  : (settings) =>
+                      onPhotoSettingsUpdated!.call(photo.zIndex, settings),
             ),
           ),
         );
@@ -262,7 +264,7 @@ class _PhotoSlotContent extends StatelessWidget {
 
     // Foto yang masuk ke slot muncul dengan animasi fade + sedikit membesar (termasuk saat ditukar).
     final animatedSlot = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 240),
+      duration: const Duration(milliseconds: 180),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       layoutBuilder: (currentChild, previousChildren) => Stack(
@@ -292,8 +294,11 @@ class _PhotoSlotContent extends StatelessWidget {
           onPhotoSwapped!(details.data, photo.zIndex),
       builder: (context, candidateData, rejectedData) {
         final highlighted = candidateData.isNotEmpty;
-        return LongPressDraggable<int>(
+        // Draggable langsung (bukan LongPressDraggable): tarikan foto merespons tanpa jeda
+        // tekan-lama 500 ms yang sebelumnya terasa seperti "load lama" saat memindahkan foto.
+        return Draggable<int>(
           data: photo.zIndex,
+          maxSimultaneousDrags: 1,
           dragAnchorStrategy: (draggable, context, position) =>
               Offset(feedbackWidth / 2, feedbackHeight / 2),
           feedback: TweenAnimationBuilder<double>(

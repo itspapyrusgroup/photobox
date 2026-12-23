@@ -234,9 +234,9 @@ class _StudioBackgroundPanelState extends ConsumerState<StudioBackgroundPanel> {
                         ),
                         Expanded(
                           child: Text(
-                            'Foto bisa dipindah antar kolom foto: tekan lama '
-                            'sebuah foto di kanvas, lalu tarik ke kolom foto '
-                            'lain.',
+                            'Foto bisa dipindah antar kolom foto: tarik sebuah '
+                            'foto di kanvas ke kolom foto lain untuk '
+                            'memindahkan atau menukar posisinya.',
                             style: TextStyle(
                               color: Colors.black54,
                               fontSize: 14.h,

@@ -270,7 +270,6 @@ class _Preview extends StatelessWidget {
               showStickers: false,
               enablePhotoSetting: true,
               enablePhotoRemove: true,
-              enablePhotoSwitch: true,
             ),
       EditStudioTool.stickers => const CanvasView(),
     };

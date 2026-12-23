@@ -23,6 +23,7 @@ import 'package:papyrusphotobox/core/routes/app_paths.dart';
 import 'package:papyrusphotobox/core/utils/utils.dart';
 import 'package:papyrusphotobox/core/utils/app_event_reporter.dart';
 import 'package:papyrusphotobox/core/utils/lut_processing.dart';
+import 'package:papyrusphotobox/core/utils/native_image_prepare.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:papyrusphotobox/core/widgets/drag-n-drop-sticker/models/canvas_sticker_model.dart';
@@ -298,7 +299,7 @@ class EditingViewmodel extends _$EditingViewmodel {
   final Map<String, _PreparedPhotoEntry> _preparedPhotosByPath = {};
   final Map<String, Future<PreparedPhoto>> _pendingPrepareByKey = {};
   final List<_PrepareRequest> _prepareQueue = [];
-  bool _prepareRunning = false;
+  int _prepareActive = 0;
   int _prepareGeneration = 0;
 
   /// LUT yang diurai di isolate terpisah, sekali per berkas filter: per URL (kunci stabil untuk
@@ -572,8 +573,16 @@ class EditingViewmodel extends _$EditingViewmodel {
     // (sekali per sesi, diprefetch sedini mungkin) berjalan paralel. Penerapan LUT + encode BMP
     // berjalan di isolate tanpa decode ulang foto resolusi penuh dan tanpa encoder JPEG pure-Dart.
     final prepStopwatch = Stopwatch()..start();
-    final parsedLutFuture = _parsedLutFuture(filter, lutKey);
-    final preparedFuture = _ensurePreparedPhotos(selectedPhotos);
+    int? prepReadyMs;
+    int? lutReadyMs;
+    final parsedLutFuture = _parsedLutFuture(filter, lutKey).then((value) {
+      lutReadyMs ??= prepStopwatch.elapsedMilliseconds;
+      return value;
+    });
+    final preparedFuture = _ensurePreparedPhotos(selectedPhotos).then((value) {
+      prepReadyMs ??= prepStopwatch.elapsedMilliseconds;
+      return value;
+    });
     final (preparedPhotos, parsedLut) =
         await (preparedFuture, parsedLutFuture).wait;
     final prepMs = prepStopwatch.elapsedMilliseconds;
@@ -610,15 +619,16 @@ class EditingViewmodel extends _$EditingViewmodel {
 
     stopwatch.stop();
     final totalMs = stopwatch.elapsedMilliseconds;
+    final applyMs = applyStopwatch.elapsedMilliseconds;
     debugPrint(
       'applyFilter took ${totalMs}ms '
-      '(prep+lut=${prepMs}ms, apply=${applyStopwatch.elapsedMilliseconds}ms)',
+      '(prep=${prepReadyMs}ms lut=${lutReadyMs}ms wait=${prepMs}ms apply=${applyMs}ms)',
     );
     if (totalMs >= 300) {
       appEventReporter?.reportEvent(
         type: 'filter_perf',
-        message: 'total=${totalMs}ms prep+lut=${prepMs}ms '
-            'apply=${applyStopwatch.elapsedMilliseconds}ms '
+        message: 'total=${totalMs}ms prep=${prepReadyMs}ms '
+            'lut=${lutReadyMs}ms apply=${applyMs}ms '
             'photos=${selectedPhotos.length}',
       );
     }
@@ -723,52 +733,59 @@ class EditingViewmodel extends _$EditingViewmodel {
       completer: completer,
       generation: _prepareGeneration,
     ));
-    unawaited(_drainPrepareQueue());
+    _schedulePrepareQueue();
     return future;
   }
 
-  Future<void> _drainPrepareQueue() async {
-    if (_prepareRunning) return;
-    _prepareRunning = true;
+  /// Menjalankan paling banyak 3 persiapan foto sekaligus (batas memori); decode/resize memakai
+  /// codec native Flutter di `preparePhotoWithEngine` agar foto 12MP selesai dalam milidetik,
+  /// bukan belasan detik seperti decoder pure-Dart.
+  void _schedulePrepareQueue() {
+    while (_prepareActive < 3 && _prepareQueue.isNotEmpty) {
+      final request = _prepareQueue.removeAt(0);
+      _prepareActive++;
+      unawaited(_runPrepareRequest(request).whenComplete(() {
+        _prepareActive--;
+        if (_prepareQueue.isNotEmpty) _schedulePrepareQueue();
+      }));
+    }
+  }
+
+  Future<void> _runPrepareRequest(_PrepareRequest request) async {
     try {
-      while (_prepareQueue.isNotEmpty) {
-        final batch = _prepareQueue.take(3).toList();
-        _prepareQueue.removeRange(0, batch.length);
-        try {
-          final prepared = await compute(preparePhotosForFiltering, {
-            'imageBytesList': [
-              for (final request in batch) request.photo.fileBytes,
-            ],
-            'maxDimension': kFilterWorkingDimension,
-          });
-          for (var i = 0; i < batch.length; i++) {
-            final request = batch[i];
-            final preparedPhoto = prepared[i];
-            if (request.generation == _prepareGeneration) {
-              _pendingPrepareByKey.remove(request.key);
-              _preparedPhotosByPath[request.photo.filePath] = _PreparedPhotoEntry(
-                photo: preparedPhoto,
-                sourceByteLength: request.photo.fileBytes.length,
-              );
-            }
-            if (!request.completer.isCompleted) {
-              request.completer.complete(preparedPhoto);
-            }
-          }
-        } catch (error, stack) {
-          for (final request in batch) {
-            if (request.generation == _prepareGeneration) {
-              _pendingPrepareByKey.remove(request.key);
-            }
-            if (!request.completer.isCompleted) {
-              request.completer.completeError(error, stack);
-            }
-          }
-        }
+      final bytes = request.photo.fileBytes;
+      PreparedPhoto? prepared = await preparePhotoWithEngine(
+        bytes,
+        maxDimension: kFilterWorkingDimension,
+      );
+      if (prepared == null) {
+        // Fallback pure-Dart (mis. format gambar yang tidak didukung codec engine).
+        final result = await compute(preparePhotosForFiltering, {
+          'imageBytesList': [bytes],
+          'maxDimension': kFilterWorkingDimension,
+        });
+        prepared = result.isEmpty ? null : result.first;
       }
-    } finally {
-      _prepareRunning = false;
-      if (_prepareQueue.isNotEmpty) unawaited(_drainPrepareQueue());
+      if (prepared == null) {
+        throw StateError('Foto tidak bisa didecode.');
+      }
+      if (request.generation == _prepareGeneration) {
+        _pendingPrepareByKey.remove(request.key);
+        _preparedPhotosByPath[request.photo.filePath] = _PreparedPhotoEntry(
+          photo: prepared,
+          sourceByteLength: bytes.length,
+        );
+      }
+      if (!request.completer.isCompleted) {
+        request.completer.complete(prepared);
+      }
+    } catch (error, stack) {
+      if (request.generation == _prepareGeneration) {
+        _pendingPrepareByKey.remove(request.key);
+      }
+      if (!request.completer.isCompleted) {
+        request.completer.completeError(error, stack);
+      }
     }
   }
 
