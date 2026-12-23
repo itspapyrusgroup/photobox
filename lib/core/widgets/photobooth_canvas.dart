@@ -254,6 +254,38 @@ class _PhotoSlotContent extends StatelessWidget {
       return buildBaseSlot();
     }
 
+    // Feedback drag kecil (±120 px sisi terpanjang) agar jari tetap melihat slot tujuan.
+    final maxSide = slotWidth > slotHeight ? slotWidth : slotHeight;
+    final feedbackScale = maxSide > 120 ? 120 / maxSide : 1.0;
+    final feedbackWidth = slotWidth * feedbackScale;
+    final feedbackHeight = slotHeight * feedbackScale;
+
+    // Foto yang masuk ke slot muncul dengan animasi fade + sedikit membesar (termasuk saat ditukar).
+    final animatedSlot = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 240),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        fit: StackFit.expand,
+        alignment: Alignment.center,
+        children: [
+          ...previousChildren,
+          if (currentChild != null) currentChild,
+        ],
+      ),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.9, end: 1.0).animate(animation),
+          child: child,
+        ),
+      ),
+      child: KeyedSubtree(
+        key: ValueKey(bytes),
+        child: buildBaseSlot(),
+      ),
+    );
+
     return DragTarget<int>(
       onWillAcceptWithDetails: (details) => details.data != photo.zIndex,
       onAcceptWithDetails: (details) =>
@@ -262,13 +294,33 @@ class _PhotoSlotContent extends StatelessWidget {
         final highlighted = candidateData.isNotEmpty;
         return LongPressDraggable<int>(
           data: photo.zIndex,
-          feedback: SizedBox(
-            width: slotWidth,
-            height: slotHeight,
-            child: IgnorePointer(
-              child: Opacity(
-                opacity: .85,
-                child: Image.memory(bytes, fit: BoxFit.cover),
+          dragAnchorStrategy: (draggable, context, position) =>
+              Offset(feedbackWidth / 2, feedbackHeight / 2),
+          feedback: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0.85, end: 1.0),
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOut,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: SizedBox(
+              width: feedbackWidth,
+              height: feedbackHeight,
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black26,
+                      blurRadius: 12,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Opacity(
+                  opacity: .92,
+                  child: Image.memory(bytes, fit: BoxFit.cover),
+                ),
               ),
             ),
           ),
@@ -276,7 +328,7 @@ class _PhotoSlotContent extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              buildBaseSlot(),
+              animatedSlot,
               if (highlighted)
                 IgnorePointer(
                   child: DecoratedBox(

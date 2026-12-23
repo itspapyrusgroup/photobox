@@ -216,24 +216,36 @@ class _StudioBackgroundPanelState extends ConsumerState<StudioBackgroundPanel> {
               if (widget.applyLayout)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 30).h,
-                  child: Row(
-                    spacing: 8.h,
-                    children: [
-                      Icon(
-                        Icons.swap_horiz_rounded,
-                        size: 20.h,
-                        color: Colors.black45,
-                      ),
-                      Expanded(
-                        child: Text(
-                          'Tekan lama foto di kanvas, lalu tarik ke slot lain untuk menukar posisi foto.',
-                          style: TextStyle(
-                            color: Colors.black54,
-                            fontSize: 14.h,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
+                            .h,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: .04),
+                      borderRadius: BorderRadius.circular(12.h),
+                    ),
+                    child: Row(
+                      spacing: 10.h,
+                      children: [
+                        Icon(
+                          Icons.swap_horiz_rounded,
+                          size: 22.h,
+                          color: Colors.black54,
+                        ),
+                        Expanded(
+                          child: Text(
+                            'Foto bisa dipindah antar kolom foto: tekan lama '
+                            'sebuah foto di kanvas, lalu tarik ke kolom foto '
+                            'lain.',
+                            style: TextStyle(
+                              color: Colors.black54,
+                              fontSize: 14.h,
+                              height: 1.3,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               Expanded(
