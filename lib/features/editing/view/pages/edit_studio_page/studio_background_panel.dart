@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/widgets/async_value_widget.dart';
+import 'package:papyrusphotobox/core/widgets/confirmation_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/my_card.dart';
 import 'package:papyrusphotobox/core/widgets/pressable.dart';
 import 'package:papyrusphotobox/core/widgets/selectable_box.dart';
 import 'package:papyrusphotobox/core/widgets/toggle_button.dart';
 import 'package:papyrusphotobox/core/viewmodel/photobooth_workflow_viewmodel.dart';
 import 'package:papyrusphotobox/features/editing/model/background_option.dart';
+import 'package:papyrusphotobox/features/editing/model/layout_model.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_background_page/widgets/background_card.dart';
 import 'package:papyrusphotobox/features/editing/viewmodel/background_catalog.dart';
 import 'package:papyrusphotobox/features/editing/viewmodel/editing_viewmodel.dart';
@@ -40,6 +42,9 @@ class _StudioBackgroundPanelState extends ConsumerState<StudioBackgroundPanel> {
   Future<void> _select(BackgroundOption option) async {
     if (_applyingKey != null) return;
 
+    if (widget.applyLayout && !await _confirmPhotoCount(option)) return;
+    if (!mounted) return;
+
     final canvasIndex = ref
         .read(editingViewmodelProvider.select((v) => v.ui.selectedCanvasIndex));
     setState(() => _applyingKey = _optionKey(option));
@@ -63,6 +68,50 @@ class _StudioBackgroundPanelState extends ConsumerState<StudioBackgroundPanel> {
     } finally {
       if (mounted) setState(() => _applyingKey = null);
     }
+  }
+
+  /// Bila jumlah slot foto layout latar tidak sama dengan jumlah foto terpilih, pelanggan diberi
+  /// tahu dulu: berapa foto yang akan tampil (atau bahwa sebagian foto dipakai berulang) sebelum
+  /// latar diterapkan. Mengembalikan true bila boleh lanjut.
+  Future<bool> _confirmPhotoCount(BackgroundOption option) async {
+    final state = ref.read(editingViewmodelProvider);
+    final selectedPhotos =
+        (state.filteredSelectedPhotos ?? state.selectedPhotos).length;
+    if (selectedPhotos == 0) return true;
+
+    final canvasIndex = state.ui.selectedCanvasIndex;
+    final currentSlots = totalPhotoSlots(
+      state.canvases.map((canvas) => canvas.layout),
+    );
+    final layoutsWithOption = <LayoutModel>[
+      for (var i = 0; i < state.canvases.length; i++)
+        i == canvasIndex ? option.layout : state.canvases[i].layout,
+    ];
+    final totalSlots = totalPhotoSlots(layoutsWithOption);
+    // Ganti latar dengan jumlah slot yang sama tidak mengubah foto yang tampil: tidak perlu
+    // konfirmasi ulang.
+    if (totalSlots == currentSlots) return true;
+    if (totalSlots == selectedPhotos) return true;
+
+    final fewerSlots = totalSlots < selectedPhotos;
+    final confirmed = await showConfirmationDialog<bool>(
+      context: context,
+      title: fewerSlots
+          ? 'Hanya $totalSlots foto yang tampil'
+          : 'Foto akan dipakai berulang',
+      subtitle: fewerSlots
+          ? 'Latar ini punya $totalSlots slot foto, sedangkan kamu memilih '
+              '$selectedPhotos foto. Hanya $totalSlots foto yang akan tampil '
+              'di kanvas.'
+          : 'Latar ini punya $totalSlots slot foto, sedangkan kamu memilih '
+              '$selectedPhotos foto. Beberapa foto akan dipakai berulang untuk '
+              'mengisi semua slot.',
+      proceedText: 'Pakai Latar Ini',
+      cancelText: 'Batal',
+      onProceed: (dialogContext) => Navigator.of(dialogContext).pop(true),
+      onCancel: (dialogContext) => Navigator.of(dialogContext).pop(false),
+    );
+    return confirmed == true;
   }
 
   @override

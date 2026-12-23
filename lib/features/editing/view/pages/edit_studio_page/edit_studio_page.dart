@@ -6,6 +6,7 @@ import 'package:papyrusphotobox/core/providers/device_configurations_notifier.da
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/widgets/canvas_view.dart';
+import 'package:papyrusphotobox/core/widgets/confirmation_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/editor_header.dart';
 import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
 import 'package:papyrusphotobox/features/editing/model/edit_studio_tool.dart';
@@ -77,6 +78,58 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
     }
 
     if (_active != tool) setState(() => _active = tool);
+  }
+
+  /// Tombol Lanjut: bila latar/layout belum lengkap, tampilkan popup yang menjelaskan dan
+  /// menawarkan langsung membuka tab Latar. Mengembalikan true bila boleh lanjut ke tahap berikut.
+  Future<bool> _handleNext({
+    required bool canProceed,
+    required bool needsBackground,
+    required bool needsLayout,
+  }) async {
+    if (canProceed) return true;
+
+    if (needsBackground) {
+      final state = ref.read(editingViewmodelProvider);
+      final missingCanvases =
+          state.canvases.where((canvas) => canvas.background == null).length;
+      final goToLatar = await showConfirmationDialog<bool>(
+        context: context,
+        title: 'Latar belum dipilih',
+        subtitle: missingCanvases > 1
+            ? 'Masih ada $missingCanvases kanvas yang belum dipilih latarnya. '
+                'Pilih latar dulu ya sebelum lanjut.'
+            : 'Kamu belum memilih latar. Latar juga menentukan susunan foto, '
+                'jadi pilih latar dulu ya sebelum lanjut.',
+        proceedText: 'Pilih Latar',
+        cancelText: 'Nanti',
+        onProceed: (dialogContext) => Navigator.of(dialogContext).pop(true),
+        onCancel: (dialogContext) => Navigator.of(dialogContext).pop(false),
+      );
+      if (goToLatar == true && mounted) {
+        _activate(EditStudioTool.background);
+      }
+      return false;
+    }
+
+    if (needsLayout) {
+      final goToLatar = await showConfirmationDialog<bool>(
+        context: context,
+        title: 'Foto belum lengkap',
+        subtitle: 'Masih ada slot foto yang kosong. Lengkapi dulu di tab Latar '
+            'sebelum lanjut.',
+        proceedText: 'Buka Tab Latar',
+        cancelText: 'Nanti',
+        onProceed: (dialogContext) => Navigator.of(dialogContext).pop(true),
+        onCancel: (dialogContext) => Navigator.of(dialogContext).pop(false),
+      );
+      if (goToLatar == true && mounted) {
+        _activate(EditStudioTool.background);
+      }
+      return false;
+    }
+
+    return true;
   }
 
   @override
@@ -174,13 +227,17 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
                     ),
             ),
             _Footer(
-              canProceed: !needsLayout && !needsBackground,
               hint: needsBackground
                   ? 'Pilih latar di tab Latar'
                   : needsLayout
                       ? 'Lengkapi semua slot foto di tab Latar'
                       : 'Semua siap. Lanjutkan kalau sudah puas.',
               hintIsWarning: needsLayout || needsBackground,
+              onPressedBeforeProceed: () => _handleNext(
+                canProceed: !needsLayout && !needsBackground,
+                needsBackground: needsBackground,
+                needsLayout: needsLayout,
+              ),
             ),
           ],
         ),
@@ -362,14 +419,14 @@ class _ToolTab extends StatelessWidget {
 
 class _Footer extends StatelessWidget {
   const _Footer({
-    required this.canProceed,
     required this.hint,
     required this.hintIsWarning,
+    required this.onPressedBeforeProceed,
   });
 
-  final bool canProceed;
   final String hint;
   final bool hintIsWarning;
+  final Future<bool> Function() onPressedBeforeProceed;
 
   @override
   Widget build(BuildContext context) {
@@ -404,7 +461,7 @@ class _Footer extends StatelessWidget {
         ),
         NextButton(
           currentPath: AppPaths.editStudio.path,
-          enabled: canProceed,
+          onPressedBeforeProceed: onPressedBeforeProceed,
         ),
       ],
     );

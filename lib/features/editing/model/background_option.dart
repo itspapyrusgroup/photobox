@@ -153,6 +153,10 @@ bool _isBetterLayout(
 /// Jumlah slot foto pada template layout.
 int photoSlotCount(LayoutModel layout) => layout.template.elements.photo.length;
 
+/// Total slot foto seluruh kanvas (satu slot = satu foto yang tampil di kanvas).
+int totalPhotoSlots(Iterable<LayoutModel> layouts) =>
+    layouts.fold(0, (sum, layout) => sum + photoSlotCount(layout));
+
 bool _orientationMatches(LayoutModel layout, String? canvasSize) {
   if (canvasSize == null) return false;
   final parts = canvasSize.toLowerCase().split('x');

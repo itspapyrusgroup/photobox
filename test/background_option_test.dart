@@ -186,6 +186,16 @@ void main() {
     expect(options.single.layout.layoutId, 2);
   });
 
+  test('totalPhotoSlots menjumlahkan slot seluruh kanvas', () {
+    expect(
+      totalPhotoSlots([
+        _layout(1, slots: 4),
+        _layout(2, slots: 6),
+      ]),
+      10,
+    );
+  });
+
   test('background berbeda tetap jadi pilihan terpisah dan urutan dipertahankan', () {
     final layout4 = _layout(1, slots: 4);
     final layout6 = _layout(2, slots: 6);
