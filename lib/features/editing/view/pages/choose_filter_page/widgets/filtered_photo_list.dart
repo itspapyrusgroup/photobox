@@ -13,12 +13,10 @@ class FilteredPhotoList extends ConsumerWidget {
       editingViewmodelProvider
           .select((v) => v.filteredSelectedPhotos ?? v.selectedPhotos),
     );
-    final selectedFilterId = ref.watch(
-      editingViewmodelProvider.select((v) => v.ui.selectedFilterId),
-    );
 
+    // Tanpa ValueKey per filter: elemen lama dipakai ulang dan gaplessPlayback menjaga foto lama
+    // tampil selama byte baru didecode, alih-alih seluruh daftar dibuang dan didecode ulang tiap ganti filter.
     return ListView.separated(
-      key: ValueKey('$selectedFilterId'),
       itemBuilder: (context, index) => FilteredPhotoCard(
         imageBytes: selectedPhotos[index].fileBytes,
       ),

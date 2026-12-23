@@ -3,7 +3,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
-import 'package:http/http.dart' as http;
+import 'package:papyrusphotobox/core/network/app_http_client.dart';
 
 @JS('webGPhoto2.choosePhotosDirectory')
 external JSPromise<JSObject> _choosePhotosDirectory();
@@ -55,7 +55,7 @@ class WebGPhoto2Camera {
       );
 
   Future<bool> connect({bool requestUsbPicker = false}) async {
-    final response = await http.get(_endpoint('/api/camera/status'));
+    final response = await appHttp.get(_endpoint('/api/camera/status'));
     if (response.statusCode != 200) {
       throw StateError('Camera service returned HTTP ${response.statusCode}.');
     }
@@ -71,7 +71,7 @@ class WebGPhoto2Camera {
   }
 
   Future<({Uint8List bytes, String filename})> captureImage() async {
-    final response = await http.post(_endpoint('/api/camera/capture'));
+    final response = await appHttp.post(_endpoint('/api/camera/capture'));
     if (response.statusCode != 200) {
       throw StateError('Camera capture failed: ${response.body}');
     }
@@ -82,7 +82,7 @@ class WebGPhoto2Camera {
   }
 
   Future<Uint8List> capturePreview() async {
-    final response = await http.get(_endpoint('/api/camera/preview'));
+    final response = await appHttp.get(_endpoint('/api/camera/preview'));
     if (response.statusCode != 200) {
       throw StateError('Camera preview failed: ${response.body}');
     }
@@ -90,7 +90,7 @@ class WebGPhoto2Camera {
   }
 
   Future<List<WebGPhoto2CameraSetting>> getSettings() async {
-    final response = await http.get(_endpoint('/api/camera/settings'));
+    final response = await appHttp.get(_endpoint('/api/camera/settings'));
     if (response.statusCode != 200) {
       throw StateError('Could not read camera settings: ${response.body}');
     }
@@ -112,7 +112,7 @@ class WebGPhoto2Camera {
   }
 
   Future<void> setSetting({required String name, required String value}) async {
-    final response = await http.post(
+    final response = await appHttp.post(
       _endpoint('/api/camera/settings'),
       headers: const {'Content-Type': 'application/json'},
       body: jsonEncode({'name': name, 'value': value}),

@@ -291,6 +291,15 @@ class EditingViewmodel extends _$EditingViewmodel {
   Timer? _sessionTimer;
   int _currentSessionTimerSeconds = 0;
 
+  /// Foto kerja pemfilteran (RGBA <= 1400 px) per jalur file. Dibuat sekali per sesi supaya setiap
+  /// tap filter tidak men-decode ulang foto resolusi penuh — penyebab utama filter lambat di tab.
+  /// Panjang byte sumber disimpan untuk berjaga-jaga bila foto dengan jalur sama berganti isi.
+  final Map<String, _PreparedPhotoEntry> _preparedPhotosByPath = {};
+
+  /// LUT yang sudah diurai per berkas filter (kunci = instans byte yang sama dari provider keepAlive),
+  /// supaya penerapan berikutnya tidak mengurai ulang teks/atlas LUT.
+  final Map<Uint8List, ParsedLut> _parsedLutByBytes = {};
+
   final _initialState = const EditingViewmodelStateModel(
     sessionTimerSeconds: 0,
     additionalSessionTimerSeconds: 0,
@@ -318,6 +327,7 @@ class EditingViewmodel extends _$EditingViewmodel {
   }
 
   void startFilterCategoriesListener() {
+    _prefetchWorkingPhotos();
     ref.listen(
       getFilterCategoriesProvider,
       (_, filterCategories) {
@@ -329,6 +339,20 @@ class EditingViewmodel extends _$EditingViewmodel {
             .read(editingViewmodelProvider.notifier)
             .setUiSelectedFilterCategoryId(firstFilterCategoryId);
       },
+    );
+  }
+
+  /// Menyiapkan foto kerja di latar belakang begitu tab filter dibuka, supaya tap filter pertama
+  /// tidak menunggu decode foto resolusi penuh. Gagal = tidak fatal: applyFilter menyiapkan ulang.
+  void _prefetchWorkingPhotos() {
+    final photos = state.selectedPhotos;
+    if (photos.isEmpty) return;
+    unawaited(
+      _ensurePreparedPhotos(photos).then(
+        (_) => debugPrint('[filter] foto kerja siap di latar belakang'),
+        onError: (Object error) =>
+            debugPrint('[filter] prefetch foto kerja gagal: $error'),
+      ),
     );
   }
 
@@ -449,6 +473,8 @@ class EditingViewmodel extends _$EditingViewmodel {
   }
 
   void addCapturedPhotos(List<PhotoFileModel> photos) {
+    // Foto sesi berganti: foto kerja lama tidak berlaku lagi.
+    _preparedPhotosByPath.clear();
     state = _withFilterReset(state.copyWith(capturedPhotos: [...photos]));
   }
 
@@ -505,12 +531,15 @@ class EditingViewmodel extends _$EditingViewmodel {
     }
 
     final selectedPhotos = state.selectedPhotos;
-    final photoBytes = selectedPhotos.map((e) => e.fileBytes).toList();
-    // Langsung tanpa provider keepAlive: provider itu menahan semua foto asli dan hasil setiap filter di memori
-    // selamanya. Cache hasil sudah ada di state (dibatasi di bawah).
-    final filteredPhotoBytes = await applyLutToPhotos(
-      lutBytes: filter,
-      imageBytesList: photoBytes,
+    // Tap filter kini hanya menerapkan LUT pada foto kerja yang sudah disiapkan sekali per sesi
+    // (RGBA <= 1400 px): men-decode foto resolusi penuh pada setiap tap adalah penyebab utama
+    // filter terasa lambat di tab. LUT juga diurai sekali per berkas, bukan per penerapan.
+    final parsedLut =
+        _parsedLutByBytes.putIfAbsent(filter, () => parseLut(filter));
+    final preparedPhotos = await _ensurePreparedPhotos(selectedPhotos);
+    final filteredPhotoBytes = await _applyParsedLutToPreparedPhotos(
+      lut: parsedLut,
+      prepared: preparedPhotos,
     );
     state = state.copyWith(
       selectedFilter: filter,
@@ -534,6 +563,64 @@ class EditingViewmodel extends _$EditingViewmodel {
 
     stopwatch.stop();
     debugPrint('applyFilter took ${stopwatch.elapsedMilliseconds}ms');
+  }
+
+  /// Menyiapkan foto kerja untuk [photos] (sekali per foto per sesi; dipakai ulang antar filter).
+  /// Dipanggil dengan snapshot foto terpilih milik pemanggil agar hasil selalu sepanjang snapshot itu.
+  Future<List<PreparedPhoto>> _ensurePreparedPhotos(
+    List<PhotoFileModel> photos,
+  ) async {
+    if (photos.isEmpty) return const [];
+
+    final missing = <int>[];
+    for (var i = 0; i < photos.length; i++) {
+      final entry = _preparedPhotosByPath[photos[i].filePath];
+      if (entry == null ||
+          entry.sourceByteLength != photos[i].fileBytes.length) {
+        missing.add(i);
+      }
+    }
+
+    if (missing.isNotEmpty) {
+      // Tahap terberat sesi (decode resolusi penuh) — hanya untuk foto yang belum pernah disiapkan.
+      final prepared = await _mapChunks(
+        [for (final i in missing) photos[i].fileBytes],
+        maxWorkers: 3,
+        task: (chunk) => compute(preparePhotosForFiltering, {
+          'imageBytesList': chunk,
+          'maxDimension': kFilterWorkingDimension,
+        }),
+      );
+      for (var k = 0; k < missing.length; k++) {
+        final photo = photos[missing[k]];
+        _preparedPhotosByPath[photo.filePath] = _PreparedPhotoEntry(
+          photo: prepared[k],
+          sourceByteLength: photo.fileBytes.length,
+        );
+      }
+    }
+
+    return [
+      for (final photo in photos) _preparedPhotosByPath[photo.filePath]!.photo,
+    ];
+  }
+
+  /// Menerapkan LUT pada foto kerja dan mengekodenya ke JPEG, paralel per foto. Ringan: tanpa decode
+  /// resolusi penuh dan tanpa pengubahan ukuran, jadi 4 isolate aman untuk mempercepat sesi banyak foto.
+  Future<List<Uint8List>> _applyParsedLutToPreparedPhotos({
+    required ParsedLut lut,
+    required List<PreparedPhoto> prepared,
+  }) async {
+    return _mapChunks(
+      prepared,
+      maxWorkers: 4,
+      task: (chunk) => compute(applyLutToPreparedPhotos, {
+        'lutSize': lut.size,
+        'lutValues': lut.values,
+        'preparedList': chunk,
+        'format': 'jpg',
+      }),
+    );
   }
 
   void setCanvases(List<CanvasModel> canvases) {
@@ -727,6 +814,8 @@ class EditingViewmodel extends _$EditingViewmodel {
 
   void reset() {
     _sessionTimer?.cancel();
+    _preparedPhotosByPath.clear();
+    _parsedLutByBytes.clear();
     state = _initialState;
   }
 }
@@ -743,6 +832,47 @@ Future<List<Uint8List>> _applyLutToImagesIsolate(
       '_applyLutToImagesIsolate took ${stopwatch.elapsedMilliseconds}ms');
 
   return filteredImages;
+}
+
+/// Membagi [items] bergantian (round-robin) ke paling banyak [maxWorkers] isolate lewat [task] dan
+/// menggabungkan hasil sesuai urutan asli. [task] berjalan di isolate utama dan membungkus `compute`,
+/// jadi closure tetap boleh dipakai di sini.
+Future<List<R>> _mapChunks<T, R>(
+  List<T> items, {
+  required int maxWorkers,
+  required Future<List<R>> Function(List<T> chunk) task,
+}) async {
+  final count = items.length;
+  if (count == 0) return <R>[];
+
+  final workers = count < maxWorkers ? count : maxWorkers;
+  if (workers == 1) return task(items);
+
+  final buckets = List.generate(workers, (_) => <int>[]);
+  for (var i = 0; i < count; i++) {
+    buckets[i % workers].add(i);
+  }
+
+  final results = List<R?>.filled(count, null);
+  await Future.wait(buckets.map((indexes) async {
+    final chunkResults = await task([for (final i in indexes) items[i]]);
+    for (var k = 0; k < indexes.length; k++) {
+      results[indexes[k]] = chunkResults[k];
+    }
+  }));
+
+  return [for (final r in results) r!];
+}
+
+/// Foto kerja beserta panjang byte sumbernya (berjaga-jaga jalur sama dipakai foto berbeda antar sesi).
+class _PreparedPhotoEntry {
+  const _PreparedPhotoEntry({
+    required this.photo,
+    required this.sourceByteLength,
+  });
+
+  final PreparedPhoto photo;
+  final int sourceByteLength;
 }
 
 @riverpod

@@ -7,6 +7,10 @@ linter:
     - sort_pub_dependencies
 
 analyzer:
+  errors:
+    # custom_lint (riverpod_lint, go_router_linter) masih memakai sistem plugin lama;
+    # peringatan deprecasinya diabaikan sampai plugin-nya pindah ke sistem plugin baru.
+    analysis_options_deprecated_plugins: ignore
   plugins:
     - custom_lint
   exclude:
