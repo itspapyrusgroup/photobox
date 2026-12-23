@@ -126,11 +126,17 @@ class _StudioBackgroundPanelState extends ConsumerState<StudioBackgroundPanel> {
             (v) => v.transaction.serviceSettings.canvasSize));
     final selectedCategoryId = ref.watch(
         editingViewmodelProvider.select((v) => v.ui.selectedBackgroundCategoryId));
-    final selectedCanvas = ref.watch(editingViewmodelProvider.select(
-        (v) => v.canvases.elementAtOrNull(v.ui.selectedCanvasIndex)));
-    final selectedLayoutId = selectedCanvas?.layout.layoutId;
-    final selectedBackgroundId =
-        selectedCanvas?.background?.layoutBackground.backgroundId;
+    final selectedLayoutId = ref.watch(editingViewmodelProvider.select(
+        (v) => v.canvases
+            .elementAtOrNull(v.ui.selectedCanvasIndex)
+            ?.layout
+            .layoutId));
+    final selectedBackgroundId = ref.watch(editingViewmodelProvider.select(
+        (v) => v.canvases
+            .elementAtOrNull(v.ui.selectedCanvasIndex)
+            ?.background
+            ?.layoutBackground
+            .backgroundId));
 
     return AsyncValueWidget<List<LayoutBackgroundOffer>>(
       value: catalog,

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:papyrusphotobox/core/constants/image.dart';
 import 'package:papyrusphotobox/core/constants/my_colors.dart';
+import 'package:papyrusphotobox/core/utils/app_event_reporter.dart';
 import 'package:papyrusphotobox/core/widgets/drag-n-drop-sticker/models/canvas_sticker_model.dart';
 import 'package:papyrusphotobox/core/widgets/error_message.dart';
 import 'package:papyrusphotobox/core/widgets/fullscreen_progress_indicator.dart';
@@ -226,13 +227,27 @@ class CanvasView extends ConsumerWidget {
                           ),
                           enablePhotoSwitch: enablePhotoSwitch,
                           onPhotoSwapped: enablePhotoSwitch
-                              ? (fromPhotoIndex, toPhotoIndex) => ref
-                                  .read(editingViewmodelProvider.notifier)
-                                  .swapCanvasPhotos(
-                                    selectedCanvasIndex,
-                                    fromPhotoIndex,
-                                    toPhotoIndex,
-                                  )
+                              ? (fromPhotoIndex, toPhotoIndex) {
+                                  final timing = Stopwatch()..start();
+                                  ref
+                                      .read(editingViewmodelProvider.notifier)
+                                      .swapCanvasPhotos(
+                                        selectedCanvasIndex,
+                                        fromPhotoIndex,
+                                        toPhotoIndex,
+                                      );
+                                  final syncMs = timing.elapsedMilliseconds;
+                                  WidgetsBinding.instance.endOfFrame.then((_) {
+                                    final totalMs = timing.elapsedMilliseconds;
+                                    if (totalMs >= 350) {
+                                      appEventReporter?.reportEvent(
+                                        type: 'swap_perf',
+                                        message:
+                                            'sync=${syncMs}ms frame=${totalMs}ms',
+                                      );
+                                    }
+                                  });
+                                }
                               : null,
                           showBackground: showBackground,
                           showPlaceholder: showPlaceholder,

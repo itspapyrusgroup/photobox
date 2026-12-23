@@ -224,8 +224,11 @@ class _PhotoSlotContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget buildBaseSlot() => Pressable(
-          onTap: photoBytes == null || onPhotoPressed == null
+    final switchEnabled = enablePhotoSwitch && onPhotoSwapped != null;
+    final bytes = photoBytes;
+
+    Widget buildBaseSlot({required bool wrapLegacyDropTarget}) => Pressable(
+          onTap: bytes == null || onPhotoPressed == null
               ? null
               : () => onPhotoPressed!(photo.zIndex, photo),
           child: DecoratedBox(
@@ -239,7 +242,8 @@ class _PhotoSlotContent extends StatelessWidget {
                   : null,
             ),
             child: ImageDragAndDropDestination(
-              imageByte: photoBytes,
+              imageByte: bytes,
+              acceptDrops: wrapLegacyDropTarget,
               onImageDropped: (imageByte) =>
                   onPhotoDropped?.call(photo.zIndex, imageByte),
               canvasPhotoSettings: settings,
@@ -251,102 +255,119 @@ class _PhotoSlotContent extends StatelessWidget {
           ),
         );
 
-    final bytes = photoBytes;
-    if (!enablePhotoSwitch || bytes == null || onPhotoSwapped == null) {
-      return buildBaseSlot();
-    }
+    // Alur lama (galeri foto di halaman layout): target drop Uint8List standar.
+    if (!switchEnabled) return buildBaseSlot(wrapLegacyDropTarget: true);
 
-    // Feedback drag kecil (±120 px sisi terpanjang) agar jari tetap melihat slot tujuan.
-    final maxSide = slotWidth > slotHeight ? slotWidth : slotHeight;
-    final feedbackScale = maxSide > 120 ? 120 / maxSide : 1.0;
-    final feedbackWidth = slotWidth * feedbackScale;
-    final feedbackHeight = slotHeight * feedbackScale;
+    final animatedSlot = bytes == null
+        ? buildBaseSlot(wrapLegacyDropTarget: false)
+        : AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            layoutBuilder: (currentChild, previousChildren) => Stack(
+              fit: StackFit.expand,
+              alignment: Alignment.center,
+              children: [
+                ...previousChildren,
+                if (currentChild != null) currentChild,
+              ],
+            ),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.9, end: 1.0).animate(animation),
+                child: child,
+              ),
+            ),
+            child: KeyedSubtree(
+              key: ValueKey(bytes),
+              child: buildBaseSlot(wrapLegacyDropTarget: false),
+            ),
+          );
 
-    // Foto yang masuk ke slot muncul dengan animasi fade + sedikit membesar (termasuk saat ditukar).
-    final animatedSlot = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 180),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (currentChild, previousChildren) => Stack(
-        fit: StackFit.expand,
-        alignment: Alignment.center,
-        children: [
-          ...previousChildren,
-          if (currentChild != null) currentChild,
-        ],
-      ),
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.9, end: 1.0).animate(animation),
-          child: child,
-        ),
-      ),
-      child: KeyedSubtree(
-        key: ValueKey(bytes),
-        child: buildBaseSlot(),
-      ),
-    );
-
-    return DragTarget<int>(
-      onWillAcceptWithDetails: (details) => details.data != photo.zIndex,
-      onAcceptWithDetails: (details) =>
-          onPhotoSwapped!(details.data, photo.zIndex),
+    // Satu DragTarget<Object> untuk semua payload slot: int (tukar/mindah foto antar slot) atau
+    // Uint8List (drop foto dari galeri). Menghindari DragTarget bertipe beda bersarang yang
+    // saling melempar cast error / memicu rebuild berulang saat drop.
+    return DragTarget<Object>(
+      onWillAcceptWithDetails: (details) {
+        final data = details.data;
+        if (data is int) return data != photo.zIndex;
+        if (data is Uint8List) return onPhotoDropped != null;
+        return false;
+      },
+      onAcceptWithDetails: (details) {
+        final data = details.data;
+        if (data is int) {
+          onPhotoSwapped!(data, photo.zIndex);
+        } else if (data is Uint8List) {
+          onPhotoDropped?.call(photo.zIndex, data);
+        }
+      },
       builder: (context, candidateData, rejectedData) {
         final highlighted = candidateData.isNotEmpty;
-        // Draggable langsung (bukan LongPressDraggable): tarikan foto merespons tanpa jeda
-        // tekan-lama 500 ms yang sebelumnya terasa seperti "load lama" saat memindahkan foto.
-        return Draggable<int>(
-          data: photo.zIndex,
-          maxSimultaneousDrags: 1,
-          dragAnchorStrategy: (draggable, context, position) =>
-              Offset(feedbackWidth / 2, feedbackHeight / 2),
-          feedback: TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: 0.85, end: 1.0),
-            duration: const Duration(milliseconds: 140),
-            curve: Curves.easeOut,
-            builder: (context, scale, child) =>
-                Transform.scale(scale: scale, child: child),
-            child: SizedBox(
-              width: feedbackWidth,
-              height: feedbackHeight,
-              child: Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black26,
-                      blurRadius: 12,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Opacity(
-                  opacity: .92,
-                  child: Image.memory(bytes, fit: BoxFit.cover),
+        Widget slot = animatedSlot;
+        if (bytes != null) {
+          // Feedback drag kecil (±120 px sisi terpanjang) agar slot tujuan tetap terlihat.
+          final maxSide = slotWidth > slotHeight ? slotWidth : slotHeight;
+          final feedbackScale = maxSide > 120 ? 120 / maxSide : 1.0;
+          final feedbackWidth = slotWidth * feedbackScale;
+          final feedbackHeight = slotHeight * feedbackScale;
+          slot = Draggable<int>(
+            data: photo.zIndex,
+            maxSimultaneousDrags: 1,
+            dragAnchorStrategy: (draggable, context, position) =>
+                Offset(feedbackWidth / 2, feedbackHeight / 2),
+            feedback: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0.85, end: 1.0),
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOut,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: SizedBox(
+                width: feedbackWidth,
+                height: feedbackHeight,
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Colors.black26,
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Opacity(
+                    opacity: .92,
+                    child: Image.memory(bytes, fit: BoxFit.cover),
+                  ),
                 ),
               ),
             ),
-          ),
-          childWhenDragging: Opacity(opacity: .35, child: buildBaseSlot()),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              animatedSlot,
-              if (highlighted)
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: MyColors.lightWisteria,
-                        width: 8,
-                      ),
-                    ),
+            childWhenDragging: Opacity(
+              opacity: .35,
+              child: buildBaseSlot(wrapLegacyDropTarget: false),
+            ),
+            child: animatedSlot,
+          );
+        }
+        if (!highlighted) return slot;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            slot,
+            IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: MyColors.lightWisteria,
+                    width: 8,
                   ),
                 ),
-            ],
-          ),
+              ),
+            ),
+          ],
         );
       },
     );
