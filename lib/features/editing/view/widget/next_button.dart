@@ -13,11 +13,13 @@ class NextButton extends ConsumerWidget {
     required this.currentPath,
     this.enabled = true,
     this.onPressedBeforeProceed,
+    this.nextPageNameOverride,
   });
 
   final String currentPath;
   final bool enabled;
   final FutureOr<bool> Function()? onPressedBeforeProceed;
+  final String? nextPageNameOverride;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,7 +32,8 @@ class NextButton extends ConsumerWidget {
         .firstWhereOrNull((page) => page.enabled);
 
     final canGoNext = nextPage != null;
-    final nextPageName = nextPage == null ? 'Lanjut' : 'Lanjut: ${nextPage.pageName}';
+    final nextPageName = nextPageNameOverride ??
+        (nextPage == null ? 'Lanjut' : 'Lanjut: ${nextPage.pageName}');
 
     return ThemedButton.primary(
       onPressed: enabled && canGoNext

@@ -239,10 +239,23 @@ class _StudioBackgroundPanelState extends ConsumerState<StudioBackgroundPanel> {
                           color: Colors.black54,
                         ),
                         Expanded(
-                          child: Text(
-                            'Tarik foto ke kolom lain untuk memindahkan/menukar '
-                            'posisi. Ketuk foto untuk menggeser atau pinch-zoom '
-                            'agar pas dengan latar, lalu tekan Selesai.',
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                const TextSpan(
+                                  text: 'Tarik foto ke kolom lain untuk '
+                                      'memindahkan/menukar posisi. ',
+                                ),
+                                TextSpan(
+                                  text: 'Ketuk foto',
+                                  style: TextStyle(color: Colors.blue.shade700),
+                                ),
+                                const TextSpan(
+                                  text: ' untuk menggeser atau pinch-zoom '
+                                      'agar pas dengan latar, lalu tekan Selesai.',
+                                ),
+                              ],
+                            ),
                             style: TextStyle(
                               color: Colors.black54,
                               fontSize: 14.h,

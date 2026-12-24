@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -100,9 +99,9 @@ class CanvasPhotoSettings extends ConsumerWidget {
                 .photos[selectedCanvasPhoto.photoIndex]));
 
     return MyCard(
-      padding: const EdgeInsets.all(30).h,
+      padding: const EdgeInsets.all(16).h,
       child: Column(
-        spacing: 24.h,
+        spacing: 16.h,
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -118,46 +117,87 @@ class CanvasPhotoSettings extends ConsumerWidget {
                   ),
                 ),
               ),
-              Pressable(
-                onTap: () => ref
-                    .read(editingViewmodelProvider.notifier)
-                    .setUiSelectedCanvasPhoto(null),
-                child: Icon(
-                  CupertinoIcons.clear_circled_solid,
-                  color: MyColors.jumbo,
-                  size: 30.h,
-                ),
-              )
+              OutlinedButton.icon(
+                onPressed: selectedCanvasPhoto == null
+                    ? null
+                    : () => _resetTransformation(ref, selectedCanvasPhoto),
+                icon: const Icon(Icons.restart_alt),
+                label: const Text('Reset'),
+              ),
+              SizedBox(width: 8.h),
+              FilledButton.icon(
+                onPressed: selectedCanvasPhoto == null
+                    ? null
+                    : () => ref
+                        .read(editingViewmodelProvider.notifier)
+                        .setUiSelectedCanvasPhoto(null),
+                icon: const Icon(Icons.check),
+                label: const Text('Selesai'),
+              ),
             ],
           ),
           if (selectedCanvasPhoto != null &&
               placeholder != null &&
               photo != null)
             Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  spacing: 24.h,
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    LimitedBox(
-                      maxHeight: 250.h,
-                      child: FittedBox(
-                        fit: BoxFit.contain,
-                        alignment: Alignment.center,
-                        child: ColoredBox(
-                          color: const Color(0xFFD1D5DB),
-                          child: CanvasPhoto(
-                            bytes: photo.imageByte,
-                            width: placeholder.width.toDouble(),
-                            height: placeholder.height.toDouble(),
-                            settings: photo.settings,
-                            onSettingsUpdated: (value) =>
-                                _onCanvasPhotoSettingsUpdated(
-                                    ref, selectedCanvasPhoto, value),
+              child: Column(
+                spacing: 16.h,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      spacing: 12.h,
+                      children: [
+                        Expanded(
+                          child: LimitedBox(
+                            maxHeight: 250.h,
+                            child: FittedBox(
+                              fit: BoxFit.contain,
+                              alignment: Alignment.center,
+                              child: ColoredBox(
+                                color: const Color(0xFFD1D5DB),
+                                child: CanvasPhoto(
+                                  bytes: photo.imageByte,
+                                  width: placeholder.width.toDouble(),
+                                  height: placeholder.height.toDouble(),
+                                  settings: photo.settings,
+                                  onSettingsUpdated: (value) =>
+                                      _onCanvasPhotoSettingsUpdated(
+                                          ref, selectedCanvasPhoto, value),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 8.h,
+                          children: [
+                            _controlButton(
+                              icon: Icons.zoom_in,
+                              onTap: () => _updateScale(
+                                  ref, selectedCanvasPhoto, 0.1),
+                            ),
+                            _controlButton(
+                              icon: Icons.zoom_out,
+                              onTap: () => _updateScale(
+                                  ref, selectedCanvasPhoto, -0.1),
+                            ),
+                            _controlButton(
+                              icon: Icons.rotate_left,
+                              onTap: () => _updateRotation(
+                                  ref, selectedCanvasPhoto, -0.1),
+                            ),
+                            _controlButton(
+                              icon: Icons.rotate_right,
+                              onTap: () => _updateRotation(
+                                  ref, selectedCanvasPhoto, 0.1),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                     Wrap(
                       spacing: 20.h,
@@ -165,42 +205,6 @@ class CanvasPhotoSettings extends ConsumerWidget {
                       alignment: WrapAlignment.center,
                       runAlignment: WrapAlignment.center,
                       children: [
-                        Pressable(
-                          onTap: () =>
-                              _updateScale(ref, selectedCanvasPhoto, 0.1),
-                          child: Icon(
-                            Icons.zoom_in,
-                            color: MyColors.mineSharft,
-                            size: 40.h,
-                          ),
-                        ),
-                        Pressable(
-                          onTap: () =>
-                              _updateScale(ref, selectedCanvasPhoto, -0.1),
-                          child: Icon(
-                            Icons.zoom_out,
-                            color: MyColors.mineSharft,
-                            size: 40.h,
-                          ),
-                        ),
-                        Pressable(
-                          onTap: () =>
-                              _updateRotation(ref, selectedCanvasPhoto, -0.1),
-                          child: Icon(
-                            Icons.rotate_left,
-                            color: MyColors.mineSharft,
-                            size: 40.h,
-                          ),
-                        ),
-                        Pressable(
-                          onTap: () =>
-                              _updateRotation(ref, selectedCanvasPhoto, 0.1),
-                          child: Icon(
-                            Icons.rotate_right,
-                            color: MyColors.mineSharft,
-                            size: 40.h,
-                          ),
-                        ),
                         Pressable(
                           onTap: () => _updateOffset(
                               ref, selectedCanvasPhoto, const Offset(0, -10)),
@@ -237,34 +241,20 @@ class CanvasPhotoSettings extends ConsumerWidget {
                             size: 40.h,
                           ),
                         ),
-                        Pressable(
-                          onTap: () =>
-                              _resetTransformation(ref, selectedCanvasPhoto),
-                          child: Icon(
-                            Icons.restart_alt,
-                            color: MyColors.mineSharft,
-                            size: 40.h,
-                          ),
-                        ),
                       ],
                     ),
-                    TextButton.icon(
-                      onPressed: () => ref
-                          .read(editingViewmodelProvider.notifier)
-                          .removeCanvasPhoto(
-                            selectedCanvasPhoto.canvasIndex,
-                            selectedCanvasPhoto.photoIndex,
-                          ),
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('Lepas foto dari layout'),
-                      style: TextButton.styleFrom(foregroundColor: Colors.red),
-                    ),
-                  ],
-                ),
+                ],
               ),
             ),
         ],
       ),
+    );
+  }
+
+  Widget _controlButton({required IconData icon, required VoidCallback onTap}) {
+    return Pressable(
+      onTap: onTap,
+      child: Icon(icon, color: MyColors.mineSharft, size: 36.h),
     );
   }
 }

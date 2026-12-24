@@ -70,6 +70,7 @@ class _CanvasPhotoState extends State<CanvasPhoto> {
     return ClipRect(
       clipBehavior: Clip.hardEdge,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onScaleStart: (details) {
           _baseScaleFactor = settings.scale;
           _baseRotation = settings.rotation;

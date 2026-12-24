@@ -113,6 +113,15 @@ class Footer extends ConsumerWidget {
                 : printerAvailable
                     ? 'Simpan & cetak'
                     : 'Simpan',
+        iconBuilder: isUploading
+            ? (_, size, color) => SizedBox.square(
+                  dimension: size,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: color,
+                  ),
+                )
+            : null,
       ),
     );
   }

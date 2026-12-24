@@ -10,10 +10,14 @@ class PrevButton extends ConsumerWidget {
     super.key,
     required this.currentPath,
     this.enabled = true,
+    this.titleOverride,
+    this.onPressedOverride,
   });
 
   final String currentPath;
   final bool enabled;
+  final String? titleOverride;
+  final VoidCallback? onPressedOverride;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,11 +29,13 @@ class PrevButton extends ConsumerWidget {
         .getRange(0, currentPageIndex)
         .lastWhereOrNull((page) => page.enabled);
 
-    final prevPageName =
-        prevPage == null ? 'Kembali' : 'Kembali ke ${prevPage.pageName}';
+    final prevPageName = titleOverride ??
+        (prevPage == null ? 'Kembali' : 'Kembali ke ${prevPage.pageName}');
 
     return ThemedButton.primary(
-      onPressed: enabled ? context.pop : null,
+      onPressed: enabled
+          ? (onPressedOverride ?? () => context.pop())
+          : null,
       title: prevPageName,
       iconBuilder: (_, size, color) => Icon(
         Icons.arrow_back,

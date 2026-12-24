@@ -6,9 +6,10 @@ import 'package:papyrusphotobox/core/providers/device_configurations_notifier.da
 import 'package:papyrusphotobox/core/routes/app_paths.dart';
 import 'package:papyrusphotobox/core/utils/platform.dart';
 import 'package:papyrusphotobox/core/widgets/canvas_view.dart';
-import 'package:papyrusphotobox/core/widgets/confirmation_dialog.dart';
 import 'package:papyrusphotobox/core/widgets/editor_header.dart';
 import 'package:papyrusphotobox/core/widgets/page_wrapper.dart';
+import 'package:papyrusphotobox/core/widgets/my_card.dart';
+import 'package:papyrusphotobox/features/editing/model/editing_viewmodel_state_model.dart';
 import 'package:papyrusphotobox/features/editing/model/edit_studio_tool.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_filter_page/widgets/filter_selector.dart';
 import 'package:papyrusphotobox/features/editing/view/pages/choose_layout_page/widgets/canvas_photo_settings.dart';
@@ -80,52 +81,26 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
     if (_active != tool) setState(() => _active = tool);
   }
 
-  /// Tombol Lanjut: bila latar/layout belum lengkap, tampilkan popup yang menjelaskan dan
-  /// menawarkan langsung membuka tab Latar. Mengembalikan true bila boleh lanjut ke tahap berikut.
+  /// Arahkan ke tab Latar tanpa konfirmasi bila latar atau slot foto belum lengkap.
   Future<bool> _handleNext({
     required bool canProceed,
     required bool needsBackground,
     required bool needsLayout,
   }) async {
-    if (canProceed) return true;
-
-    if (needsBackground) {
-      final state = ref.read(editingViewmodelProvider);
-      final missingCanvases =
-          state.canvases.where((canvas) => canvas.background == null).length;
-      final goToLatar = await showConfirmationDialog<bool>(
-        context: context,
-        title: 'Latar belum dipilih',
-        subtitle: missingCanvases > 1
-            ? 'Masih ada $missingCanvases kanvas yang belum dipilih latarnya. '
-                'Pilih latar dulu ya sebelum lanjut.'
-            : 'Kamu belum memilih latar. Latar juga menentukan susunan foto, '
-                'jadi pilih latar dulu ya sebelum lanjut.',
-        proceedText: 'Pilih Latar',
-        cancelText: 'Nanti',
-        onProceed: (dialogContext) => Navigator.of(dialogContext).pop(true),
-        onCancel: (dialogContext) => Navigator.of(dialogContext).pop(false),
-      );
-      if (goToLatar == true && mounted) {
-        _activate(EditStudioTool.background);
+    if (canProceed) {
+      final tools = ref.read(editStudioToolsProvider);
+      final currentTool = _active ?? (tools.isEmpty ? null : tools.first);
+      final currentIndex =
+          currentTool == null ? -1 : tools.indexOf(currentTool);
+      if (currentIndex >= 0 && currentIndex + 1 < tools.length) {
+        _activate(tools[currentIndex + 1]);
+        return false;
       }
-      return false;
+      return true;
     }
 
-    if (needsLayout) {
-      final goToLatar = await showConfirmationDialog<bool>(
-        context: context,
-        title: 'Foto belum lengkap',
-        subtitle: 'Masih ada slot foto yang kosong. Lengkapi dulu di tab Latar '
-            'sebelum lanjut.',
-        proceedText: 'Buka Tab Latar',
-        cancelText: 'Nanti',
-        onProceed: (dialogContext) => Navigator.of(dialogContext).pop(true),
-        onCancel: (dialogContext) => Navigator.of(dialogContext).pop(false),
-      );
-      if (goToLatar == true && mounted) {
-        _activate(EditStudioTool.background);
-      }
+    if (needsBackground || needsLayout) {
+      _activate(EditStudioTool.background);
       return false;
     }
 
@@ -138,6 +113,7 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
     final service = ref.watch(
         deviceConfigurationsNotifierProvider.select((v) => v.serviceType));
     final active = _active ?? (tools.isEmpty ? null : tools.first);
+    final nextTool = _nextToolAfter(tools, active);
 
     bool activeForCustomer(bool? flag) => isCustomerPlatform || (flag ?? false);
     final layoutActive = activeForCustomer(service?.layoutPageActive);
@@ -243,12 +219,20 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
                     ),
             ),
             _Footer(
+              activeTool: active,
+              tools: tools,
+              onSelectTool: _activate,
               hint: needsBackground
                   ? 'Pilih latar di tab Latar'
                   : needsLayout
                       ? 'Lengkapi semua slot foto di tab Latar'
                       : 'Semua siap. Lanjutkan kalau sudah puas.',
               hintIsWarning: needsLayout || needsBackground,
+              nextButtonTitle: needsLayout || needsBackground
+                  ? 'Lanjut: Edit Latar'
+                  : nextTool == null
+                      ? null
+                      : 'Lanjut: ${nextTool.label}',
               onPressedBeforeProceed: () => _handleNext(
                 canProceed: !needsLayout && !needsBackground,
                 needsBackground: needsBackground,
@@ -259,6 +243,15 @@ class _EditStudioPageState extends ConsumerState<EditStudioPage> {
         ),
       ),
     );
+  }
+
+  EditStudioTool? _nextToolAfter(
+    List<EditStudioTool> tools,
+    EditStudioTool? current,
+  ) {
+    if (current == null) return null;
+    final index = tools.indexOf(current);
+    return index >= 0 && index + 1 < tools.length ? tools[index + 1] : null;
   }
 }
 
@@ -313,7 +306,7 @@ class _ToolPanel extends StatelessWidget {
           child: FilterSelector(),
         ),
       EditStudioTool.background => backgroundActive
-          ? StudioBackgroundPanel(
+          ? _CanvasPhotoPickerOrBackgroundPanel(
               applyLayout: applyLayoutFromBackground,
             )
           : hasCanvas
@@ -323,6 +316,121 @@ class _ToolPanel extends StatelessWidget {
           ? const StickerSelector()
           : const _Hint(text: 'Pilih latar dulu di tab Latar.'),
     };
+  }
+}
+
+class _CanvasPhotoPickerOrBackgroundPanel extends ConsumerWidget {
+  const _CanvasPhotoPickerOrBackgroundPanel({required this.applyLayout});
+
+  final bool applyLayout;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedCanvasPhoto = ref.watch(
+      editingViewmodelProvider.select((state) => state.ui.selectedCanvasPhoto),
+    );
+
+    if (selectedCanvasPhoto == null) {
+      return StudioBackgroundPanel(applyLayout: applyLayout);
+    }
+
+    return Row(
+      spacing: 16.h,
+      children: [
+        Expanded(
+          child: _AvailablePhotoPicker(
+            selectedCanvasPhoto: selectedCanvasPhoto,
+          ),
+        ),
+        const Expanded(child: CanvasPhotoSettings()),
+      ],
+    );
+  }
+}
+
+class _AvailablePhotoPicker extends ConsumerWidget {
+  const _AvailablePhotoPicker({required this.selectedCanvasPhoto});
+
+  final UiSelectedCanvasPhotoModel selectedCanvasPhoto;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final photos = ref.watch(editingViewmodelProvider.select(
+      (state) => state.filteredSelectedPhotos ?? state.selectedPhotos,
+    ));
+
+    return MyCard(
+      padding: EdgeInsets.all(24.h),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16.h,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Pilih foto untuk slot ini',
+                  style: TextStyle(
+                    fontSize: 22.h,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => ref
+                    .read(editingViewmodelProvider.notifier)
+                    .setUiSelectedCanvasPhoto(null),
+                child: const Text('Kembali ke latar'),
+              ),
+            ],
+          ),
+          Expanded(
+            child: photos.isEmpty
+                ? const Center(child: Text('Belum ada foto yang dipilih.'))
+                : GridView.builder(
+                    itemCount: photos.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      crossAxisSpacing: 12.h,
+                      mainAxisSpacing: 12.h,
+                      childAspectRatio: .8,
+                    ),
+                    itemBuilder: (context, index) {
+                      final photo = photos[index];
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () {
+                            ref.read(editingViewmodelProvider.notifier)
+                              .setCanvasPhoto(
+                                selectedCanvasPhoto.canvasIndex,
+                                CanvasPhotoModel(
+                                  id: selectedCanvasPhoto.photoIndex,
+                                  imageByte: photo.fileBytes,
+                                  settings: const CanvasPhotoSettingsModel(),
+                                ),
+                              );
+                          },
+                          borderRadius: BorderRadius.circular(12.h),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12.h),
+                            child: Image.memory(
+                              photo.fileBytes,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const ColoredBox(
+                                color: Color(0xFFE5E7EB),
+                                child: Icon(Icons.broken_image_outlined),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -439,21 +547,39 @@ class _ToolTab extends StatelessWidget {
 
 class _Footer extends StatelessWidget {
   const _Footer({
+    required this.activeTool,
+    required this.tools,
+    required this.onSelectTool,
     required this.hint,
     required this.hintIsWarning,
+    required this.nextButtonTitle,
     required this.onPressedBeforeProceed,
   });
 
+  final EditStudioTool? activeTool;
+  final List<EditStudioTool> tools;
+  final ValueChanged<EditStudioTool> onSelectTool;
   final String hint;
   final bool hintIsWarning;
+  final String? nextButtonTitle;
   final Future<bool> Function() onPressedBeforeProceed;
 
   @override
   Widget build(BuildContext context) {
+    final activeIndex = activeTool == null ? -1 : tools.indexOf(activeTool!);
+    final previousTool = activeIndex > 0 ? tools[activeIndex - 1] : null;
+
     return Row(
       spacing: 24.h,
       children: [
-        PrevButton(currentPath: AppPaths.editStudio.path),
+        PrevButton(
+          currentPath: AppPaths.editStudio.path,
+          titleOverride:
+              previousTool == null ? null : 'Kembali: ${previousTool.label}',
+          onPressedOverride: previousTool == null
+              ? null
+              : () => onSelectTool(previousTool),
+        ),
         Expanded(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -482,6 +608,7 @@ class _Footer extends StatelessWidget {
         NextButton(
           currentPath: AppPaths.editStudio.path,
           onPressedBeforeProceed: onPressedBeforeProceed,
+          nextPageNameOverride: nextButtonTitle,
         ),
       ],
     );
